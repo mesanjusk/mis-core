@@ -2,7 +2,6 @@ const mongoose = require('mongoose');
 const Customers = require('../repositories/customer');
 const Orders = require('../repositories/order');
 const Transaction = require('../repositories/transaction');
-const Enquiry = require('../repositories/enquiry');
 const Message = require('../repositories/Message');
 const logger = require('../utils/logger');
 const { normalizePhone } = require('../utils/phone');
@@ -24,17 +23,15 @@ const getCustomerTimeline = async (req, res) => {
     }
 
     const customerUuid = String(customer.Customer_uuid || '');
-    const customerName = String(customer.Customer_name || '');
     const phone = normalizePhone(customer.Mobile_number);
 
-    const [orders, payments, enquiries, whatsappMessages] = await Promise.all([
+    const [orders, payments, whatsappMessages] = await Promise.all([
       Orders.find({ Customer_uuid: customerUuid }).sort({ createdAt: -1 }).lean(),
       Transaction.find({
         $or: [{ Customer_uuid: customerUuid }, { 'Journal_entry.Account_id': customerUuid }],
       })
         .sort({ Transaction_date: -1 })
         .lean(),
-      Enquiry.find({ Customer_name: customerName }).sort({ createdAt: -1 }).lean(),
       customerUuid || phone
         ? Message.find(
             customerUuid
@@ -52,7 +49,6 @@ const getCustomerTimeline = async (req, res) => {
         customer,
         orders,
         payments,
-        enquiries,
         whatsappMessages,
       },
     });

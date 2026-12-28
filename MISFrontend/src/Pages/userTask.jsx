@@ -1,188 +1,77 @@
-import { useEffect, useState, useCallback } from 'react';
-import {
-  Alert, Box, Button, Chip, Dialog, DialogActions,
-  DialogContent, DialogTitle, Stack, TextField, Tooltip, Typography,
-} from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
-import SkipNextIcon from '@mui/icons-material/SkipNext';
+import { useCallback, useEffect, useState } from 'react';
+import PropTypes from 'prop-types';
+import { Alert, Button, LinearProgress, Paper, Stack, Typography } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
-import axios from '../apiClient';
+import { completeUsertask, fetchUsertasks, isOpenTask, isOverdueTask } from '../services/taskService';
 
-const TIME_COLOR = {
-  morning: 'warning',
-  during_day: 'info',
-  evening: 'secondary',
-  any: 'default',
+const dueDate = (value) => {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })
+    : '';
 };
 
-const TIME_LABEL = {
-  morning: 'Morning',
-  during_day: 'During Day',
-  evening: 'Evening',
-  any: 'Anytime',
-};
-
-// Daily SOP checklist for the signed-in user's role. Attendance
-// (start/end day) lives next to the user's name in the top nav instead —
-// this component is task-checklist only.
-export default function UserTask() {
-  const { userName, userGroup } = useAuth();
+/**
+ * The signed-in user's open tasks. `hideWhenEmpty` is for the Workflow tab,
+ * where an empty list should take no room above the board.
+ */
+export default function UserTask({ hideWhenEmpty = false }) {
+  const { userName } = useAuth();
+  const [tasks, setTasks] = useState(null);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState('');
 
-  const [sopTasks, setSopTasks] = useState([]);
-  const [sopCompletions, setSopCompletions] = useState({});
-  const [sopCanEndDay, setSopCanEndDay] = useState(true);
-  const [sopBlockingTasks, setSopBlockingTasks] = useState([]);
-  const [sopAction, setSopAction] = useState(false);
-  const [showSkipDialog, setShowSkipDialog] = useState(null);
-  const [skipReason, setSkipReason] = useState('');
-
-  const group = userGroup || localStorage.getItem('User_group') || '';
-
-  const loadSopStatus = useCallback(async () => {
-    if (!group) return;
+  const load = useCallback(async () => {
     try {
-      const res = await axios.get('/api/sop/daily', { params: { userGroup: group } });
-      if (res.data.success) {
-        setSopTasks(res.data.tasks || []);
-        setSopCompletions(res.data.completionMap || {});
-        setSopCanEndDay(res.data.canEndDay !== false);
-        setSopBlockingTasks(res.data.blockingTasks || []);
-      }
+      const all = await fetchUsertasks();
+      setTasks(all
+        .filter((task) => task.User === userName && isOpenTask(task))
+        .sort((a, b) => new Date(a.Deadline || 0) - new Date(b.Deadline || 0)));
+      setError('');
     } catch {
-      // The checklist is optional here; the tasks still load.
+      setTasks([]);
+      setError('Could not load your tasks.');
     }
-  }, [group]);
+  }, [userName]);
 
-  useEffect(() => {
-    loadSopStatus();
-  }, [loadSopStatus]);
+  useEffect(() => { void load(); }, [load]);
 
-  const handleComplete = async (sopUuid) => {
-    setSopAction(true);
+  const markDone = async (task) => {
+    setSaving(task._id);
     try {
-      await axios.post('/api/sop/complete', { sopUuid, userName, userGroup: group });
-      await loadSopStatus();
+      await completeUsertask(task._id);
+      await load();
     } catch {
-      setError('Failed to mark task complete.');
+      setError('Could not mark the task done.');
     } finally {
-      setSopAction(false);
+      setSaving('');
     }
   };
 
-  const handleSkip = async () => {
-    if (!showSkipDialog) return;
-    setSopAction(true);
-    try {
-      await axios.post('/api/sop/skip', { sopUuid: showSkipDialog, userName, userGroup: group, skipReason });
-      setShowSkipDialog(null);
-      setSkipReason('');
-      await loadSopStatus();
-    } catch {
-      setError('Failed to skip task.');
-    } finally {
-      setSopAction(false);
-    }
-  };
-
-  if (!sopTasks.length && !error) return null;
-
+  if (hideWhenEmpty && !error && !tasks?.length) return null;
   return (
     <Stack spacing={1} sx={{ p: { xs: 0.75, md: 1 } }}>
-      {error && <Alert severity="error" sx={{ py: 0.5, fontSize: '0.78rem' }}>{error}</Alert>}
-
-      {/* Skip reason dialog */}
-      <Dialog open={Boolean(showSkipDialog)} onClose={() => { setShowSkipDialog(null); setSkipReason(''); }} maxWidth="xs" fullWidth>
-        <DialogTitle>Skip this task?</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-            Optionally provide a reason for skipping.
-          </Typography>
-          <TextField
-            value={skipReason}
-            onChange={(e) => setSkipReason(e.target.value)}
-            placeholder="Reason (optional)"
-            size="small"
-            fullWidth
-          />
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => { setShowSkipDialog(null); setSkipReason(''); }}>Cancel</Button>
-          <Button variant="contained" onClick={handleSkip} disabled={sopAction}>Skip</Button>
-        </DialogActions>
-      </Dialog>
-
-      {!sopCanEndDay && sopBlockingTasks.length > 0 && (
-        <Alert severity="warning" sx={{ py: 0.4, fontSize: '0.73rem' }}>
-          {sopBlockingTasks.length} mandatory SOP task{sopBlockingTasks.length > 1 ? 's' : ''} pending before end day
-        </Alert>
+      <Typography component="h2" variant="subtitle2" fontWeight={800}>My tasks</Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+      {!tasks && <LinearProgress aria-label="Loading your tasks" />}
+      {tasks && !tasks.length && !error && (
+        <Typography variant="body2" color="text.secondary">No pending tasks.</Typography>
       )}
-
-      <Box>
-        <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 0.6 }}>
-          <Typography variant="caption" fontWeight={800} color="text.disabled"
-            sx={{ textTransform: 'uppercase', letterSpacing: 0.8, fontSize: '0.6rem' }}>
-            SOP Checklist
-          </Typography>
-          <Chip
-            label={sopCanEndDay ? 'All clear' : `${sopBlockingTasks.length} blocking`}
-            color={sopCanEndDay ? 'success' : 'error'}
-            size="small"
-            sx={{ height: 18, fontSize: '0.6rem' }}
-          />
-        </Stack>
-        <Stack spacing={0.4}>
-          {sopTasks.map((task) => {
-            const completion = sopCompletions[task.sop_uuid];
-            const done = Boolean(completion);
-            const skipped = completion?.skipped;
-            return (
-              <Stack
-                key={task.sop_uuid}
-                direction="row" alignItems="center" spacing={0.75}
-                sx={{
-                  py: 0.5, px: 0.75, borderRadius: 1.5,
-                  bgcolor: done ? (skipped ? '#fffbeb' : '#f0fdf4') : 'transparent',
-                  border: '1px solid',
-                  borderColor: done ? (skipped ? '#fde68a' : '#bbf7d0') : 'divider',
-                  opacity: done ? 0.8 : 1,
-                }}
-              >
-                {done
-                  ? <CheckCircleIcon sx={{ fontSize: 14, color: skipped ? 'warning.main' : 'success.main', flexShrink: 0 }} />
-                  : <RadioButtonUncheckedIcon sx={{ fontSize: 14, color: 'action.disabled', flexShrink: 0 }} />}
-                <Typography variant="caption" fontWeight={done ? 400 : 600} noWrap sx={{ flex: 1, textDecoration: skipped ? 'line-through' : 'none' }}>
-                  {task.title}
-                </Typography>
-                <Chip label={TIME_LABEL[task.timeOfDay]} size="small" color={TIME_COLOR[task.timeOfDay]}
-                  sx={{ height: 16, fontSize: 9, flexShrink: 0 }} />
-                {!task.isSkippable && !done && (
-                  <Chip label="Must" size="small" color="error" variant="outlined"
-                    sx={{ height: 16, fontSize: 9, flexShrink: 0, minWidth: 30 }} />
-                )}
-                {!done && (
-                  <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
-                    <Button size="small" variant="contained" onClick={() => handleComplete(task.sop_uuid)}
-                      disabled={sopAction} sx={{ py: 0, px: 0.75, fontSize: 10, minHeight: 22, minWidth: 40 }}>
-                      Done
-                    </Button>
-                    {task.isSkippable && (
-                      <Tooltip title="Skip">
-                        <Button size="small" variant="outlined" color="warning"
-                          onClick={() => setShowSkipDialog(task.sop_uuid)} disabled={sopAction}
-                          sx={{ py: 0, px: 0.4, minHeight: 22, minWidth: 26 }}>
-                          <SkipNextIcon sx={{ fontSize: 12 }} />
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </Stack>
-                )}
-              </Stack>
-            );
-          })}
-        </Stack>
-      </Box>
+      {(tasks || []).map((task) => (
+        <Paper key={task._id} variant="outlined" sx={{ p: 1 }}>
+          <Stack direction="row" spacing={1} alignItems="center" justifyContent="space-between">
+            <Stack sx={{ minWidth: 0 }}>
+              <Typography variant="body2" fontWeight={700}>{task.Usertask_name}</Typography>
+              <Typography variant="caption" color={isOverdueTask(task) ? 'error' : 'text.secondary'}>
+                {[dueDate(task.Deadline) && `Due ${dueDate(task.Deadline)}`, task.Remark].filter(Boolean).join(' · ')}
+              </Typography>
+            </Stack>
+            <Button size="small" variant="outlined" disabled={saving === task._id} onClick={() => markDone(task)}>Done</Button>
+          </Stack>
+        </Paper>
+      ))}
     </Stack>
   );
 }
+
+UserTask.propTypes = { hideWhenEmpty: PropTypes.bool };

@@ -39,7 +39,6 @@ export default function OrderUpdate({
   onOrderReplaced = () => {},
 }) {
   const { userName: currentUserName } = useAuth();
-  const [notes, setNotes] = useState([]);
   const [users, setUsers] = useState([]);
   const [assigning, setAssigning] = useState(false);
   const [taskGroups, setTaskGroups] = useState([]);
@@ -108,7 +107,7 @@ export default function OrderUpdate({
     setBusyWorkflowStep((b) => ({ ...b, [stepId]: true }));
     try {
       const res = await axios.patch(
-        `/api/workflow-templates/orders/${orderUuid}/steps/${stepId}/done`
+        `/api/order-steps/${orderUuid}/steps/${stepId}/done`
       );
       const updated = res?.data?.result;
       if (updated) {
@@ -163,25 +162,6 @@ export default function OrderUpdate({
       mounted = false;
     };
   }, []);
-
-  /* ---------------- Notes for this order ---------------- */
-  useEffect(() => {
-    if (!values.Order_uuid) return setNotes([]);
-    let mounted = true;
-    axios
-      .get(`/api/note/${values.Order_uuid}`)
-      .then((res) => {
-        if (!mounted) return;
-        setNotes(res.data?.success ? res.data.result : []);
-      })
-      .catch(() => {
-        if (!mounted) return;
-        setNotes([]);
-      });
-    return () => {
-      mounted = false;
-    };
-  }, [values.Order_uuid]);
 
   /* ---------------- Users for the Assigned-To reassign control ---------------- */
   useEffect(() => {
@@ -537,7 +517,7 @@ export default function OrderUpdate({
 
         {/* Sticky Header */}
         <div className="sticky top-0 z-10 bg-white rounded-t-xl pt-6 px-6 pb-3 border-b">
-          <OrderHeader values={values} notes={notes} />
+          <OrderHeader values={values} />
 
           {itemRemarks.length > 0 && (
             <div className="mt-3">

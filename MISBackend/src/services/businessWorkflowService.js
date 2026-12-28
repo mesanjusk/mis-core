@@ -1,11 +1,10 @@
 const mongoose = require('mongoose');
 const { v4: uuid } = require('uuid');
+const Usertasks = require('../repositories/usertask');
 const Orders = require('../repositories/order');
 const Counter = require('../repositories/counter');
 const Transaction = require('../repositories/transaction');
-const Tasks = require('../repositories/tasks');
 const Customers = require('../repositories/customer');
-const Users = require('../repositories/users');
 const VendorMaster = require('../repositories/vendorMaster');
 const VendorLedger = require('../repositories/vendorLedger');
 const PaymentFollowup = require('../repositories/paymentFollowup');
@@ -176,31 +175,19 @@ function makeStatusEntry({ task, assigned = 'None', dueDate = null, order = {} }
   };
 }
 
-async function createTaskForOrder({ order, taskName = 'Design', assignedTo = 'None', dueDate = null, taskGroup = 'Order Workflow', appendStatus = true } = {}) {
-  if (!order?._id) return null;
+async function appendOrderStatus({ order, taskName = 'Design', assignedTo = 'None', dueDate = null } = {}) {
+  if (!order?._id) return;
 
-  const task = await Tasks.create({
-    Task_uuid: uuid(),
-    Task_name: `${taskName} - Order #${order.Order_Number}`,
-    Task_group: taskGroup,
-    orderId: order._id,
-    deadline: dueDate || order.dueDate || buildDefaultDueDate(),
-    status: 'pending',
-  });
-
-  if (appendStatus) {
-    // Status_number derived atomically from current array size — no race condition.
-    const { Status_number: _ignored, ...baseEntry } = makeStatusEntry({ task: taskName, assigned: assignedTo, dueDate, order });
-    await Orders.findOneAndUpdate(
-      { _id: order._id },
-      [{ $set: { Status: { $concatArrays: [
-        { $ifNull: ['$Status', []] },
-        [{ ...baseEntry, Status_number: { $add: [{ $size: { $ifNull: ['$Status', []] } }, 1] } }],
-      ] } } }],
-      { runValidators: false }
-    );
-  }
-  return task;
+  // Status_number derived atomically from current array size — no race condition.
+  const { Status_number: _ignored, ...baseEntry } = makeStatusEntry({ task: taskName, assigned: assignedTo, dueDate, order });
+  await Orders.findOneAndUpdate(
+    { _id: order._id },
+    [{ $set: { Status: { $concatArrays: [
+      { $ifNull: ['$Status', []] },
+      [{ ...baseEntry, Status_number: { $add: [{ $size: { $ifNull: ['$Status', []] } }, 1] } }],
+    ] } } }],
+    { runValidators: false }
+  );
 }
 
 async function resolveCustomerName(customerUuid) {
@@ -263,7 +250,6 @@ async function createQuickOrderWorkflow(payload = {}) {
     dueDate,
   });
 
-  await createTaskForOrder({ order, taskName: payload.taskName || 'Design', assignedTo: assigned, dueDate, appendStatus: false });
 
   const advanceAmount = money(payload.advanceAmount || payload.advance || 0);
   let advancePosting = null;
@@ -321,7 +307,7 @@ async function moveOrderStage({ orderUuid, stage, assignedTo = '', note = '', cr
 
 async function markOrderReady({ orderUuid, assignedTo = 'Delivery', note = '', createdBy = 'system' } = {}) {
   const order = await moveOrderStage({ orderUuid, stage: 'ready', assignedTo, note, createdBy });
-  await createTaskForOrder({ order, taskName: 'Delivery', assignedTo, dueDate: order.dueDate || buildDefaultDueDate(), taskGroup: 'Delivery' });
+  await appendOrderStatus({ order, taskName: 'Delivery', assignedTo, dueDate: order.dueDate || buildDefaultDueDate() });
   return Orders.findById(order._id).lean();
 }
 
@@ -480,7 +466,7 @@ async function assignVendorToOrder({ orderUuid, vendorId, vendorName, amount = 0
     referenceType: 'business_control_vendor',
   });
 
-  await createTaskForOrder({ order, taskName: `Vendor: ${assignment.workType}`, assignedTo: vendor.Vendor_name, dueDate: assignment.dueDate, taskGroup: 'Vendor' });
+  await appendOrderStatus({ order, taskName: `Vendor: ${assignment.workType}`, assignedTo: vendor.Vendor_name, dueDate: assignment.dueDate });
 
   try {
     const followupDate = assignment.dueDate || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
@@ -657,10 +643,16 @@ async function getBusinessControlSummary() {
     return history.some((entry) => cleanString(entry.stage).toLowerCase() === 'delivered' && new Date(entry.timestamp) >= start && new Date(entry.timestamp) < end);
   });
 
-  const overdueTaskRows = await Tasks.find({
-    status: { $in: ['pending', 'in_progress'] },
-    deadline: { $lt: new Date() },
-  }).sort({ deadline: 1 }).limit(200).lean();
+  const overdueTaskRows = (await Usertasks.find({
+    Status: { $not: /^(done|completed|closed|cancelled)$/i },
+    Deadline: { $lt: new Date() },
+  }).sort({ Deadline: 1 }).limit(200).lean()).map((task) => ({
+    Task_uuid: task.Usertask_uuid,
+    Task_name: task.Usertask_name,
+    Assigned: task.User,
+    deadline: task.Deadline,
+    status: task.Status,
+  }));
 
   return {
     openOrders: bucketPayload(openRows),
@@ -680,7 +672,7 @@ module.exports = {
   getReceivedAmountForOrder,
   refreshOrderPaymentStatus,
   createQuickOrderWorkflow,
-  createTaskForOrder,
+  appendOrderStatus,
   moveOrderStage,
   markOrderReady,
   markOrderDelivered,

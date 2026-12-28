@@ -2,8 +2,6 @@ import axios from '../apiClient.js';
 
 const unwrap = (response) => response?.data?.result ?? response?.data ?? [];
 
-export const addVendor = (payload) => axios.post('/api/vendors/addVendor', payload);
-
 export const fetchVendorMasters = async () => unwrap(await axios.get('/api/vendors/masters'));
 
 // Money-out parties: active customers in the admin-kept "Account Payable"
@@ -33,14 +31,8 @@ export const saveWhatsAppAttendanceSettings = async (payload) => unwrap(await ax
 export const fetchWhatsAppMessageTemplates = async () => unwrap(await axios.get('/api/vendors/settings/whatsapp-templates'));
 export const saveWhatsAppMessageTemplates = async (templates) => unwrap(await axios.put('/api/vendors/settings/whatsapp-templates', { templates }));
 
-export const fetchVendorSummaries = async () => unwrap(await axios.get('/api/vendors/masters/summary'));
-export const fetchVendorOrderLedger = async (vendorUuid) => unwrap(await axios.get(`/api/vendors/masters/${vendorUuid}/order-ledger`));
-
 export const fetchPostPrintJobs = async (filters = {}) =>
   unwrap(await axios.get('/api/vendors/production-jobs', { params: { job_category: 'post_printing', ...filters } }));
-
-export const fetchPostPrintJobsByOrder = async (orderUuid) =>
-  unwrap(await axios.get(`/api/vendors/production-jobs/by-order/${orderUuid}`));
 
 export const updateProductionJobStatus = async (jobUuid, status) =>
   unwrap(await axios.put(`/api/vendors/production-jobs/${jobUuid}/status`, { status }));

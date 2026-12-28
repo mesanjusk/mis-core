@@ -1,0 +1,228 @@
+#!/usr/bin/env node
+/**
+ * Copies the live MIS data into the new database.
+ *
+ *   OLD_MONGO_URI=... NEW_MONGO_URI=... node scripts/copy-database.js [mode]
+ *
+ *   --plan     (default) list what would be copied; writes nothing
+ *   --copy     copy into an empty database, then check it
+ *   --recopy   empty a database THIS script filled earlier, copy again, check
+ *   --check    only compare the two databases
+ *
+ * The old database is only ever read. A target that already holds data is
+ * refused unless this script put it there, so swapping the two addresses by
+ * mistake cannot touch the live data. Documents are copied exactly as stored.
+ *
+ * Output holds counts and totals only, never names or numbers of people.
+ */
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const mongoose = require('mongoose');
+
+const { MongoClient } = mongoose.mongo;
+const MARKER = '_mis_core_copy';
+const BATCH = 500;
+// Names that differ between the old and the new database.
+const OLD_NAMES = { taskgroups: ' taskgroups' };
+
+const oldNameOf = (name) => OLD_NAMES[name] || name;
+
+/** Every collection the MIS uses, straight from its models. */
+function loadModels() {
+  const dir = path.join(__dirname, '../src/repositories');
+  for (const file of fs.readdirSync(dir)) {
+    require(path.join(dir, file));
+  }
+  return mongoose.modelNames()
+    .map((name) => mongoose.model(name))
+    .sort((a, b) => a.collection.name.localeCompare(b.collection.name));
+}
+
+async function identify(db) {
+  const hello = await db.command({ hello: 1 });
+  return `${[...(hello.hosts || [hello.me || ''])].sort().join(',')}/${db.databaseName}`;
+}
+
+async function listNames(db) {
+  return new Set((await db.listCollections({ type: 'collection' }, { nameOnly: true }).toArray()).map((c) => c.name));
+}
+
+/** Count and fingerprint of the stored bytes, in _id order. */
+async function fingerprint(collection) {
+  const hash = crypto.createHash('sha256');
+  let count = 0;
+  for await (const doc of collection.find({}, { raw: true }).sort({ _id: 1 })) {
+    hash.update(doc);
+    count += 1;
+  }
+  return { count, hash: hash.digest('hex') };
+}
+
+async function copyCollection(from, to) {
+  // promote*: false keeps whole numbers, decimals and dates as the same type.
+  const cursor = from.find({}, { promoteValues: false, promoteLongs: false, bsonRegExp: true, batchSize: BATCH });
+  let batch = [];
+  const flush = async () => {
+    if (!batch.length) return;
+    await to.insertMany(batch, { ordered: false });
+    batch = [];
+  };
+  for await (const doc of cursor) {
+    batch.push(doc);
+    if (batch.length >= BATCH) await flush();
+  }
+  await flush();
+}
+
+/** The old indexes as they are, plus any plain (non-unique) one the code asks for. */
+async function copyIndexes(from, to, model, notes) {
+  const keyOf = (key) => JSON.stringify(key);
+  const present = new Set();
+  const existing = await from.indexes().catch(() => []);
+  for (const { v: _v, ns: _ns, key, ...options } of existing) {
+    present.add(keyOf(key));
+    if (options.name !== '_id_') await to.createIndex(key, options);
+  }
+  for (const [key, options = {}] of model.schema.indexes()) {
+    if (present.has(keyOf(key))) continue;
+    if (options.unique) {
+      // The live data has been working without it; adding it could refuse saves.
+      notes.push(`${to.collectionName}: unique rule on ${Object.keys(key).join('+')} is not in the old database; left out`);
+      continue;
+    }
+    const { background: _background, ...rest } = options;
+    await to.createIndex(key, rest);
+    present.add(keyOf(key));
+  }
+}
+
+const sum = async (db, name, field) => {
+  const [row] = await db.collection(name).aggregate([{ $group: { _id: null, total: { $sum: field } } }]).toArray();
+  return Math.round(Number(row?.total || 0) * 100) / 100;
+};
+
+/** The figures a person can compare with the screens. */
+async function businessTotals(db) {
+  const [lastOrder] = await db.collection('orders').find({}, { projection: { Order_Number: 1 } })
+    .sort({ Order_Number: -1 }).limit(1).toArray();
+  const counter = await db.collection('counters').findOne({ _id: 'order_number' });
+  return {
+    orders: await db.collection('orders').countDocuments(),
+    highestOrderNumber: Number(lastOrder?.Order_Number || 0),
+    orderCounter: Number(counter?.seq || 0),
+    transactions: await db.collection('transactions').countDocuments(),
+    totalDebit: await sum(db, 'transactions', '$Total_Debit'),
+    totalCredit: await sum(db, 'transactions', '$Total_Credit'),
+    customers: await db.collection('customers').countDocuments(),
+    accountBalances: await sum(db, 'accounts', '$Balance'),
+    vendorLedgerRows: await db.collection('vendor_ledger').countDocuments(),
+  };
+}
+
+async function compare(oldDb, newDb, models, log) {
+  const problems = [];
+  for (const model of models) {
+    const name = model.collection.name;
+    const [before, after] = await Promise.all([
+      fingerprint(oldDb.collection(oldNameOf(name))),
+      fingerprint(newDb.collection(name)),
+    ]);
+    const same = before.hash === after.hash && before.count === after.count;
+    log(`${same ? 'same     ' : 'DIFFERENT'}  ${name.padEnd(24)} old ${before.count}  new ${after.count}`);
+    if (!same) problems.push(name);
+  }
+  const [before, after] = await Promise.all([businessTotals(oldDb), businessTotals(newDb)]);
+  log('');
+  for (const key of Object.keys(before)) {
+    log(`${before[key] === after[key] ? 'same     ' : 'DIFFERENT'}  ${key.padEnd(24)} old ${before[key]}  new ${after[key]}`);
+  }
+  if (after.orderCounter < after.highestOrderNumber) {
+    log('note: the order counter is behind the highest order number (the MIS corrects this itself when it hands out a number)');
+  }
+  return problems;
+}
+
+async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
+  if (!['--plan', '--copy', '--recopy', '--check'].includes(mode)) throw new Error(`Unknown option ${mode}`);
+  if (!oldUri || !newUri) throw new Error('Set OLD_MONGO_URI and NEW_MONGO_URI.');
+  const models = loadModels();
+  const oldClient = new MongoClient(oldUri, { readPreference: 'primary' });
+  const newClient = new MongoClient(newUri);
+  try {
+    await Promise.all([oldClient.connect(), newClient.connect()]);
+    const oldDb = oldClient.db();
+    const newDb = newClient.db();
+    // An address without "/name" silently opens a database called "test".
+    for (const [label, db] of [['OLD_MONGO_URI', oldDb], ['NEW_MONGO_URI', newDb]]) {
+      if (db.databaseName === 'test') throw new Error(`${label} has no database name in it.`);
+    }
+    if ((await identify(oldDb)) === (await identify(newDb))) throw new Error('Both addresses open the same database.');
+
+    const oldNames = await listNames(oldDb);
+    if (!oldNames.has('orders') || !oldNames.has('transactions')) {
+      throw new Error('The old database has no orders and transactions. Check OLD_MONGO_URI.');
+    }
+
+    if (mode === '--check') {
+      const problems = await compare(oldDb, newDb, models, log);
+      return { ok: !problems.length, problems };
+    }
+
+    const wanted = new Set(models.map((model) => oldNameOf(model.collection.name)));
+    log('Will copy:');
+    for (const name of wanted) {
+      log(`  ${name.trim().padEnd(24)} ${oldNames.has(name) ? await oldDb.collection(name).estimatedDocumentCount() : 'not in the old database'}`);
+    }
+    const left = [...oldNames].filter((name) => !wanted.has(name) && !name.startsWith('web_') && !name.startsWith('system.')).sort();
+    log('\nWill NOT copy (stays in the old database):');
+    for (const name of left) log(`  ${name.trim().padEnd(24)} ${await oldDb.collection(name).estimatedDocumentCount()}`);
+    log(`  website collections (web_…): ${[...oldNames].filter((name) => name.startsWith('web_')).length}`);
+    if (mode === '--plan') return { ok: true, left };
+
+    const newNames = await listNames(newDb);
+    const ours = newNames.has(MARKER);
+    if (newNames.size && !ours) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
+    if (ours && mode === '--copy') throw new Error('The new database was already filled. Use --recopy to replace it.');
+
+    await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { startedAt: new Date(), finishedAt: null } }, { upsert: true });
+    if (ours) {
+      for (const name of newNames) if (name !== MARKER && !name.startsWith('system.')) await newDb.collection(name).drop();
+    }
+
+    log('');
+    const notes = [];
+    for (const model of models) {
+      const name = model.collection.name;
+      const from = oldDb.collection(oldNameOf(name));
+      const to = newDb.collection(name);
+      await newDb.createCollection(name);
+      await copyCollection(from, to);
+      await copyIndexes(from, to, model, notes);
+      log(`copied ${name}`);
+    }
+    for (const note of notes) log(`note: ${note}`);
+
+    log('\nChecking every record…');
+    const problems = await compare(oldDb, newDb, models, log);
+    await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { finishedAt: new Date(), problems } });
+    return { ok: !problems.length, problems };
+  } finally {
+    await Promise.allSettled([oldClient.close(), newClient.close()]);
+  }
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+  run({ oldUri: process.env.OLD_MONGO_URI, newUri: process.env.NEW_MONGO_URI, mode: process.argv[2] })
+    .then(({ ok, problems = [] }) => {
+      console.log(ok ? '\nDone.' : `\nNOT the same: ${problems.join(', ')}. If the old MIS was still running, stop it and copy again.`);
+      process.exit(ok ? 0 : 1);
+    })
+    .catch((error) => {
+      // Driver errors can quote the address, which holds the password.
+      console.error(`Stopped: ${String(error.message).replace(/mongodb(\+srv)?:\/\/\S+/g, '[address]')}`);
+      process.exit(1);
+    });
+}

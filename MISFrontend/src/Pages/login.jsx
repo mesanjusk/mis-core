@@ -41,7 +41,6 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const workflowRequested = location.state?.from === ROUTES.WORKFLOW_APP;
-  const chatgptRequested = typeof location.state?.from === 'string' && location.state.from.startsWith('/accounts/chatgpt-connect?') ? location.state.from : '';
   const inWorkflowApp = workflowRequested && navigator.userAgent.endsWith(' SKWorkflow/2.0');
   const [User_name, setUser_Name] = useState('');
   const [Password, setPassword] = useState('');
@@ -54,8 +53,7 @@ export default function Login() {
 
   const ensureMandatoryGoogleDrive = useCallback(async (userGroupValue) => {
     let target = ROUTES.HOME;
-    if (userGroupValue === 'Vendor') target = '/vendorHome';
-    else if (chatgptRequested) target = chatgptRequested;
+    if (userGroupValue === 'Vendor') target = ROUTES.VENDORS;
     else if (workflowRequested) target = ROUTES.WORKFLOW_APP;
 
     try {
@@ -93,7 +91,7 @@ export default function Login() {
       setErrorText(error?.response?.data?.message || 'Google Drive is mandatory and its connection could not be verified. Please try again.');
       return false;
     }
-  }, [navigate, workflowRequested, chatgptRequested, inWorkflowApp, awaitingDrive]);
+  }, [navigate, workflowRequested, inWorkflowApp, awaitingDrive]);
 
   useEffect(() => {
     if (!hasStoredSession || googleCheckStarted) return;

@@ -18,7 +18,12 @@ router.post("/addUsertask", async (req, res) => {
   const assignedBy = req.user?.userName || req.user?.User_name || 'Admin';
 
   try {
-    const data = await Usertasks.findOne({ Usertask_name });
+    // The same job can be given again once the last one is finished.
+    const data = await Usertasks.findOne({
+      Usertask_name,
+      User,
+      Status: { $not: /^(done|completed|closed|cancelled|canceled)$/i },
+    });
 
     if (data) {
       return res.status(409).json({ success: false, message: "Task already exists" });

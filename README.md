@@ -1,14 +1,14 @@
 # MIS
 
-The business system for a printing and design agency: orders, production,
-accounts, customers, WhatsApp, design files, stock and staff.
+The business system for a printing and design agency: orders, design files,
+production, accounts, customers, WhatsApp and staff.
 
 | Folder | What it is | Runs on |
 |---|---|---|
 | `MISBackend/` | Node + Express API, MongoDB (Mongoose), Socket.IO | Render |
 | `MISFrontend/` | React + Vite + MUI | Vercel |
 | `tools/` | Windows local-file opener, Android wrapper | staff devices |
-| `docs/` | Runbooks and plans; `docs/archive/` holds past audits | |
+| `docs/` | [Move to the new database](docs/MOVE_TO_NEW_DATABASE.md), [backup and restore](docs/DATABASE_BACKUP_RESTORE.md) | |
 
 ## Run it locally
 
@@ -23,8 +23,8 @@ cd ../MISFrontend         # in a second terminal
 npm ci && npm run dev
 ```
 
-Never point a local `MONGO_URI` at the production database: a development server
-syncs indexes when it starts.
+Never point a local `MONGO_URI` at the live database: a development server
+changes indexes when it starts, and sends real WhatsApp messages.
 
 ## Check a change
 
@@ -39,7 +39,7 @@ CI runs the same checks. Backend tests download a temporary MongoDB the first ti
 
 - `MISBackend/src/routes` — HTTP endpoints, mounted in `src/index.js`
 - `MISBackend/src/services` — business rules
-- `MISBackend/src/repositories` — Mongoose models
+- `MISBackend/src/repositories` — Mongoose models, one per collection
 - `MISBackend/src/validation` — request checks for orders, transactions, customers
 - `MISFrontend/src/Pages`, `src/Reports`, `src/Components` — screens and widgets
 
@@ -50,5 +50,5 @@ succeed or fail together go inside `atomically()` (`src/utils/atomically.js`).
 
 - `GET /` — the process is up. `GET /ready` — the database answers too (200 or 503).
 - `JWT_EXPIRY` sets how long a login lasts (default `30d`).
-- Backups: [docs/DATABASE_BACKUP_RESTORE.md](docs/DATABASE_BACKUP_RESTORE.md)
-- Open security actions: [docs/AUDIT_REMEDIATION_2026-09-15.md](docs/AUDIT_REMEDIATION_2026-09-15.md)
+- `TEST_MODE=true` is for a trial copy: no automatic jobs, no WhatsApp or email,
+  no Drive changes. Never set it on the live service.

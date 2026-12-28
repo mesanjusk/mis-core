@@ -8,8 +8,6 @@ export const fetchRateCards = async (activeOnly = false) => {
   return unwrap(r);
 };
 
-export const fetchRateCard = async (id) => unwrap(await axios.get(`${base}/${id}`));
-
 export const createRateCard = async (payload) => unwrap(await axios.post(base, payload));
 
 export const updateRateCard = async (id, payload) => unwrap(await axios.put(`${base}/${id}`, payload));

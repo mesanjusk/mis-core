@@ -7,7 +7,6 @@ const { v4: uuid } = require('uuid');
 const Message = require('../repositories/Message');
 const Contact = require('../repositories/contact');
 const Customers = require('../repositories/customer');
-const Enquiry = require('../repositories/enquiry');
 const User = require('../repositories/users');
 const { emitNewMessage } = require('../socket');
 const {
@@ -264,49 +263,17 @@ const upsertContactFromIncomingMessage = async (payload) => {
 };
 
 /**
- * Auto-creates an "unreviewed" Enquiry from a cold inbound WhatsApp message so
- * a new order sent as a WhatsApp text (rather than entered by staff) doesn't
- * sit invisible in the app until the customer chases it up days later. Kept
- * deliberately lightweight (no NLP/keyword classification of intent) — it
- * just flags "first message of a new conversation, needs a human look."
+ * Tells the admin when a customer writes for the first time in 24 hours, so an
+ * order sent as a WhatsApp text does not sit unseen in the inbox.
  */
-const createUnreviewedEnquiry = async (phone, customerName, messageText) => {
-  const sixHoursAgo = new Date(Date.now() - 6 * 60 * 60 * 1000);
-  const recentAuto = await Enquiry.findOne({
-    mobileNumber: phone,
-    source: 'whatsapp_auto',
-    createdAt: { $gte: sixHoursAgo },
-  }).lean();
-  if (recentAuto) return null; // already flagged recently — don't spam duplicates
-
-  const lastEnquiry = await Enquiry.findOne().sort({ Enquiry_Number: -1 }).lean();
-  const newEnquiryNumber = lastEnquiry ? lastEnquiry.Enquiry_Number + 1 : 1;
-
-  const enquiry = await Enquiry.create({
-    Enquiry_uuid: `WA-${Date.now()}-${phone}`,
-    Enquiry_Number: newEnquiryNumber,
-    Customer_name: customerName,
-    Priority: 'Normal',
-    Item: 'WhatsApp message — needs review',
-    Task: 'Enquiry',
-    Assigned: 'Unassigned',
-    Delivery_Date: new Date(),
-    Remark: String(messageText || 'Auto created from WhatsApp').slice(0, 2000),
-    source: 'whatsapp_auto',
-    status: 'unreviewed',
-    mobileNumber: phone,
-  });
-
+const alertNewConversation = (phone, customerName, messageText) =>
   sendAdminAlertText(
-    `New WhatsApp message from ${customerName} (${phone}) may be a new order — not yet in the dashboard.\n"${String(messageText || '').slice(0, 200)}"`
-  ).catch((err) => logger.error('[whatsapp] Failed to send admin alert for unreviewed enquiry:', err));
+    `New WhatsApp message from ${customerName} (${phone}) may be a new order.\n"${String(messageText || '').slice(0, 200)}"`
+  ).catch((err) => logger.error('[whatsapp] Failed to send new-conversation alert:', err));
 
-  return enquiry;
-};
-
-const upsertCustomerAndEnquiryFromIncomingMessage = async (payload, { allowCreate = false } = {}) => {
+const upsertCustomerFromIncomingMessage = async (payload, { allowCreate = false } = {}) => {
   const phone = normalizePhone(payload?.from);
-  if (!phone) return { customer: null, createdEnquiry: false };
+  if (!phone) return { customer: null };
 
   const messageText = payload?.message || payload?.body || payload?.text || '';
   const existingCustomer = await Customers.findOne({ Mobile_number: phone }).lean();
@@ -325,18 +292,16 @@ const upsertCustomerAndEnquiryFromIncomingMessage = async (payload, { allowCreat
     // flag it the same way as a brand-new sender, just without creating a
     // duplicate Customer record.
     if (wasColdConversation) {
-      await createUnreviewedEnquiry(phone, existingCustomer.Customer_name, messageText).catch((err) =>
-        logger.error('[whatsapp] Failed to auto-create enquiry for existing customer:', err)
-      );
+      alertNewConversation(phone, existingCustomer.Customer_name, messageText);
     }
 
-    return { customer: existingCustomer, createdEnquiry: wasColdConversation };
+    return { customer: existingCustomer };
   }
 
   // The shared WhatsApp number carries other projects' traffic too — never
   // auto-register an unknown sender unless they are inside an MIS-owned
   // session (opened by the MIS entry keyword).
-  if (!allowCreate) return { customer: null, createdEnquiry: false };
+  if (!allowCreate) return { customer: null };
 
   const customerName = `WhatsApp ${phone.slice(-4)}`;
   const customerDoc = await Customers.create({
@@ -349,11 +314,10 @@ const upsertCustomerAndEnquiryFromIncomingMessage = async (payload, { allowCreat
     LastInteraction: payload?.timestamp || new Date(),
   });
 
-  await createUnreviewedEnquiry(phone, customerDoc.Customer_name, messageText);
+  alertNewConversation(phone, customerDoc.Customer_name, messageText);
 
   return {
     customer: customerDoc.toObject ? customerDoc.toObject() : customerDoc,
-    createdEnquiry: true,
   };
 };
 
@@ -1182,9 +1146,9 @@ const processIncomingWhatsAppPayload = async (payload, { propagateErrors = false
       logger.error('[whatsapp] Failed to upsert contact:', contactError);
     });
 
-    const customerSync = await upsertCustomerAndEnquiryFromIncomingMessage(payload, { allowCreate: true }).catch(
+    const customerSync = await upsertCustomerFromIncomingMessage(payload, { allowCreate: true }).catch(
       (customerError) => {
-        logger.error('[whatsapp] Failed to sync customer/enquiry:', customerError);
+        logger.error('[whatsapp] Failed to sync customer:', customerError);
         return null;
       }
     );

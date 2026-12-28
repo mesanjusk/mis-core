@@ -1,7 +1,6 @@
 const { v4: uuidv4 } = require('uuid');
 const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
-const WhatsAppActionLog = require('../repositories/WhatsAppActionLog');
 const WhatsAppPendingInput = require('../repositories/WhatsAppPendingInput');
 const { assignOrderToUser } = require('./orderTaskService');
 const {
@@ -17,6 +16,7 @@ const { resolveStaffFromWhatsApp, buildCustomerPhoneQuery } = require('./whatsap
 const { renderTemplate } = require('./whatsappTemplateService');
 const { ORDER_STAGES, CLOSED_STAGES } = require('../constants/orderStages');
 const { normalizePhone } = require('../utils/phone');
+const logger = require('../utils/logger');
 
 const LIST_LIMIT = 10;
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -143,21 +143,12 @@ async function buildOrderDetailMessage(order, permissions) {
   return { bodyText: bodyLines.join('\n'), buttons: buttons.slice(0, 3) };
 }
 
-async function logAction({ phone, user, action, order, result, detail = '' }) {
-  try {
-    await WhatsAppActionLog.create({
-      phone,
-      userUuid: user?.User_uuid || '',
-      userName: user?.User_name || '',
-      action,
-      orderUuid: order?.Order_uuid || '',
-      orderNumber: order?.Order_Number ?? null,
-      result,
-      detail,
-    });
-  } catch (_err) {
-    // A logging failure must never block the WhatsApp reply.
-  }
+/** Who did what from WhatsApp, in the server log. No phone numbers. */
+async function logAction({ user, action, order, result, detail = '' }) {
+  logger.info(
+    { user: user?.User_name || '', action, orderNumber: order?.Order_Number ?? null, result, detail },
+    '[whatsapp] order command'
+  );
 }
 
 async function setPending(phone, fields) {

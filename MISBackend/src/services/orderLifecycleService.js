@@ -1,6 +1,5 @@
 const { v4: uuid } = require('uuid');
 const Orders = require('../repositories/order');
-const Tasks = require('../repositories/tasks');
 const Customers = require('../repositories/customer');
 const Users = require('../repositories/users');
 const Usertasks = require('../repositories/usertask');
@@ -24,37 +23,10 @@ const nextUsertaskNumber = async () => {
 const normalizeStage = (stage) => String(stage || '').trim().toLowerCase();
 
 
-/**
- * Ownership for an auto-created lifecycle task.
- *
- * Prefers the responsibility chain configured under Settings → Operations, so
- * the task lands on the person management actually assigned and carries a
- * backup chain. Falls back to the original group-regex lookup below when no
- * responsibility is mapped, so behaviour is unchanged until someone configures
- * one.
- */
-const resolveLifecycleOwner = async (hookKey, fallbackQuery) => {
-  try {
-    const { resolveOwnerForHook } = require('./operationsTaskService');
-    const resolved = await resolveOwnerForHook(hookKey);
-    if (resolved) {
-      const ownerName = resolved.currentOwnerName
-        || (resolved.primaryUserUuid
-          ? (await Users.findOne({ User_uuid: resolved.primaryUserUuid }).select('User_name').lean())?.User_name
-          : '');
-      if (ownerName) {
-        const { currentOwnerName, ...chain } = resolved;
-        return { ownerName, chain };
-      }
-    }
-  } catch (err) {
-    // A misconfigured operations mapping must not stop an order advancing.
-    logger.warn({ err: err.message, hookKey }, 'Operations owner lookup failed; using group fallback');
-  }
-
-  const candidates = await Users.find(fallbackQuery).sort({ createdAt: 1 }).lean();
-  if (!candidates.length) return null;
-  return { ownerName: candidates[0].User_name, chain: null };
+/** The first user whose role or group matches gets the auto-created task. */
+const resolveLifecycleOwner = async (query) => {
+  const user = await Users.findOne(query).sort({ createdAt: 1 }).lean();
+  return user ? { ownerName: user.User_name } : null;
 };
 
 const autoCreateDesignerTask = async (order) => {
@@ -71,7 +43,7 @@ const autoCreateDesignerTask = async (order) => {
     }).lean();
     if (duplicate) return duplicate;
 
-    const owner = await resolveLifecycleOwner('design_task', {
+    const owner = await resolveLifecycleOwner({
       $or: [
         { Role: 'Designer' },
         { role: 'Designer' },
@@ -96,7 +68,6 @@ const autoCreateDesignerTask = async (order) => {
       Deadline: deadline,
       Remark: `Auto-assigned from order lifecycle. Order UUID: ${orderUuid}`,
       Status: 'Pending',
-      ...(owner.chain || {}),
     });
   } catch (err) {
     logger.error('Failed to auto-create designer task:', err.message);
@@ -118,7 +89,7 @@ const autoCreatePostDesignTask = async (order) => {
     }).lean();
     if (duplicate) return duplicate;
 
-    const owner = await resolveLifecycleOwner('post_design_task', {
+    const owner = await resolveLifecycleOwner({
       $or: [
         { User_group: /post.?design/i },
         { User_group: /post.?print/i },
@@ -143,7 +114,6 @@ const autoCreatePostDesignTask = async (order) => {
       Deadline: deadline,
       Remark: `Auto-assigned from order lifecycle. Order UUID: ${orderUuid}`,
       Status: 'Pending',
-      ...(owner.chain || {}),
     });
   } catch (err) {
     logger.error('Failed to auto-create post-design task:', err.message);
@@ -276,27 +246,8 @@ const updateOrderStage = async ({ orderId, stage, statusEntry = null }) => {
   return updatedOrder;
 };
 
-const getOrderTasks = async (orderId) => {
-  const filter = resolveOrderFilter(orderId);
-  if (!filter) {
-    const error = new Error('Order id is required');
-    error.statusCode = 400;
-    throw error;
-  }
-
-  const order = await Orders.findOne(filter, { _id: 1 }).lean();
-  if (!order) {
-    const error = new Error('Order not found');
-    error.statusCode = 404;
-    throw error;
-  }
-
-  return await Tasks.find({ orderId: order._id }).sort({ deadline: 1, createdAt: -1 });
-};
-
 module.exports = {
   ORDER_STAGES,
   updateOrderStage,
-  getOrderTasks,
   autoCreateDesignerTask,
 };

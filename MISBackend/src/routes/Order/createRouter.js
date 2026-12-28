@@ -11,7 +11,6 @@ const {
 } = require("../../services/googleDriveOAuthService");
 const GoogleDriveToken = require("../../repositories/googleDriveToken");
 const { autoCreateDesignerTask } = require("../../services/orderLifecycleService");
-const { applyWorkflowToOrder } = require("../../services/workflowTemplateService");
 const { buildDefaultDueDate } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { requirePermission } = require("../../middleware/requirePermission");
@@ -164,16 +163,6 @@ router.post("/addOrder", requirePermission("canCreateOrders"), validate({ body: 
 
     if (["new_design", "old_design"].includes(String(newOrder.stage || "").toLowerCase())) {
       await autoCreateDesignerTask(newOrder);
-    }
-
-    // A Wedding Card number follows the workflow of the Wedding Card item.
-    const itemNamesForTemplate = (enrichedItems || []).map((i) => i.priceChoice?.baseItem || i.Item).filter(Boolean);
-    if (itemNamesForTemplate.length) {
-      try {
-        await applyWorkflowToOrder(newOrder.Order_uuid, itemNamesForTemplate);
-      } catch (templateErr) {
-        logger.error("workflow template apply failed (non-fatal):", templateErr.message);
-      }
     }
 
     let vendorJobs = [];

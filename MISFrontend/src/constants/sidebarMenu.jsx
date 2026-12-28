@@ -10,18 +10,14 @@ import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
 import ChatRoundedIcon from '@mui/icons-material/ChatRounded';
-import HubRoundedIcon from '@mui/icons-material/HubRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
-import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import QrCodeScannerRoundedIcon from '@mui/icons-material/QrCodeScannerRounded';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
-import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded';
 import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
 import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded';
-import FactCheckRoundedIcon from '@mui/icons-material/FactCheckRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
 import AlternateEmailRoundedIcon from '@mui/icons-material/AlternateEmailRounded';
@@ -104,14 +100,9 @@ export const SIDEBAR_GROUPS = [
       { label: 'Items Report', path: ROUTES.REPORTS_ITEMS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Add Item', path: ROUTES.ADD_ITEM, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Item Group / Sub-group', path: ROUTES.ADD_ITEM_GROUP, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      // Hidden: website details are now added from Add Item / Edit Item. Page still works at /website-items.
       { label: 'Rate Calculator', path: ROUTES.RATE_CALCULATOR, icon: <CalculateRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Tasks Report', path: ROUTES.REPORTS_TASKS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Add Task Master', path: ROUTES.ADD_TASK, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Add Task Group', path: ROUTES.ADD_TASK_GROUP, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Priority Report', path: ROUTES.REPORTS_PRIORITY, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Add Priority', path: ROUTES.ADD_PRIORITY, icon: <TuneRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
     ],
   },
   {
@@ -121,39 +112,15 @@ export const SIDEBAR_GROUPS = [
     ],
   },
   {
-    label: 'Operations',
-    items: [
-      { label: 'Team Operations', path: ROUTES.OPERATIONS, icon: <HubRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'My Operations', path: ROUTES.OPERATIONS_MY, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ['all'], section: 'my-work' },
-      { label: 'Responsibilities', path: ROUTES.OPERATIONS_RESPONSIBILITIES, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Operations Settings', path: ROUTES.OPERATIONS_SETTINGS, icon: <TuneRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Team Daily Report', path: ROUTES.OPERATIONS_DAILY_REPORT, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-    ],
-  },
-  {
-    label: 'SOP',
-    items: [
-      { label: 'SOP Tasks', path: ROUTES.SOP, icon: <ChecklistRoundedIcon fontSize="small" />, roles: ['all'], section: 'my-work' },
-    ],
-  },
-  {
     label: 'Admin',
     items: [
       { label: 'Business Profile', path: ROUTES.ADMIN_BUSINESS_PROFILE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Network Files', path: ROUTES.ADMIN_NETWORK_FILES, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Instagram connection', path: ROUTES.SOCIAL_ACCOUNTS, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       // Not gated on the gmail module: this is where Gmail gets connected.
       { label: 'Gmail Accounts', path: ROUTES.GMAIL_ACCOUNTS, icon: <AlternateEmailRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'API Performance', path: ROUTES.REPORTS_API_PERFORMANCE, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Activity Log', path: ROUTES.DASHBOARD_ACTIVITY, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Workflow Audit', path: ROUTES.WORKFLOW_AUDIT, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Database Integrity', path: ROUTES.DATABASE_INTEGRITY, icon: <FactCheckRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Transaction Migration', path: ROUTES.LEGACY_TRANSACTION_MIGRATION, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'User Permissions', path: ROUTES.ADMIN_USER_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Group Permissions', path: ROUTES.ADMIN_GROUP_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'WhatsApp Action Log', path: ROUTES.WHATSAPP_ACTION_LOG, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Drive Folder Report', path: ROUTES.DRIVE_FOLDER_REPORT, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
     ],
   },
 ];

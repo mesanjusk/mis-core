@@ -33,8 +33,6 @@ import { visibleSectionItems } from '../constants/navVisibility';
 import { normalizeRoleKey } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
 import { usePermission } from '../hooks/usePermission';
-import { usePageToggles } from '../hooks/usePageToggles';
-import { useModuleConfig } from '../hooks/useModuleConfig';
 
 
 export const DashboardCustomizeCtx = createContext(null);
@@ -115,18 +113,16 @@ export default function Layout() {
     { section: 'home', label: 'Home', icon: <HomeRoundedIcon />, path: ROUTES.HOME },
     { section: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: ROUTES.MY_TASKS },
     { section: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: ROUTES.REPORTS_ORDERS_LIST },
-    { section: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: ROUTES.REPORTS_TRANSACTIONS },
+    { section: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: ROUTES.LEDGER },
     { section: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: ROUTES.WHATSAPP },
   ];
 
   const { permissions, userGroup } = useAuth();
-  const { isPageDisabled } = usePageToggles();
-  const moduleConfig = useModuleConfig();
   const roleKey = normalizeRoleKey(userGroup || localStorage.getItem('User_group') || '');
   const allowedGroups = useMemo(() => permissions?.sidebarGroups || [], [permissions]);
 
   const mobileTabs = useMemo(() => {
-    const context = { roleKey, allowedGroups, isPageDisabled, moduleConfig };
+    const context = { roleKey, allowedGroups };
     return MOBILE_SECTIONS.map((tab) => {
       const items = visibleSectionItems(itemsForSection(tab.section), context);
       if (!items.length) return null;
@@ -136,11 +132,11 @@ export default function Layout() {
       return { ...tab, path: target };
     }).filter(Boolean);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roleKey, allowedGroups, isPageDisabled, moduleConfig]);
+  }, [roleKey, allowedGroups]);
 
   const bottomNavValue = useMemo(() => {
     const { pathname } = location;
-    // Longest path first, so /operations/me does not match a shorter sibling.
+    // Longest path first, so /attendance/report does not match a shorter sibling.
     const match = [...mobileTabs]
       .sort((a, b) => b.path.length - a.path.length)
       .find((tab) => pathname === tab.path || pathname.startsWith(`${tab.path}/`));
@@ -150,10 +146,10 @@ export default function Layout() {
     if (pathname.startsWith('/allOrder') || pathname.startsWith('/reports/orders')) {
       return mobileTabs.find((tab) => tab.section === 'orders')?.path ?? false;
     }
-    if (pathname.startsWith('/whatsapp') || pathname.startsWith('/social')) {
+    if (pathname.startsWith('/whatsapp')) {
       return mobileTabs.find((tab) => tab.section === 'communicate')?.path ?? false;
     }
-    if (pathname.startsWith('/accounts') || pathname.startsWith('/allTransaction')) {
+    if (pathname.startsWith('/accounts')) {
       return mobileTabs.find((tab) => tab.section === 'money')?.path ?? false;
     }
     // `false` leaves every tab unselected rather than lighting up the wrong one.

@@ -49,7 +49,6 @@ import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../constants/routes';
 import { useNavMenu, pathMatches } from '../hooks/useNavMenu';
 import { useNavCustomize } from '../hooks/useNavCustomize';
-import { usePageToggles } from '../hooks/usePageToggles';
 import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from '../constants/quickActions';
 import { SIDEBAR_GROUPS } from '../constants/sidebarMenu';
 import { useDashboardCustomize } from '../Pages/Layout';
@@ -487,11 +486,10 @@ const ALL_MENU_PATHS = new Set(SIDEBAR_GROUPS.flatMap((g) => g.items.map((i) => 
 function useQuickMenu(sections) {
   const { permissions } = useAuth();
   const { prefs } = useNavCustomize();
-  const { isPageDisabled } = usePageToggles();
   return useMemo(() => {
     const visibleMenuPaths = new Set(sections.flatMap((s) => [s.directPath, ...s.items.map((i) => i.path)]));
     const isPathBlocked = (path) => ALL_MENU_PATHS.has(path) && !visibleMenuPaths.has(path);
-    const base = { isPageDisabled, isPathBlocked };
+    const base = { isPathBlocked };
     const actions = visibleQuickEntries(QUICK_ACTIONS, {
       ...base,
       adminHidden: permissions?.rightActionsHidden || [],
@@ -510,7 +508,7 @@ function useQuickMenu(sections) {
       excludePaths: shown,
     });
     return { actions, links, pages };
-  }, [sections, permissions, prefs, isPageDisabled]);
+  }, [sections, permissions, prefs]);
 }
 
 /** "Quick" button: one-click actions as tiles, shortcuts and more pages. */

@@ -1,12 +1,10 @@
 const { requireAuth } = require('../middleware/auth');
-const { requireAdmin } = require('../middleware/authorize');
 const express = require('express');
 const router  = express.Router();
 const { v4: uuidv4 } = require('uuid');
 const Counter  = require('../repositories/counter');
 const PurchaseOrder = require('../repositories/purchaseOrder');
 const Orders = require('../repositories/order');
-const Transaction   = require('../repositories/transaction');
 const Accounts      = require('../repositories/accounts');
 const VendorMaster  = require('../repositories/vendorMaster');
 const VendorLedger  = require('../repositories/vendorLedger');
@@ -14,14 +12,12 @@ const Customers     = require('../repositories/customer');
 const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
 const logger = require('../utils/logger');
 const {
-  postBalancedTransaction,
   upsertBalancedTransaction,
   reverseAndDeleteTransaction,
-  buildLine,
   SYSTEM_ACCOUNTS,
   BUSINESS_SOURCES,
 } = require('../services/accountingPostingService');
-const { updateBalancesForJournal, reverseBalancesForJournal, invalidateCache } = require('../services/accountRegistry');
+const { invalidateCache } = require('../services/accountRegistry');
 const { validateProductionChain } = require('../services/workflowReconciliationService');
 
 /**
@@ -443,54 +439,6 @@ router.post('/printing-invoice', async (req, res) => {
 });
 
 // GET /api/purchase-order/:id
-// POST /api/purchaseorder/backfill-postings
-// PO creation used to leave the ledger untouched until the PO's first edit, so
-// older purchase orders can be sitting on an order with no cost posted against
-// the vendor at all. This re-runs the posting for every PO that is missing one
-// (and refreshes its vendor ledger row), skipping the ones already posted.
-router.post('/backfill-postings', requireAdmin, async (req, res) => {
-  try {
-    const dryRun = String(req.query.dryRun || req.body?.dryRun || '').toLowerCase() === 'true';
-    const pos = await PurchaseOrder.find({ status: { $ne: 'cancelled' } }).lean();
-
-    let posted = 0;
-    let skipped = 0;
-    let failed = 0;
-    const missing = [];
-
-    for (const po of pos) {
-      const extraTotal = (po.extraCharges || []).reduce((sum, c) => sum + toNumber(c.amount, 0), 0);
-      const total = toNumber(po.totalAmount, 0) + extraTotal;
-      if (total <= 0) { skipped += 1; continue; }
-
-      const existing = await Transaction.findOne({ Source: `business:purchase:${po.PO_uuid}` }).lean();
-      if (existing) { skipped += 1; continue; }
-
-      missing.push({ PO_Number: po.PO_Number, Vendor_name: po.Vendor_name, total });
-      if (dryRun) continue;
-
-      try {
-        await syncPurchasePosting(po, {
-          txnDate:   po.poDate || po.createdAt || null,
-          createdBy: req.user?.userName || 'backfill',
-        });
-        posted += 1;
-      } catch (err) {
-        failed += 1;
-        logger.error(`Backfill posting failed for PO ${po.PO_uuid}: ${err.message}`);
-      }
-    }
-
-    res.json({
-      success: true,
-      result: { scanned: pos.length, posted, skipped, failed, dryRun, missing: missing.slice(0, 50) },
-    });
-  } catch (error) {
-    logger.error('PO backfill failed', error);
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
 router.get('/:id', async (req, res) => {
   try {
     const po = await PurchaseOrder.findOne(buildPoLookup(req.params.id)).lean();

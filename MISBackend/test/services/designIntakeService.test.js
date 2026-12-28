@@ -6,7 +6,6 @@ const Counter = require('../../src/repositories/counter');
 const Orders = require('../../src/repositories/order');
 const Customers = require('../../src/repositories/customer');
 const Links = require('../../src/repositories/DesignFileLink');
-const Activity = require('../../src/repositories/dashboardActivityLog');
 test('only a renamed CDR with the exact reserved number claims a slot', () => {
   expect(blankName(1501)).toBe('1501.cdr');
   expect(claimedName('1501 XYZ.cdr', 1501)).toBe('XYZ');
@@ -103,7 +102,6 @@ test('creates the reserved order when Desktop replaces a missing blank with artw
   jest.spyOn(Links, 'findOne').mockReturnValue(query(null));
   jest.spyOn(Links, 'exists').mockResolvedValue(null);
   const link = jest.spyOn(Links, 'updateOne').mockResolvedValue({ matchedCount: 1 });
-  jest.spyOn(Activity, 'create').mockResolvedValue({});
 
   try {
     await tick();
@@ -182,7 +180,6 @@ test('catches up skipped Drive orders, preserves conflicts and creates the next 
   jest.spyOn(Links, 'find').mockImplementation(() => query(linked));
   jest.spyOn(Links, 'findOne').mockImplementation(({ driveFileId }) => query(linked.find(link => link.driveFileId === driveFileId)));
   jest.spyOn(Links, 'updateOne').mockImplementation(async ({ driveFileId }, { $set: { orderUuid } }) => { linked.push({ driveFileId, orderUuid }); });
-  jest.spyOn(Activity, 'create').mockResolvedValue({});
 
   try {
     await tick();

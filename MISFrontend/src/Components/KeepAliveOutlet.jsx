@@ -6,8 +6,6 @@ import {
   useOutlet,
 } from 'react-router-dom';
 
-import PageToggleGuard from './PageToggleGuard';
-
 const routeCacheKey = (pathname) => {
   const normalized = String(pathname || '/').replace(/\/+$/, '');
   return normalized || '/';
@@ -89,9 +87,7 @@ export default function KeepAliveOutlet() {
                 navigationType: entry.navigationType,
               }}
             >
-              <PageToggleGuard pathname={key} active={isActive}>
-                {entry.element}
-              </PageToggleGuard>
+              {entry.element}
             </LocationContext.Provider>
           </div>
         );

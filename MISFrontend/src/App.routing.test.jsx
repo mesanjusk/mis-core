@@ -60,7 +60,7 @@ describe('public registration has been removed', () => {
 
 describe('an unauthenticated visitor', () => {
   test('is sent to login when asking for a protected page directly', async () => {
-    renderAt('/reports/api-performance');
+    renderAt('/reports/business');
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
   });
 
@@ -92,13 +92,13 @@ describe('the consolidated order surfaces', () => {
     localStorage.setItem('mis_token', 'a-token');
   };
 
-  test('/business-control redirects to the dashboard, where its queues now live', async () => {
+  test('an unknown or retired link opens the dashboard', async () => {
     signIn('Admin User');
     renderAt('/business-control');
     await waitFor(() => expect(window.location.pathname).toBe('/home'));
   });
 
-  test('the redirect works for a signed-out visitor too, via login', async () => {
+  test('a retired link sends a signed-out visitor to login', async () => {
     renderAt('/business-control');
     // Not signed in: the redirect lands on /home, whose guard sends to /login.
     await waitFor(() => expect(window.location.pathname).toBe('/login'));

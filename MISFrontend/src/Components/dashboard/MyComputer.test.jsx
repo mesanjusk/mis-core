@@ -9,7 +9,6 @@ const auth = vi.hoisted(() => ({ userName: '', isAdmin: false }));
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn() }));
 vi.mock('../../apiClient', () => ({ default: api }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../hooks/usePageToggles', () => ({ usePageToggles: () => ({ isApiDisabled: () => false, togglesLoaded: true }) }));
 vi.mock('../../utils/localFileLauncher', async (importOriginal) => ({
   ...await importOriginal(),
   copyPathToClipboard: vi.fn().mockResolvedValue(true),

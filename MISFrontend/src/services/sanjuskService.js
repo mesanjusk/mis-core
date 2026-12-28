@@ -18,8 +18,6 @@ export const clearSanjuskKey = () => apiClient.delete('/api/sanjusk/config/key')
 /** Proves the saved key works, and names the number it sends from. */
 export const testSanjuskConnection = () => apiClient.post('/api/sanjusk/test');
 
-export const fetchSanjuskTemplates = () => apiClient.get('/api/sanjusk/templates');
-
 export const fetchSanjuskMessages = (params = {}) =>
   apiClient.get('/api/sanjusk/messages', { params });
 

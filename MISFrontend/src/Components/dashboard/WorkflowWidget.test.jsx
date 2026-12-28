@@ -16,7 +16,7 @@ import { AuthProvider } from '../../context/AuthContext';
 import { assignOrderToUser, fetchPendingTasksOverview, moveOrderStage } from '../../services/orderService';
 import { fetchAssignees } from '../../services/assigneeService';
 import { assignDesignFile, moveDesignFileOrderToPrint, scanDesignFiles } from '../../services/designFileService';
-import { createOperationsTask, fetchMyOperationsTasks } from '../../services/operationsService';
+import { addUsertask } from '../../services/taskService';
 import axios from '../../apiClient';
 
 const TASKS = [
@@ -41,15 +41,24 @@ vi.mock('../../services/designFileService', () => ({
   assignDesignFile: vi.fn(),
   moveDesignFileOrderToPrint: vi.fn(),
 }));
-vi.mock('../../services/operationsService', () => ({
-  fetchTeamStatus: vi.fn(async () => ({ data: { result: { rows: [
-    { User_uuid: 'staff-1', User_name: 'Priya', attendanceStatus: 'Present', pending: 3, overdue: 1, inTime: '09:30' },
-  ] } } })),
-  fetchOperationsUsers: vi.fn(async () => ({ data: { result: [{ User_uuid: 'staff-1', User_name: 'Priya' }] } })),
-  fetchMyOperationsTasks: vi.fn(async () => ({ data: { result: {
-    availability: { attendanceStatus: 'Present' }, buckets: { overdue: [{}] },
-  } } })),
-  createOperationsTask: vi.fn(async () => ({ data: { success: true } })),
+vi.mock('../../services/userService', () => ({
+  fetchUsers: vi.fn(async () => ({ data: { result: [
+    { User_uuid: 'staff-1', User_name: 'Priya' }, { User_uuid: 'staff-2', User_name: 'Sanju' },
+  ] } })),
+}));
+vi.mock('../../services/attendanceService', () => ({
+  fetchAttendanceForDay: vi.fn(async () => ({ data: { result: [
+    { Employee_uuid: 'staff-1', User: [{ Type: 'In', Time: '09:30' }] },
+  ] } })),
+}));
+vi.mock('../../services/taskService', async (original) => ({
+  ...(await original()),
+  fetchUsertasks: vi.fn(async () => [
+    { _id: '1', Usertask_name: 'Check proof', User: 'Priya', Status: 'Pending', Deadline: '2020-01-01' },
+    { _id: '2', Usertask_name: 'Call vendor', User: 'Priya', Status: 'pending', Deadline: '2099-01-01' },
+    { _id: '3', Usertask_name: 'Finished job', User: 'Priya', Status: 'Completed', Deadline: '2020-01-01' },
+  ]),
+  addUsertask: vi.fn(async () => ({ data: { success: true } })),
 }));
 // Heavy children that are not what this file is about.
 vi.mock('../../Pages/userTask', () => ({ default: () => null }));
@@ -120,7 +129,7 @@ test('mobile navigation and Team views include reports, attendance, assignment a
   const nav = await screen.findByRole('navigation', { name: 'Mobile workflow navigation' });
   expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['Home', 'Jobs', 'Team', 'Bills']);
   fireEvent.click(within(nav).getByRole('button', { name: 'Team' }));
-  expect(await screen.findByText('3 pending · 1 overdue')).toBeInTheDocument();
+  expect(await screen.findByText('2 pending · 1 overdue')).toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Attendance' }));
   expect(await screen.findByText('In 09:30')).toBeInTheDocument();
@@ -132,12 +141,8 @@ test('mobile navigation and Team views include reports, attendance, assignment a
   fireEvent.click(await screen.findByRole('option', { name: 'Priya' }));
   fireEvent.click(screen.getByRole('button', { name: 'Assign task' }));
   await screen.findByText('Task assigned.');
-  expect(createOperationsTask).toHaveBeenCalledWith(expect.objectContaining({ Usertask_name: 'Check proof', primaryUserUuid: 'staff-1' }));
+  expect(addUsertask).toHaveBeenCalledWith(expect.objectContaining({ Usertask_name: 'Check proof', User: 'Priya' }));
 
-  axios.get.mockResolvedValueOnce({ data: { result: [
-    { Usertask_uuid: '1', Usertask_name: 'Check proof', User: 'Priya', Status: 'Pending' },
-    { Usertask_uuid: '2', Usertask_name: 'Finished job', User: 'Priya', Status: 'Completed' },
-  ] } });
   fireEvent.click(screen.getByRole('tab', { name: 'Pending Tasks' }));
   expect(await screen.findByText('Check proof')).toBeInTheDocument();
   expect(screen.queryByText('Finished job')).not.toBeInTheDocument();
@@ -149,7 +154,7 @@ test('mobile drawer includes Account and leaves Home card shortcuts on Home', as
   fireEvent.click(await screen.findByRole('button', { name: 'Workflow menu' }));
   const menu = await screen.findByRole('menu', { name: 'Workflow pages' });
   for (const name of ['Account', 'Workflow', 'Team Follow-up', 'Day Book', 'Attendance', 'Orders',
-    'Outstanding', 'Payable', 'Rate Calculator', 'Payment Follow-up', 'Pending Bills', 'Leads', 'Activity']) {
+    'Outstanding', 'Payable', 'Rate Calculator', 'Payment Follow-up', 'Pending Bills', 'Activity']) {
     expect(within(menu).getByRole('menuitem', { name })).toBeInTheDocument();
   }
   for (const name of ['Inbox', 'My Computer', 'Print Sent']) {
@@ -180,7 +185,7 @@ test('the drawer follows Home permissions and staff Bills opens Pending Bills', 
   const menu = await screen.findByRole('menu', { name: 'Workflow pages' });
   expect(within(menu).getByRole('menuitem', { name: 'Account' })).toBeInTheDocument();
   expect(within(menu).queryByRole('menuitem', { name: 'Inbox' })).not.toBeInTheDocument();
-  for (const name of ['Day Book', 'Orders', 'Payable', 'Payment Follow-up', 'Leads']) {
+  for (const name of ['Day Book', 'Orders', 'Payable', 'Payment Follow-up']) {
     expect(within(menu).queryByRole('menuitem', { name })).not.toBeInTheDocument();
   }
   fireEvent.click(screen.getByRole('button', { name: 'Close workflow menu' }));
@@ -194,8 +199,8 @@ test('regular staff see their personal report and no management task assignment'
   signIn('Priya', 'Office User');
   renderApp();
   fireEvent.click(await screen.findByRole('button', { name: 'Team' }));
-  expect(await screen.findByText('1 pending · 1 overdue')).toBeInTheDocument();
-  expect(fetchMyOperationsTasks).toHaveBeenCalled();
+  expect(await screen.findByText('2 pending · 1 overdue')).toBeInTheDocument();
+  expect(screen.queryByText('Sanju')).not.toBeInTheDocument();
   expect(screen.queryByRole('tab', { name: 'Assign Task' })).not.toBeInTheDocument();
 });
 

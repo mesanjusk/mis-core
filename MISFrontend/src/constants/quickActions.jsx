@@ -4,14 +4,11 @@ import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import PeopleRoundedIcon from '@mui/icons-material/PeopleRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
-import StoreRoundedIcon from '@mui/icons-material/StoreRounded';
 import ChatRoundedIcon from '@mui/icons-material/ChatRounded';
 import AssessmentRoundedIcon from '@mui/icons-material/AssessmentRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
-import AccountTreeRoundedIcon from '@mui/icons-material/AccountTreeRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
-import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
 import QrCodeScannerRoundedIcon from '@mui/icons-material/QrCodeScannerRounded';
@@ -28,17 +25,15 @@ import { ROUTES } from './routes';
 export const QUICK_ACTIONS = [
   { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, color: 'primary' },
   { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <PaymentsRoundedIcon fontSize="small" />, color: 'warning' },
-  { label: 'Cash & Bank', path: ROUTES.REPORTS_TRANSACTION_4D, icon: <ReceiptLongRoundedIcon fontSize="small" />, color: 'error' },
+  { label: 'Cash & Bank', path: ROUTES.CASH_BANK, icon: <ReceiptLongRoundedIcon fontSize="small" />, color: 'error' },
   { label: 'Attendance', path: ROUTES.ATTENDANCE_REPORT, icon: <PeopleRoundedIcon fontSize="small" />, color: 'secondary' },
 ];
 
 export const QUICK_LINKS = [
   { label: 'Orders', path: ROUTES.REPORTS_ORDERS, icon: <AssignmentRoundedIcon fontSize="small" /> },
-  { label: 'Business', path: ROUTES.BUSINESS_CONTROL, icon: <StoreRoundedIcon fontSize="small" /> },
   { label: 'Post Print', path: ROUTES.POST_PRINTING_CONTROL, icon: <PrintRoundedIcon fontSize="small" /> },
-  { label: 'Workflows', path: ROUTES.WORKFLOW_TEMPLATES, icon: <AccountTreeRoundedIcon fontSize="small" /> },
   { label: 'WhatsApp', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" /> },
-  { label: 'Reports', path: ROUTES.REPORTS_TRANSACTIONS, icon: <AssessmentRoundedIcon fontSize="small" /> },
+  { label: 'Reports', path: ROUTES.LEDGER, icon: <AssessmentRoundedIcon fontSize="small" /> },
   { label: 'Attendance', path: ROUTES.ATTENDANCE, icon: <PeopleRoundedIcon fontSize="small" /> },
   { label: 'Dispatch', path: ROUTES.REPORTS_DELIVERY, icon: <LocalShippingRoundedIcon fontSize="small" /> },
 ];
@@ -53,9 +48,7 @@ export const QUICK_PAGES = [
   { label: 'Attendance', path: ROUTES.ATTENDANCE, icon: <EventAvailableRoundedIcon fontSize="small" /> },
   { label: 'WhatsApp', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" /> },
   { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" /> },
-  { label: 'SOP Tasks', path: ROUTES.SOP, icon: <ChecklistRoundedIcon fontSize="small" /> },
-  { label: 'Account Book', path: ROUTES.REPORTS_TRANSACTIONS, icon: <AccountBalanceWalletRoundedIcon fontSize="small" /> },
-  { label: 'Business', path: ROUTES.BUSINESS_CONTROL, icon: <StoreRoundedIcon fontSize="small" /> },
+  { label: 'Account Book', path: ROUTES.LEDGER, icon: <AccountBalanceWalletRoundedIcon fontSize="small" /> },
   { label: 'Post Print', path: ROUTES.POST_PRINTING_CONTROL, icon: <PrintRoundedIcon fontSize="small" /> },
   { label: 'Invoices', path: ROUTES.INVOICES_LIST, icon: <DescriptionRoundedIcon fontSize="small" /> },
   { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <QrCodeScannerRoundedIcon fontSize="small" /> },
@@ -70,7 +63,7 @@ export const QUICK_ACTION_LABELS = QUICK_ACTIONS.map((a) => a.label);
 export const QUICK_LINK_LABELS = QUICK_LINKS.map((l) => l.label);
 
 /**
- * Entries still shown after admin and user hiding and page toggles.
+ * Entries still shown after admin and user hiding.
  *
  * `isPathBlocked` lets the caller drop pages the main menu hides from this user
  * (role or group restrictions), so the Quick menu never offers a link the
@@ -78,13 +71,12 @@ export const QUICK_LINK_LABELS = QUICK_LINKS.map((l) => l.label);
  * already shown in an earlier section.
  */
 export function visibleQuickEntries(entries, {
-  adminHidden = [], userHidden = [], isPageDisabled, isPathBlocked, excludePaths,
+  adminHidden = [], userHidden = [], isPathBlocked, excludePaths,
 }) {
   return entries.filter(
     (e) =>
       !adminHidden.includes(e.label) &&
       !userHidden.includes(e.label) &&
-      (typeof isPageDisabled !== 'function' || !isPageDisabled(e.path)) &&
       (typeof isPathBlocked !== 'function' || !isPathBlocked(e.path)) &&
       !(excludePaths && excludePaths.has(e.path)),
   );

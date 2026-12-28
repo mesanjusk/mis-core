@@ -7,12 +7,8 @@ const { renderTemplate } = require('./whatsappTemplateService');
 const { runDueJobs } = require('./dailyScheduleService');
 const logger = require('../utils/logger');
 
-// General scheduled WhatsApp messages (the ScheduledMessage queue polled every
-// five seconds) moved to MetaBSP in the Dec 2026 core cleanup; nothing in MIS
-// created them any more. scripts/report-pending-scheduled-messages.js lists any
-// rows still waiting so they can be moved by hand. What remains here are the
-// MIS's own transactional schedules: task digests, the owner summary and
-// design-proof follow-ups.
+// The MIS's own schedules: task digests, the owner summary and design-proof
+// follow-ups.
 
 const { toWhatsApp: normalizeNumber } = require('../utils/phone');
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);

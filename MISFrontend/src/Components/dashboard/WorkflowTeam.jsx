@@ -1,34 +1,48 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert, Box, Button, Chip, LinearProgress, MenuItem, Paper, Stack, Tab, Tabs, TextField, Typography,
 } from '@mui/material';
-import axios from '../../apiClient';
-import { attendanceColor } from '../../constants/operations';
 import { ADMIN_ROLES, isRoleAllowed } from '../../constants/roles';
 import { useRoleKey } from '../../hooks/useRouteAccess';
-import {
-  createOperationsTask, fetchMyOperationsTasks, fetchOperationsUsers, fetchTeamStatus,
-} from '../../services/operationsService';
+import { fetchAttendanceForDay } from '../../services/attendanceService';
+import { addUsertask, fetchUsertasks, isOpenTask, isOverdueTask } from '../../services/taskService';
+import { fetchUsers } from '../../services/userService';
+import UserTask from '../../Pages/userTask';
 import AttendanceStatus from './AttendanceStatus';
 
-const MyOperations = lazy(() => import('../../Pages/MyOperations'));
 const indiaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const dateTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
-const closedStatuses = new Set(['completed', 'done', 'closed', 'cancelled', 'canceled']);
 
 function deadlineLabel(value) {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? dateTime.format(date) : '';
 }
 
-async function fetchPendingStaffTasks() {
-  try {
-    const { data } = await axios.get('/api/usertasks/GetUsertaskList', { cache: false });
-    return (data?.result || []).filter((task) => !closedStatuses.has(String(task.Status || '').trim().toLowerCase()));
-  } catch (error) {
-    if (error.response?.status === 404) return [];
-    throw error;
-  }
+const ATTENDANCE_COLORS = { Present: 'success', 'On break': 'info', 'Day closed': 'default' };
+
+async function fetchStaff() {
+  const { data } = await fetchUsers();
+  return (data?.result || []).filter((user) => user.User_uuid);
+}
+
+/** One row per employee: attendance on `date`, and the tasks open right now. */
+async function fetchStaffDay(date) {
+  const [staff, tasks, attendance] = await Promise.all([fetchStaff(), fetchUsertasks(), fetchAttendanceForDay(date)]);
+  const byEmployee = new Map((attendance.data?.result || []).map((record) => [record.Employee_uuid, record.User || []]));
+  return staff.map((person) => {
+    const marks = byEmployee.get(person.User_uuid) || [];
+    const time = (type) => marks.find((mark) => mark.Type === type)?.Time;
+    const last = marks[marks.length - 1]?.Type;
+    const own = tasks.filter((task) => task.User === person.User_name && isOpenTask(task));
+    return {
+      ...person,
+      attendanceStatus: !last ? 'No record' : last === 'Out' ? 'Day closed' : last === 'Break' ? 'On break' : 'Present',
+      inTime: time('In'),
+      outTime: time('Out'),
+      pending: own.length,
+      overdue: own.filter(isOverdueTask).length,
+    };
+  });
 }
 
 function StaffRows({ rows, showAttendance }) {
@@ -39,7 +53,7 @@ function StaffRows({ rows, showAttendance }) {
         <Paper key={person.User_uuid || person.User_name} variant="outlined" sx={{ p: 1.5 }}>
           <Stack direction="row" justifyContent="space-between" gap={1} flexWrap="wrap">
             <Typography fontWeight={700}>{person.name || person.User_name}</Typography>
-            <Chip size="small" label={person.attendanceStatus || 'No record'} color={attendanceColor(person.attendanceStatus)} />
+            <Chip size="small" label={person.attendanceStatus} color={ATTENDANCE_COLORS[person.attendanceStatus] || 'default'} />
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {showAttendance
@@ -65,14 +79,13 @@ function AssignTaskForm({ staff }) {
     setSaving(true);
     setFeedback(null);
     try {
-      const { data } = await createOperationsTask({
+      await addUsertask({
         Usertask_name: title.trim(),
-        primaryUserUuid: assignee,
+        User: assignee,
         Deadline: new Date(`${dueDate}T23:59:59+05:30`).toISOString(),
       });
       setTitle('');
-      setFeedback({ severity: data?.ownership?.escalated ? 'warning' : 'success',
-        message: data?.ownership?.escalated ? 'Task saved. The selected user is currently unavailable.' : 'Task assigned.' });
+      setFeedback({ severity: 'success', message: 'Task assigned.' });
     } catch (error) {
       setFeedback({ severity: 'error', message: error.response?.data?.message || 'Could not assign the task.' });
     } finally {
@@ -86,7 +99,7 @@ function AssignTaskForm({ staff }) {
       {feedback && <Alert severity={feedback.severity}>{feedback.message}</Alert>}
       <TextField size="small" label="Task name" required value={title} onChange={(event) => setTitle(event.target.value)} />
       <TextField select size="small" label="Assign to" required value={assignee} onChange={(event) => setAssignee(event.target.value)}>
-        {staff.map((person) => <MenuItem key={person.User_uuid} value={person.User_uuid}>{person.name || person.User_name}</MenuItem>)}
+        {staff.map((person) => <MenuItem key={person.User_uuid} value={person.User_name}>{person.name || person.User_name}</MenuItem>)}
       </TextField>
       <TextField size="small" type="date" label="Due date" required value={dueDate}
         InputLabelProps={{ shrink: true }} onChange={(event) => setDueDate(event.target.value)} />
@@ -139,23 +152,11 @@ export default function WorkflowTeam({ userName }) {
     async function load() {
       try {
         let result;
-        if (tab === 'assign') {
-          const { data } = await fetchOperationsUsers();
-          result = (data?.result || []).filter((person) => person.User_uuid && person.operations?.active !== false);
-        } else if (tab === 'pending') {
-          result = await fetchPendingStaffTasks();
-        } else if (canManage) {
-          const { data } = await fetchTeamStatus(date);
-          result = (data?.result?.rows || []).filter((person) => !person.isVirtual);
-        } else {
-          const { data } = await fetchMyOperationsTasks(date);
-          const { availability, buckets = {} } = data?.result || {};
-          result = availability ? [{
-            User_name: userName,
-            attendanceStatus: availability.attendanceStatus,
-            pending: Object.entries(buckets).reduce((count, [status, tasks]) => count + (status === 'completed' ? 0 : tasks.length), 0),
-            overdue: buckets.overdue?.length || 0,
-          }] : [];
+        if (tab === 'assign') result = await fetchStaff();
+        else if (tab === 'pending') result = (await fetchUsertasks()).filter(isOpenTask);
+        else {
+          result = await fetchStaffDay(date);
+          if (!canManage) result = result.filter((person) => person.User_name === userName);
         }
         if (current) setRequest({ key, rows: result });
       } catch (err) {
@@ -192,9 +193,7 @@ export default function WorkflowTeam({ userName }) {
         {!loading && !error && reports && <StaffRows rows={rows} showAttendance={tab === 'attendance'} />}
         {!loading && !error && tab === 'assign' && canManage && <AssignTaskForm staff={rows} />}
         {!loading && !error && tab === 'pending' && canManage && <PendingStaffTasks tasks={rows} />}
-        {tab === 'pending' && !canManage && (
-          <Suspense fallback={<LinearProgress aria-label="Loading your tasks" />}><MyOperations compact /></Suspense>
-        )}
+        {tab === 'pending' && !canManage && <UserTask />}
       </Stack>
     </Box>
   );

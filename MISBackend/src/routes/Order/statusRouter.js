@@ -2,7 +2,7 @@
 const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
-const { patchOrderStage, listOrderTasks } = require("../../controllers/orderLifecycleController");
+const { patchOrderStage } = require("../../controllers/orderLifecycleController");
 const { bulkMoveOrderStages } = require("../../services/bulkOrderStageService");
 const {
   assignOrderToUser,
@@ -77,8 +77,6 @@ router.post("/:id/lifecycle", async (req, res) => {
     return res.status(500).json({ success: false, message: error.message || "Failed to update lifecycle" });
   }
 });
-
-router.get("/:id/tasks", listOrderTasks);
 
 router.post("/updateStatus", requireCancelPermission, async (req, res) => {
   const { id, task } = parseStatusPayload(req);

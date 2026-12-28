@@ -4,7 +4,6 @@ const Counter = require('../repositories/counter');
 const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
 const Links = require('../repositories/DesignFileLink');
-const Activity = require('../repositories/dashboardActivityLog');
 const { getAuthorizedDriveClient } = require('./googleDriveOAuthService');
 const logger = require('../utils/logger');
 
@@ -71,8 +70,7 @@ async function reserveNumber(files = []) {
   throw Error('Could not allocate an unused design number.');
 }
 async function audit(route, actor = null, outcome = 'success') {
-  try { await Activity.create({ actorId: actor?.id || '', actorName: actor?.userName || 'System (Drive sync)', actorRole: actor?.userGroup || 'system', method: 'POST', route, module: 'design-files', status: outcome === 'success' ? 200 : 500, outcome, durationMs: 0 }); }
-  catch { logger.warn('design intake audit write failed'); }
+  logger[outcome === 'success' ? 'info' : 'warn']({ actor: actor?.userName || 'System (Drive sync)', route, outcome }, 'design intake action');
 }
 async function placeholderCustomer() {
   const existing = await Customers.findOne({ Customer_uuid: TEMP }).lean();

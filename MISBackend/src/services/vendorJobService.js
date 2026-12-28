@@ -5,7 +5,7 @@
  * "Assign Contractor", PostPrintingJob's "Add Job" form, or the Google Drive
  * design-files print-job flow). Consolidates what used to be three
  * hand-duplicated ProductionJob/VendorLedger write blocks (see
- * docs/archive/AUDIT_ORDER_PROCESSING_2026-07-31.md) into one function so `job_category`
+ * the July 2026 order-processing audit) into one function so `job_category`
  * is always set correctly and every job shows up in every vendor report.
  */
 const { v4: uuid } = require("uuid");

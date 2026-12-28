@@ -6,19 +6,15 @@ import {
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import axios from '../../apiClient';
-import EmployeeSopDialog from './EmployeeSopDialog';
 
-// The personal checklist (not a group-level "someone already ticked it"
-// estimate) is now the employee's single Start Day / End Day checkpoint.
-// Attendance endpoints enforce the same policy for every attendance channel.
+// Start day / End day for the signed-in employee, with what is still pending
+// shown once after they start.
 export default function AttendanceStatus({ showErrors = false } = {}) {
   const { userName } = useAuth();
   const [attendanceFlow, setAttendanceFlow] = useState([]);
   const [error, setError] = useState('');
   const [pendingAssignments, setPendingAssignments] = useState([]);
   const [showAssignmentDialog, setShowAssignmentDialog] = useState(false);
-  const [sopOpen, setSopOpen] = useState(false);
-  const [sopMode, setSopMode] = useState('day');
   const [submitting, setSubmitting] = useState(false);
 
   const loadAttendance = useCallback(async () => {
@@ -42,22 +38,7 @@ export default function AttendanceStatus({ showErrors = false } = {}) {
   const hasStarted = attendanceFlow.includes('In');
   const hasEnded = attendanceFlow.includes('Out');
 
-  const openSop = (mode) => {
-    setSopMode(mode);
-    setSopOpen(true);
-    setError('');
-  };
-
-  const closeSop = () => {
-    setSopOpen(false);
-    // Preserve the previous post-punch pending-assignment popup, but display
-    // the shorter morning SOP first rather than opening two dialogs at once.
-    if (sopMode === 'start' && pendingAssignments.length > 0) {
-      setShowAssignmentDialog(true);
-    }
-  };
-
-  const saveAttendance = async (type, sopEmergencyReason = '') => {
+  const saveAttendance = async (type) => {
     if (submitting) return false;
     setSubmitting(true);
     try {
@@ -67,22 +48,20 @@ export default function AttendanceStatus({ showErrors = false } = {}) {
         Type: type,
         Status: type === 'Out' ? 'Completed' : 'Present',
         Time: new Date().toLocaleTimeString('en-IN', { hour12: false }),
-        ...(sopEmergencyReason ? { sopEmergencyReason } : {}),
       });
       if (!response?.data?.success) throw new Error(response?.data?.message || 'Attendance update failed.');
       if (type === 'In') {
-        setPendingAssignments(response?.data?.pendingAssignments || []);
-        openSop('start');
+        const pending = response?.data?.pendingAssignments || [];
+        setPendingAssignments(pending);
+        if (pending.length) setShowAssignmentDialog(true);
       }
-      if (type === 'Out') {
-        toast.success(sopEmergencyReason ? 'Day ended; SOP exceptions recorded for review.' : 'Day ended. SOP checked.');
-      }
+      if (type === 'Out') toast.success('Day ended.');
       await loadAttendance();
       return true;
     } catch (err) {
       const message = err?.response?.data?.message || err.message || 'Could not update attendance.';
       setError(message);
-      if (type === 'In') toast.error(message);
+      toast.error(message);
       throw err;
     } finally { setSubmitting(false); }
   };
@@ -105,23 +84,12 @@ export default function AttendanceStatus({ showErrors = false } = {}) {
           sx={{ py: 0.2, px: 1, fontSize: '0.7rem', minHeight: 24, whiteSpace: 'nowrap' }}>
           Start day
         </Button>}
-        {hasStarted && <Button size="small" color="primary" variant="outlined"
-          onClick={() => openSop('day')}
-          sx={{ py: 0.2, px: 1, fontSize: '0.7rem', minHeight: 24, whiteSpace: 'nowrap' }}>
-          My SOP
-        </Button>}
         {hasStarted && !hasEnded && <Button variant="outlined" size="small" disabled={submitting}
-          onClick={() => openSop('close')}
+          onClick={() => { if (window.confirm('End your day now?')) saveAttendance('Out').catch(() => {}); }}
           sx={{ py: 0.2, px: 1, fontSize: '0.7rem', minHeight: 24, whiteSpace: 'nowrap' }}>
           End day
         </Button>}
       </Stack>
-
-      <EmployeeSopDialog
-        open={sopOpen} mode={sopMode}
-        onClose={closeSop}
-        onPunchOut={(reason) => saveAttendance('Out', reason)}
-      />
 
       <Dialog open={showAssignmentDialog} onClose={() => setShowAssignmentDialog(false)} fullWidth maxWidth="sm">
         <DialogTitle>Pending assignments</DialogTitle>

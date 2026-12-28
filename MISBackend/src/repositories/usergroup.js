@@ -15,11 +15,6 @@ const UsergroupSchema=new mongoose.Schema({
         assignOrders: { type: Boolean },
         createOrders: { type: Boolean },
         receivePayments: { type: Boolean },
-        // Instagram connection (Leads) — left unset ("not configured") the
-        // same way as the WhatsApp keys above; socialPermissionService falls
-        // back to a role-tier default when a key is absent for this group.
-        socialView: { type: Boolean },
-        socialAccountsManage: { type: Boolean },
       },
       default: undefined,
     },

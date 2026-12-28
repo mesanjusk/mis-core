@@ -1,58 +1,42 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, expect, it, vi } from 'vitest';
 import TeamFollowupHome from './TeamFollowupHome';
 
-const auth = vi.hoisted(() => ({ userGroup: 'Admin User', permissions: {} }));
-const calls = vi.hoisted(() => ({ team: vi.fn(), warnings: vi.fn(), orders: vi.fn(), daily: vi.fn() }));
+const auth = vi.hoisted(() => ({ userName: 'Priya', userGroup: 'Admin User', permissions: {} }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../services/operationsService', () => ({
-  fetchTeamStatus: calls.team,
-  fetchConfigurationWarnings: calls.warnings,
-  fetchOperationsDailyReport: calls.daily,
-}));
-vi.mock('../services/orderService', () => ({ fetchPendingTasksOverview: calls.orders }));
-vi.mock('./MyOperations', () => ({ default: () => <div>Personal task content</div> }));
+vi.mock('../Components/dashboard/PendingByAssignedWidget', () => ({ default: () => <div>Pending orders content</div> }));
+vi.mock('../Components/dashboard/WorkflowTeam', () => ({ default: () => <div>Team content</div> }));
+vi.mock('./PrintSent', () => ({ default: () => <div>Print Sent content</div> }));
+vi.mock('./PrintGmailSettings', () => ({ default: ({ connectionResult }) => <div>Gmail settings {connectionResult}</div> }));
+vi.mock('./userTask', () => ({ default: () => <div>My tasks content</div> }));
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  auth.userGroup = 'Admin User';
-  auth.permissions = {};
-  calls.team.mockResolvedValue({ data: { result: { rows: [{ User_uuid: 'u1', name: 'Employee A', overdue: 2, pending: 3 }], responsibilities: [], escalated: [], unownedTasks: [] } } });
-  calls.warnings.mockResolvedValue({ data: { result: [] } });
-  calls.daily.mockResolvedValue({ data: { result: { tasks: { completed: 5 } } } });
-  calls.orders.mockResolvedValue({ data: { tasks: [{ orderId: 'o1', orderNumber: 123, task: 'Design pending', assignedTo: 'Employee A', overdue: true, dueDate: '2020-01-01' }, { orderId: 'o2', orderNumber: 124, task: 'Printing pending', assignedTo: 'Unassigned', overdue: false }] } });
+beforeEach(() => { auth.userGroup = 'Admin User'; auth.permissions = {}; });
+
+it('opens an admin on Pending Orders and switches views', async () => {
+  render(<TeamFollowupHome />);
+  expect(await screen.findByText('Pending orders content')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Team' }));
+  expect(await screen.findByText('Team content')).toBeInTheDocument();
+  expect(screen.queryByText('Pending orders content')).not.toBeInTheDocument();
 });
 
-describe('Team Follow-up sub-tabs', () => {
-  it('opens only the overview and defers configuration requests', async () => {
-    render(<MemoryRouter><TeamFollowupHome /></MemoryRouter>);
-    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
-    expect(screen.getByText('Design pending')).toBeInTheDocument();
-    expect(screen.getByText('Printing pending')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Overdue orders/ }));
-    expect(screen.queryByText('Printing pending')).not.toBeInTheDocument();
-    expect(calls.team).toHaveBeenCalled();
-    expect(calls.warnings).not.toHaveBeenCalled();
-    expect(screen.queryByText('Responsibility Coverage')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('tab', { name: 'Escalations' }));
-    expect(await screen.findByText('Overdue assigned tasks')).toBeInTheDocument();
-    expect(calls.warnings).toHaveBeenCalled();
-    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
-  });
+it('limits staff to their own tasks', async () => {
+  auth.userGroup = 'Designer';
+  render(<TeamFollowupHome />);
+  expect(await screen.findByText('My tasks content')).toBeInTheDocument();
+  for (const name of ['Pending Orders', 'Team', 'Print Settings']) {
+    expect(screen.queryByRole('tab', { name })).not.toBeInTheDocument();
+  }
+});
 
-  it('no longer offers the removed Office AI and Customer AI tabs', async () => {
-    render(<MemoryRouter><TeamFollowupHome /></MemoryRouter>);
-    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Office AI' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Customer AI' })).not.toBeInTheDocument();
-  });
+it('returns to the print settings after connecting Gmail', async () => {
+  render(<TeamFollowupHome gmailConnectionResult="connected" />);
+  expect(await screen.findByText('Gmail settings connected')).toBeInTheDocument();
+});
 
-  it('limits staff to personal tasks', async () => {
-    auth.userGroup = 'Office Admin';
-    render(<MemoryRouter><TeamFollowupHome /></MemoryRouter>);
-    expect(await screen.findByText('Personal task content')).toBeInTheDocument();
-    expect(screen.queryByRole('tab', { name: 'Overview' })).not.toBeInTheDocument();
-    expect(calls.team).not.toHaveBeenCalled();
-  });
+it('hides print settings from an admin without email rights', async () => {
+  auth.permissions = { canUseEmail: false };
+  render(<TeamFollowupHome />);
+  await screen.findByText('Pending orders content');
+  expect(screen.queryByRole('tab', { name: 'Print Settings' })).not.toBeInTheDocument();
 });

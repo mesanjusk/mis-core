@@ -11,12 +11,9 @@ import { isNavItemVisible, visibleSectionItems } from './navVisibility';
 import { ACCOUNT_ROLES, ADMIN_ROLES, OFFICE_ROLES, isRoleAllowed, normalizeRoleKey } from './roles';
 import { PRIMARY_NAV, SIDEBAR_GROUPS, itemsForSection } from './sidebarMenu';
 
-const allConfigured = { gmail: true };
 const ctx = (over = {}) => ({
   roleKey: 'Admin',
   allowedGroups: [],
-  isPageDisabled: () => false,
-  moduleConfig: allConfigured,
   ...over,
 });
 
@@ -53,44 +50,6 @@ describe('the per-user sidebar group allowlist', () => {
 
   test('a group inside the allowlist is shown', () => {
     expect(isNavItemVisible(item(), ctx({ allowedGroups: ['Admin', 'Operations'] }))).toBe(true);
-  });
-});
-
-describe('pages switched off in Admin -> API Performance', () => {
-  test('a switched-off page leaves the menu', () => {
-    expect(isNavItemVisible(item(), ctx({ isPageDisabled: (p) => p === '/x' }))).toBe(false);
-  });
-
-  test('other pages are unaffected', () => {
-    expect(isNavItemVisible(item(), ctx({ isPageDisabled: (p) => p === '/other' }))).toBe(true);
-  });
-});
-
-describe('optional modules', () => {
-  test.each([
-    ['gmail', { gmail: false }],
-  ])('a %s entry is hidden when that module is not configured', (module, off) => {
-    const moduleConfig = { ...allConfigured, ...off };
-    expect(isNavItemVisible(item({ module }), ctx({ moduleConfig }))).toBe(false);
-  });
-
-  test.each(['gmail'])(
-    'a %s entry is shown once configured',
-    (module) => {
-      expect(isNavItemVisible(item({ module }), ctx())).toBe(true);
-    }
-  );
-
-  test('missing config hides optional modules rather than offering broken links', () => {
-    // Fail closed: a hidden link is recoverable, a link that always errors
-    // teaches people the menu cannot be trusted.
-    for (const module of ['gmail']) {
-      expect(isNavItemVisible(item({ module }), ctx({ moduleConfig: undefined }))).toBe(false);
-    }
-  });
-
-  test('an entry with no module is never gated on configuration', () => {
-    expect(isNavItemVisible(item(), ctx({ moduleConfig: undefined }))).toBe(true);
   });
 });
 
@@ -137,8 +96,6 @@ describe('ordinary staff keep their own work', () => {
   test.each([
     ['attendance', '/attendance'],
     ['my day', '/tasks/my'],
-    ['my operations', '/operations/me'],
-    ['SOP tasks', '/sop'],
   ])('%s stays visible under My Work', (_label, path) => {
     const paths = visibleSectionItems(itemsForSection('my-work'), staff).map((i) => i.path);
     expect(paths).toContain(path);
@@ -175,13 +132,6 @@ describe('the order surfaces were consolidated, not duplicated', () => {
     // alive.
     const paths = SIDEBAR_GROUPS.flatMap((g) => g.items).map((i) => i.path);
     expect(paths).not.toContain('/business-control');
-  });
-
-  test('the Operations Center / Team Operations name collision is gone', () => {
-    const labels = SIDEBAR_GROUPS.flatMap((g) => g.items).map((i) => i.label);
-    expect(labels).not.toContain('Operations Center');
-    // Team Operations — the unrelated P1-P4 module — keeps its name.
-    expect(labels).toContain('Team Operations');
   });
 
   test('Business Profile sits under Admin, not among the order queues', () => {

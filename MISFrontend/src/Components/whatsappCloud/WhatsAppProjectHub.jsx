@@ -7,7 +7,6 @@ import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
 import AssignmentTurnedInRoundedIcon from '@mui/icons-material/AssignmentTurnedInRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
-import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded';
 import { ROUTES } from '../../constants/routes';
 
 const hubCards = [
@@ -15,7 +14,7 @@ const hubCards = [
     title: 'Dashboard',
     description: 'Business overview: pending orders, dues, and daily activity.',
     icon: <DashboardRoundedIcon color="primary" />,
-    actionPath: ROUTES.DASHBOARD,
+    actionPath: ROUTES.HOME,
   },
   {
     title: 'Workflow Board',
@@ -37,9 +36,9 @@ const hubCards = [
   },
   {
     title: 'Tasks',
-    description: 'Assigned and pending tasks across the team.',
+    description: 'Your assigned and pending tasks.',
     icon: <AssignmentTurnedInRoundedIcon color="primary" />,
-    actionPath: ROUTES.TASKS,
+    actionPath: ROUTES.MY_TASKS,
   },
   {
     title: 'Vendors',
@@ -58,12 +57,6 @@ const hubCards = [
     description: 'Manage staff roles, groups, and module permissions.',
     icon: <GroupRoundedIcon color="primary" />,
     actionPath: ROUTES.ADMIN_USER_PERMISSIONS,
-  },
-  {
-    title: 'WhatsApp Action Log',
-    description: 'Audit trail of WhatsApp-driven order actions and commands.',
-    icon: <HistoryRoundedIcon color="primary" />,
-    actionPath: ROUTES.WHATSAPP_ACTION_LOG,
   },
 ];
 

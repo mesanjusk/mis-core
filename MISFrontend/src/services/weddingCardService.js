@@ -15,8 +15,6 @@ export const quoteWeddingCard = async (brand, code, qty, overrides = {}) =>
 export const createWeddingCardRate = async (data) => unwrap(await axios.post(base, data));
 export const updateWeddingCardRate = async (brand, code, data) =>
   unwrap(await axios.put(`${base}/${encodeURIComponent(brand)}/${encodeURIComponent(code)}`, data));
-export const bulkUpdateWeddingCardRates = async (codes, changes, mode = 'set') =>
-  unwrap(await axios.patch(base + '/bulk', { codes, changes, mode }));
 export const bulkUpdateWeddingCardRows = async rows =>
   unwrap(await axios.patch(base + '/bulk-rows', { rows }));
 export const deleteWeddingCardRate = async (brand, code) =>

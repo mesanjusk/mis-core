@@ -4,64 +4,46 @@ import { useAuth } from '../context/AuthContext';
 import { ADMIN_ROLES, canViewPrintSent, isRoleAllowed } from '../constants/roles';
 import { useRoleKey } from '../hooks/useRouteAccess';
 
-const TeamOperations = lazy(() => import('./TeamOperations'));
-const AttentionOverview = lazy(() => import('./TeamAttentionOverview'));
-const MyOperations = lazy(() => import('./MyOperations'));
-const DailyReport = lazy(() => import('./OperationsDailyReport'));
 const PendingByAssigned = lazy(() => import('../Components/dashboard/PendingByAssignedWidget'));
-const WhatsApp = lazy(() => import('./TeamReminder'));
-const Settings = lazy(() => import('./OperationsSettings'));
 const PrintSent = lazy(() => import('./PrintSent'));
 const PrintGmailSettings = lazy(() => import('./PrintGmailSettings'));
+const Team = lazy(() => import('../Components/dashboard/WorkflowTeam'));
+const MyTasks = lazy(() => import('./userTask'));
 
-const VIEWS = [
-  ['overview', 'Overview'], ['printSent', 'Print Sent'], ['team', 'Team Status'], ['orders', 'Pending Orders'],
-  ['responsibilities', 'Responsibilities'], ['mine', 'My Tasks'], ['escalations', 'Escalations'],
-  ['daily', 'Daily Report'], ['whatsapp', 'WhatsApp'], ['settings', 'Settings'],
+const ADMIN_VIEWS = [
+  ['orders', 'Pending Orders'], ['printSent', 'Print Sent'], ['team', 'Team'],
+  ['mine', 'My Tasks'], ['settings', 'Print Settings'],
 ];
 
-// All panels use existing operations and order APIs. Nothing is copied into a
-// second task collection. Management and staff retain their existing roles.
 export default function TeamFollowupHome({ active = true, gmailConnectionResult = '' }) {
-  const { permissions } = useAuth();
+  const { permissions, userName } = useAuth();
   const role = useRoleKey();
   const isAdmin = isRoleAllowed(ADMIN_ROLES, role);
-  const [selected, setSelected] = useState(gmailConnectionResult && isAdmin ? 'settings' : isAdmin ? 'overview' : 'mine');
-  const [orderOwner, setOrderOwner] = useState('');
-  const navigateView = (next, owner = '') => { setOrderOwner(owner); setSelected(next); };
-  const visibleViews = isAdmin ? VIEWS.filter(([id]) => id !== 'whatsapp' || permissions?.canViewWhatsapp !== false)
-    : VIEWS.filter(([id]) => id === 'mine' || (id === 'printSent' && canViewPrintSent(role)));
+  const [selected, setSelected] = useState(gmailConnectionResult && isAdmin ? 'settings' : isAdmin ? 'orders' : 'mine');
+  const visibleViews = ADMIN_VIEWS.filter(([id]) => (isAdmin
+    ? id !== 'settings' || permissions?.canUseEmail !== false
+    : id === 'mine' || (id === 'printSent' && canViewPrintSent(role))));
   const view = visibleViews.some(([id]) => id === selected) ? selected : visibleViews[0][0];
   if (!active) return null;
 
   return (
     <Stack spacing={1.25} sx={{ '& .MuiTableCell-root': { py: 0.75 }, '& .MuiButton-root': { textTransform: 'none' } }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
-        <Box>
-          <Typography variant="h6" fontWeight={800}>Team Follow-up</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Find delayed work, missing owners and next actions.
-          </Typography>
-        </Box>
-      </Stack>
+      <Box>
+        <Typography variant="h6" fontWeight={800}>Team Follow-up</Typography>
+        <Typography variant="body2" color="text.secondary">Pending orders, print emails, attendance and tasks.</Typography>
+      </Box>
       {visibleViews.length > 1 && (
-        <Tabs value={view} onChange={(_, next) => navigateView(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Team follow-up views"
+        <Tabs value={view} onChange={(_, next) => setSelected(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Team follow-up views"
           sx={{ minHeight: 40, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 40, px: 1.5, textTransform: 'none', fontWeight: 700, fontSize: '0.78rem' } }}>
           {visibleViews.map(([id, label]) => <Tab key={id} value={id} label={label} />)}
         </Tabs>
       )}
       <Suspense fallback={<LinearProgress />}>
-        {view === 'overview' && <AttentionOverview onNavigate={navigateView} canFollowUp={permissions?.canViewWhatsapp !== false} />}
+        {view === 'orders' && <PendingByAssigned compact />}
         {view === 'printSent' && <PrintSent />}
-        {['team', 'responsibilities', 'escalations'].includes(view) && <TeamOperations key={view} view={view} />}
-        {view === 'orders' && <PendingByAssigned initialOwner={orderOwner} compact />}
-        {view === 'mine' && <MyOperations compact />}
-        {view === 'daily' && <DailyReport compact />}
-        {view === 'whatsapp' && <WhatsApp initialUser={orderOwner} />}
-        {view === 'settings' && <Stack spacing={2}>
-          {permissions?.canUseEmail !== false && <PrintGmailSettings connectionResult={gmailConnectionResult} />}
-          <Settings />
-        </Stack>}
+        {view === 'team' && <Team userName={userName} />}
+        {view === 'mine' && <MyTasks />}
+        {view === 'settings' && <PrintGmailSettings connectionResult={gmailConnectionResult} />}
       </Suspense>
     </Stack>
   );

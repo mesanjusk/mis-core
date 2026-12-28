@@ -1,6 +1,5 @@
 import axios from "../apiClient.js";
 
-export const fetchOrders = () => axios.get("/api/orders/GetOrderList");
 export const fetchDeliveredOrders = () => axios.get("/api/orders/GetDeliveredList");
 export const fetchPendingBills = (offset = 0, limit = 100) =>
   axios.get("/api/orders/GetPendingBills", { params: { offset, limit } });
@@ -11,21 +10,6 @@ export const fetchPendingBills = (offset = 0, limit = 100) =>
 export const updateOrder = (orderId, payload) => axios.put(`/api/orders/updateOrder/${orderId}`, payload);
 
 export const addOrder = (payload) => axios.post("/api/orders/addOrder", payload);
-
-export const fetchBillList = () => axios.get("/api/orders/GetBillList");
-
-export const fetchOrderStepsById = (orderId) => axios.get(`/api/orders/getStepsByOrderId/${orderId}`);
-
-export const updateOrderSteps = (payload) => axios.post("/api/orders/updateOrderSteps", payload);
-
-export const toggleOrderStep = (payload) => axios.post("/api/orders/steps/toggle", payload);
-
-export const addOrderStatus = (payload) => axios.post("/api/orders/addStatus", payload);
-
-export const updateOrderDelivery = (orderId, payload) =>
-  axios.put(`/api/orders/updateDelivery/${orderId}`, payload);
-
-/* ---------------- Bills: NEW ---------------- */
 
 /**
  * ✅ Paginated bills list
@@ -59,7 +43,6 @@ export const updateBillStatus = (orderId, billStatus, meta = {}) => {
     ...meta,
   });
 };
-
 
 export const fetchPendingTasksOverview = (options = {}) => axios.get('/api/orders/tasks/overview', options);
 // Backend route reads `assignedTo` (either a Mongo user id or the "Customer"

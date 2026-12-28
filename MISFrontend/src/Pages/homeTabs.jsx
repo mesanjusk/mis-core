@@ -12,6 +12,7 @@ import ChatRoundedIcon from '@mui/icons-material/ChatRounded';
 import PeopleAltRoundedIcon from '@mui/icons-material/PeopleAltRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
+import { ROUTES } from '../constants/routes';
 
 const loadOutstandingReport = () => import('../Reports/outstandingReport');
 const loadAllOrders = () => import('../Reports/allOrdersList');
@@ -21,7 +22,6 @@ const loadRateCalculator = () => import('./RateCalculator');
 const loadPaymentFollowup = () => import('./PaymentFollowupHome');
 const loadDayBookLedger = () => import('../Reports/allTransaction4D');
 const loadHomeInbox = () => import('./HomeInbox');
-const loadHomeLeads = () => import('./HomeLeads');
 const loadPendingBills = () => import('./PendingBills');
 const loadTeamFollowup = () => import('./TeamFollowupHome');
 
@@ -33,7 +33,6 @@ const RateCalculator = lazy(loadRateCalculator);
 const PaymentFollowup = lazy(loadPaymentFollowup);
 const DayBookLedger = lazy(loadDayBookLedger);
 const HomeInbox = lazy(loadHomeInbox);
-const HomeLeads = lazy(loadHomeLeads);
 const PendingBills = lazy(loadPendingBills);
 const TeamFollowup = lazy(loadTeamFollowup);
 
@@ -64,7 +63,7 @@ function AttendanceHome() {
           variant="contained"
           size="small"
           startIcon={<EventAvailableRoundedIcon />}
-          onClick={() => navigate('/attendance-report')}
+          onClick={() => navigate(ROUTES.ATTENDANCE_REPORT)}
           sx={{ textTransform: 'none', fontWeight: 800, borderRadius: 2, whiteSpace: 'nowrap' }}
         >
           Monthly Report
@@ -125,7 +124,6 @@ const HOME_TABS = [
   { id: 'rateCalculator', label: 'Rate Calculator', icon: CalculateRoundedIcon, Component: RateCalculator },
   { id: 'paymentFollowup', label: 'Payment Follow-up', icon: NotificationsActiveRoundedIcon, Component: PaymentFollowup, requiresAccounts: true },
   { id: 'pendingBills', label: 'Pending Bills', icon: ReceiptLongRoundedIcon, Component: PendingBills },
-  { id: 'leads', label: 'Leads', icon: PeopleAltRoundedIcon, Component: HomeLeads, requiresWhatsApp: true },
 ];
 
 export const HOME_TAB_PRELOADERS = [loadHomeInbox, loadDayBookLedger, loadAllAttandance, loadAllOrders, loadOutstandingReport, loadPayableAccount, loadRateCalculator, loadPaymentFollowup];
@@ -137,12 +135,11 @@ export const LEGACY_HOME_TAB_IDS = {
 };
 export function getVisibleHomeTabs(permissions) {
   const available = HOME_TABS.filter((tab) =>
-    (!tab.requiresAccounts || permissions?.canViewAccounts !== false)
-    && (!tab.requiresWhatsApp || permissions?.canViewWhatsapp !== false));
+    !tab.requiresAccounts || permissions?.canViewAccounts !== false);
   const configured = permissions?.allowedWidgets || [];
   if (!configured.length) return available;
   const allowed = new Set(configured.map((id) => LEGACY_HOME_TAB_IDS[id] || id));
   const filtered = available.filter(({ id }) =>
-    allowed.has(id) || ['paymentFollowup', 'pendingBills', 'leads'].includes(id));
+    allowed.has(id) || ['paymentFollowup', 'pendingBills'].includes(id));
   return filtered.length ? filtered : available;
 }

@@ -3,12 +3,11 @@ import { lazy, Suspense, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import './apiClient.js';
-import DashboardPageTracker from './Components/DashboardPageTracker';
 import Layout from './Pages/Layout';
 import ErrorBoundary from './Components/ErrorBoundary';
 import { initVersionChecker } from './utils/versionChecker';
 import { ToastContainer } from './Components';
-import { ROUTE_ALIASES, ROUTES } from './constants/routes';
+import { ROUTES } from './constants/routes';
 import {
   RequireAccounts,
   RequireAdmin,
@@ -33,13 +32,9 @@ const AddItem = lazy(() => import('./Pages/addItem'));
 const AddItemgroup = lazy(() => import('./Pages/addItemgroup'));
 const RateCalculator = lazy(() => import('./Pages/RateCalculator'));
 const RateCardMaster = lazy(() => import('./Pages/RateCardMaster'));
-const AddTask = lazy(() => import('./Pages/addTask'));
 const AddTaskgroup = lazy(() => import('./Pages/addTaskgroup'));
 const AddOrder1 = lazy(() => import('./Pages/addOrder1'));
 const PostPrintingControl = lazy(() => import('./Pages/PostPrintingControl'));
-const WorkflowTemplates = lazy(() => import('./Pages/WorkflowTemplates'));
-const WorkflowAudit = lazy(() => import('./Pages/WorkflowAudit'));
-const DashboardActivity = lazy(() => import('./Pages/DashboardActivity'));
 const OrderUpdate = lazy(() => import('./Pages/OrderUpdate'));
 const UpdateDelivery = lazy(() => import('./Pages/updateDelivery'));
 const AddTransaction = lazy(() => import('./Pages/AddTransaction'));
@@ -60,11 +55,9 @@ const PostPrintingJob = lazy(() => import('./Pages/PostPrintingJob'));
 const CustomerReport = lazy(() => import('./Reports/customerReport'));
 const PaymentReport = lazy(() => import('./Reports/paymentReport'));
 const ItemReport = lazy(() => import('./Reports/itemReport'));
-const TaskReport = lazy(() => import('./Reports/taskReport'));
 const UserReport = lazy(() => import('./Reports/userReport'));
 const TeamReport = lazy(() => import('./Reports/teamReport'));
 const BusinessReports = lazy(() => import('./Reports/business/BusinessReports'));
-const ApiPerformance = lazy(() => import('./Reports/business/ApiPerformance'));
 const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
 const AddPayment = lazy(() => import('./Pages/addPayment'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
@@ -73,11 +66,8 @@ const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
 const UpiPayment = lazy(() => import('./Pages/UpiPayment'));
 const ApiIntegration = lazy(() => import('./Pages/ApiIntegration'));
 const AddCustomergroup = lazy(() => import('./Pages/addCustomergroup'));
-const AddPriority = lazy(() => import('./Pages/addPriority'));
 const AllBills = lazy(() => import('./Reports/allBills'));
-const PriorityReport = lazy(() => import('./Reports/priorityReport'));
 const DiaryUpload = lazy(() => import('./Pages/DiaryUpload'));
-const ChatgptConnect = lazy(() => import('./Pages/ChatgptConnect'));
 const Ledger = lazy(() => import('./Pages/Ledger'));
 const DayBook = lazy(() => import('./Pages/DayBook'));
 const BankReconciliation = lazy(() => import('./Pages/BankReconciliation'));
@@ -88,18 +78,6 @@ const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettin
 const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
 const AdminUserPermissions = lazy(() => import('./Pages/AdminUserPermissions'));
 const AdminGroupPermissions = lazy(() => import('./Pages/AdminGroupPermissions'));
-const WhatsAppActionLogPage = lazy(() => import('./Pages/WhatsAppActionLog'));
-const DriveFolderReport = lazy(() => import('./Pages/DriveFolderReport'));
-const DatabaseIntegrity = lazy(() => import('./Pages/DatabaseIntegrity'));
-const LegacyTransactionMigration = lazy(() => import('./Pages/LegacyTransactionMigration'));
-const SopPage = lazy(() => import('./Pages/SopPage'));
-const TeamOperations = lazy(() => import('./Pages/TeamOperations'));
-const MyOperations = lazy(() => import('./Pages/MyOperations'));
-const OperationsResponsibilities = lazy(() => import('./Pages/OperationsResponsibilities'));
-const OperationsSettings = lazy(() => import('./Pages/OperationsSettings'));
-const OperationsDailyReport = lazy(() => import('./Pages/OperationsDailyReport'));
-const UserOperationsProfile = lazy(() => import('./Pages/UserOperationsProfile'));
-const SocialAccounts = lazy(() => import('./Pages/SocialAccounts'));
 
 // Old /website-orders and /website-designs links open the matching tab of
 // the Workflow Design area on the dashboard (keeping ?item=… for designs).
@@ -152,7 +130,6 @@ export default function App() {
   return (
     <Router>
       <ToastContainer />
-      <DashboardPageTracker />
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
         <Routes>
           <Route path={ROUTES.ROOT} element={withSuspense(<Login />)} />
@@ -162,15 +139,12 @@ export default function App() {
           <Route path={ROUTES.PUBLIC_INVOICE} element={withSuspense(<PublicInvoice />)} />
           <Route path={ROUTES.WORKFLOW_APP} element={<RequireAuth>{withSuspense(<MobileWorkflow standalone />)}</RequireAuth>} />
 
-          <Route path="/accounts/chatgpt-connect" element={adminOnly(<ChatgptConnect />)} />
-
           <Route element={<RequireAuth><ErrorBoundary><Layout /></ErrorBoundary></RequireAuth>}>
             <Route path={ROUTES.HOME} element={withSuspense(<Dashboard />)} />
             <Route path={ROUTES.DASHBOARD} element={<Navigate to={ROUTES.HOME} replace />} />
 
             <Route path={ROUTES.ATTENDANCE} element={withSuspense(<AllAttandance />)} />
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
-            <Route path={ROUTES.ATTENDANCE_REPORT_OLD} element={<Navigate to={ROUTES.ATTENDANCE_REPORT} replace />} />
             <Route path={ROUTES.MY_TASKS} element={withSuspense(<UserTask />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly(OFFICE_ROLES, <AddCustomer />)} />
@@ -183,21 +157,12 @@ export default function App() {
                 product website details are edited from the item screens. */}
             <Route path="/website-orders" element={<WebsiteTabRedirect tab="webOrders" />} />
             <Route path="/website-designs" element={<WebsiteTabRedirect tab="webDesigns" />} />
-            <Route path="/website-items" element={<Navigate to={ROUTES.REPORTS_ITEMS} replace />} />
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
-            <Route path={ROUTES.ADD_TASK} element={adminOnly(<AddTask />)} />
             <Route path={ROUTES.ADD_TASK_GROUP} element={adminOnly(<AddTaskgroup />)} />
-            <Route path={ROUTES.ADD_PRIORITY} element={adminOnly(<AddPriority />)} />
 
             <Route path={ROUTES.ORDERS_NEW} element={withSuspense(<AddOrder1 />)} />
-            <Route path={ROUTES.ADD_ORDER} element={<Navigate to={ROUTES.ORDERS_NEW} replace />} />
-            <Route path={ROUTES.ADD_ORDER_V2} element={<Navigate to={ROUTES.ORDERS_NEW} replace />} />
-            <Route path={ROUTES.BUSINESS_CONTROL} element={<Navigate to={ROUTES.HOME} replace />} />
             <Route path={ROUTES.POST_PRINTING_CONTROL} element={rolesOnly(OFFICE_ROLES, <PostPrintingControl />)} />
-            <Route path={ROUTES.WORKFLOW_TEMPLATES} element={adminOnly(<WorkflowTemplates />)} />
-            <Route path={ROUTES.WORKFLOW_AUDIT} element={adminOnly(<WorkflowAudit />)} />
-            <Route path={ROUTES.DASHBOARD_ACTIVITY} element={adminOnly(<DashboardActivity />)} />
             <Route path={ROUTES.PURCHASE_ORDERS} element={adminOnly(<PurchaseOrder />)} />
             <Route path={ROUTES.POST_PRINTING_JOBS} element={adminOnly(<PostPrintingJob />)} />
             <Route path="/orderUpdate/:id" element={withSuspense(<OrderUpdate />)} />
@@ -205,9 +170,7 @@ export default function App() {
             <Route path="/customers/:id" element={withSuspense(<CustomerDetails />)} />
 
             <Route path={ROUTES.RECEIPT} element={accountsOnly(<AddTransaction />)} />
-            <Route path="/addTransaction" element={<Navigate to={ROUTES.RECEIPT} replace />} />
             <Route path={ROUTES.PAYMENT} element={accountsOnly(<AddTransaction1 />)} />
-            <Route path="/addTransaction1" element={<Navigate to={ROUTES.PAYMENT} replace />} />
             <Route path={ROUTES.TRIAL_BALANCE} element={accountsOnly(<TrialBalance />)} />
             <Route path={ROUTES.FOLLOWUPS} element={accountsOnly(<PaymentFollowup />)} />
             <Route path={ROUTES.OPENING_BALANCE} element={accountsOnly(<OpeningBalance />)} />
@@ -217,7 +180,6 @@ export default function App() {
             <Route path={ROUTES.DAY_BOOK} element={accountsOnly(<DayBook />)} />
             <Route path={`${ROUTES.BANK_RECONCILIATION}/:uuid`} element={accountsOnly(<BankReconciliation />)} />
             <Route path={ROUTES.BANK_RECONCILIATION} element={accountsOnly(<BankReconciliation />)} />
-            <Route path={ROUTE_ALIASES.FOLLOWUPS_OLD} element={<Navigate to={ROUTES.FOLLOWUPS} replace />} />
             <Route path={ROUTES.ADD_PAYABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="payable" />)} />
             <Route path={ROUTES.ADD_RECEIVABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="receivable" />)} />
             <Route path={ROUTES.ADD_PAYMENT} element={accountsOnly(<AddPayment />)} />
@@ -225,76 +187,32 @@ export default function App() {
 
             <Route path={ROUTES.VENDORS} element={adminOnly(<Vendor />)} />
             <Route path="/vendors/:id" element={adminOnly(<VendorDetails />)} />
-            <Route path={ROUTE_ALIASES.HOME_VENDOR} element={<Navigate to={ROUTES.VENDORS} replace />} />
 
             <Route path={ROUTES.WHATSAPP} element={withSuspense(<WhatsAppCloudDashboard />)} />
-            <Route path={ROUTES.WHATSAPP_CLOUD} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_API} element={adminOnly(<ApiIntegration />)} />
-            <Route path={ROUTES.WHATSAPP_SEND} element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
-            <Route path={ROUTES.WHATSAPP_BROADCAST} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
-            <Route path={ROUTES.WHATSAPP_LEGACY_HOME} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
-                        <Route path={ROUTE_ALIASES.WHATSAPP_BROADCAST_PAGE} element={<Navigate to={ROUTES.WHATSAPP_BROADCAST} replace />} />
-            <Route path={ROUTE_ALIASES.WHATSAPP_SEND_PAGE} element={<Navigate to={ROUTES.WHATSAPP_SEND} replace />} />
-            <Route path="/SendMessage" element={<Navigate to={`${ROUTES.WHATSAPP}?tab=templates`} replace />} />
 
             <Route path="/reports/orders" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />
-            <Route path="/allOrder" element={rolesOnly(OFFICE_ROLES, <AllOrder />)} />
             <Route path={ROUTES.REPORTS_ORDERS_LIST} element={adminOnly(<AllOrdersList />)} />
             <Route path="/reports/delivery" element={rolesOnly(EMAIL_ROLES, <AllDelivery />)} />
-            <Route path="/allDelivery" element={<Navigate to="/reports/delivery" replace />} />
             <Route path={ROUTES.LEDGER} element={accountsOnly(<Ledger />)} />
-            <Route path={ROUTES.ALL_TRANSACTION} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTIONS} element={<Navigate to={`${ROUTES.LEDGER}?tab=register`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTION_1} element={<Navigate to={`${ROUTES.LEDGER}?tab=parties`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTION_2} element={<Navigate to={`${ROUTES.LEDGER}?tab=parties`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTION_3} element={<Navigate to={`${ROUTES.LEDGER}?tab=statement`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTION_4D} element={<Navigate to={`${ROUTES.LEDGER}?tab=cashbank`} replace />} />
-            <Route path={ROUTES.REPORTS_TRANSACTION_5} element={<Navigate to={`${ROUTES.LEDGER}?tab=edit`} replace />} />
-            <Route path={ROUTE_ALIASES.ALL_TRANSACTION_1_TYPO} element={<Navigate to={ROUTES.REPORTS_TRANSACTION_1} replace />} />
-            <Route path={ROUTE_ALIASES.ALL_TRANSACTION_2_LOWER} element={<Navigate to={ROUTES.REPORTS_TRANSACTION_2} replace />} />
             <Route path={ROUTES.AGING_REPORT} element={accountsOnly(<AgingReport />)} />
             <Route path={ROUTES.OUTSTANDING_REPORT} element={accountsOnly(<OutstandingReport />)} />
             <Route path="/reports/customers" element={adminOnly(<CustomerReport />)} />
-            <Route path="/customerReport" element={<Navigate to="/reports/customers" replace />} />
             <Route path={ROUTES.PAYMENT_REPORT} element={accountsOnly(<PaymentReport />)} />
             <Route path="/reports/items" element={adminOnly(<ItemReport />)} />
-            <Route path="/itemReport" element={<Navigate to="/reports/items" replace />} />
-            <Route path="/reports/tasks" element={adminOnly(<TaskReport />)} />
-            <Route path="/taskReport" element={<Navigate to="/reports/tasks" replace />} />
             <Route path="/reports/users" element={adminOnly(<UserReport />)} />
-            <Route path="/userReport" element={<Navigate to="/reports/users" replace />} />
             <Route path={ROUTES.REPORTS_TEAM} element={adminOnly(<TeamReport />)} />
             <Route path={ROUTES.REPORTS_BUSINESS} element={adminOnly(<BusinessReports />)} />
-            <Route path={ROUTES.REPORTS_API_PERFORMANCE} element={adminOnly(<ApiPerformance />)} />
             <Route path={ROUTES.REPORTS_BILLS} element={accountsOnly(<AllBills />)} />
             <Route path={ROUTES.INVOICES_LIST} element={rolesOnly([...ACCOUNT_ROLES, NAV_ROLES.OFFICE_STAFF], <InvoicesList />)} />
-            <Route path={ROUTES.REPORTS_PRIORITY} element={adminOnly(<PriorityReport />)} />
 
             <Route path={ROUTES.GMAIL_ACCOUNTS} element={adminOnly(<GmailAccounts />)} />
 
-            <Route path={ROUTES.FLOW_BUILDER} element={<Navigate to={ROUTES.WHATSAPP} replace />} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />
             <Route path={ROUTES.ADMIN_GROUP_PERMISSIONS} element={adminOnly(<AdminGroupPermissions />)} />
-            <Route path={ROUTES.WHATSAPP_ACTION_LOG} element={adminOnly(<WhatsAppActionLogPage />)} />
-            <Route path={ROUTES.DRIVE_FOLDER_REPORT} element={adminOnly(<DriveFolderReport />)} />
-            <Route path={ROUTES.DATABASE_INTEGRITY} element={adminOnly(<DatabaseIntegrity />)} />
-            <Route path={ROUTES.LEGACY_TRANSACTION_MIGRATION} element={adminOnly(<LegacyTransactionMigration />)} />
-            <Route path={ROUTES.SOP} element={withSuspense(<SopPage />)} />
 
-            <Route path={ROUTES.OPERATIONS} element={adminOnly(<TeamOperations />)} />
-            <Route path={ROUTES.OPERATIONS_MY} element={withSuspense(<MyOperations />)} />
-            <Route path={ROUTES.OPERATIONS_RESPONSIBILITIES} element={adminOnly(<OperationsResponsibilities />)} />
-            <Route path={ROUTES.OPERATIONS_SETTINGS} element={adminOnly(<OperationsSettings />)} />
-            <Route path={ROUTES.OPERATIONS_DAILY_REPORT} element={adminOnly(<OperationsDailyReport />)} />
-            <Route path={`${ROUTES.OPERATIONS_USERS}/:userUuid`} element={adminOnly(<UserOperationsProfile />)} />
-
-            <Route path="/social/*" element={<Navigate to={ROUTES.SOCIAL_ACCOUNTS} replace />} />
-            <Route path={ROUTES.SOCIAL_ACCOUNTS} element={adminOnly(<SocialAccounts />)} />
-
-            <Route path={ROUTE_ALIASES.HOME_ADMIN} element={<Navigate to={ROUTES.HOME} replace />} />
-            <Route path={ROUTE_ALIASES.HOME_OLD} element={<Navigate to={ROUTES.HOME} replace />} />
           </Route>
 
           <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />

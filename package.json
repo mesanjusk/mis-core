@@ -1,5 +1,5 @@
 {
-  "name": "mis-both-render-launcher",
+  "name": "mis-core-render-launcher",
   "version": "1.0.0",
   "private": true,
   "description": "Start MISBackend when a Render service is configured at the repository root.",

@@ -14,8 +14,6 @@ import UpdateDelivery from "../Pages/updateDelivery";
 import OrderUpdate from "../Pages/OrderUpdate";
 import AssignVendorDialog from "../Components/AssignVendorDialog";
 import { buildPoIndex, collectVendorLinks, poTotal, summarizeMapping } from "../utils/vendorMapping";
-import { FEATURE_TOGGLE_KEYS } from "../constants/featureToggles";
-import { usePageToggles } from "../hooks/usePageToggles";
 
 import {
   Alert,
@@ -86,8 +84,6 @@ const money = (v) => `₹${Number(v || 0).toLocaleString("en-IN")}`;
 const todayISO = new Date().toISOString().slice(0, 10);
 
 export default function AllDelivery() {
-  const { isApiDisabled, togglesLoaded } = usePageToggles();
-  const ledgerBackfillEnabled = togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.PURCHASE_ORDER_POSTING_BACKFILL);
   const [orders, setOrders] = useState([]);
   const [customers, setCustomers] = useState({});
   const [loading, setLoading] = useState(true);
@@ -274,33 +270,6 @@ export default function AllDelivery() {
       setSelectedOrder((s) => (s ? { ...s, ...nextOrder } : s));
     }
   }, [hasBillableAmount, selectedOrder]);
-
-  // Older POs were created without a ledger posting (it only happened on the
-  // first edit), so their vendors never saw the bill. This posts the missing
-  // ones and refreshes the vendor ledger rows.
-  const [syncingLedger, setSyncingLedger] = useState(false);
-  const handleSyncVendorLedger = useCallback(async () => {
-    if (!window.confirm("Post the missing vendor bills for purchase orders that never reached the ledger?")) return;
-    setSyncingLedger(true);
-    try {
-      const res = await axios.post("/api/purchaseorder/backfill-postings");
-      const r = res.data?.result;
-      if (res.data?.success) {
-        toast.success(
-          r?.posted
-            ? `Posted ${r.posted} missing vendor bill${r.posted > 1 ? "s" : ""}`
-            : "Every purchase order was already posted"
-        );
-      } else {
-        toast.error(res.data?.message || "Could not sync the vendor ledger");
-      }
-    } catch (err) {
-      console.error("Ledger sync error:", err);
-      toast.error("Could not sync the vendor ledger");
-    } finally {
-      setSyncingLedger(false);
-    }
-  }, []);
 
   // Map a stray purchase order onto the customer order it paid for
   const handleLinkPO = useCallback(async () => {
@@ -1309,22 +1278,6 @@ export default function AllDelivery() {
                       }
                       sx={{ m: 0 }}
                     />
-                    {ledgerBackfillEnabled ? (
-                      <Tooltip title="Post vendor bills for purchase orders that never reached the ledger">
-                        <span>
-                          <Button
-                            size="small"
-                            variant="text"
-                            color="error"
-                            disabled={syncingLedger}
-                            onClick={handleSyncVendorLedger}
-                            sx={{ textTransform: "none", fontSize: "0.68rem", minWidth: 0, px: 0.75 }}
-                          >
-                            {syncingLedger ? "Syncing…" : "Sync ledger"}
-                          </Button>
-                        </span>
-                      </Tooltip>
-                    ) : null}
                     <Typography variant="subtitle2" fontWeight={700} color="error.dark">
                       {money(filteredPOs.reduce((s, po) => s + poTotal(po), 0))}
                     </Typography>

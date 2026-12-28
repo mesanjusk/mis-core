@@ -11,9 +11,6 @@ import {
   Grid,
   IconButton,
   LinearProgress,
-  ListItemIcon,
-  Menu,
-  MenuItem,
   Snackbar,
   Stack,
   Tooltip,
@@ -32,19 +29,13 @@ import WarningAmberRoundedIcon from '@mui/icons-material/WarningAmberRounded';
 import DescriptionRoundedIcon from '@mui/icons-material/DescriptionRounded';
 import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
-import CleaningServicesRoundedIcon from '@mui/icons-material/CleaningServicesRounded';
-import BuildRoundedIcon from '@mui/icons-material/BuildRounded';
 import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
-import TagRoundedIcon from '@mui/icons-material/TagRounded';
 import StorefrontRoundedIcon from '@mui/icons-material/StorefrontRounded';
 import FolderSharedRoundedIcon from '@mui/icons-material/FolderSharedRounded';
 import CollectionsRoundedIcon from '@mui/icons-material/CollectionsRounded';
 import axios from '../../apiClient';
 import ClientFoldersDialog from './ClientFoldersDialog';
-import { FEATURE_TOGGLE_KEYS } from '../../constants/featureToggles';
 import { useAuth } from '../../context/AuthContext';
-import { usePageToggles } from '../../hooks/usePageToggles';
 import { assignDesignFile, moveDesignFileOrderToPrint, scanDesignFiles } from '../../services/designFileService';
 import { BOARD_STAGE_NUMBERS, DesignBoardPanel } from './designFiles/DesignBoardPanel';
 import { buildCSV, triggerDownload, openPrintWindow } from './designFiles/designFileUtils';
@@ -54,7 +45,7 @@ import { ConfirmFinalDialog } from './designFiles/ConfirmFinalDialog';
 import { EditPrintJobDialog, PrintJobDialog, DeliverDialog } from './designFiles/PrintJobDialogs';
 import { LinkOrderDialog, AutoTempDialog } from './designFiles/LinkOrderDialogs';
 import { MyComputerPanel, ArchivePanel, ClientFoldersPanel } from './designFiles/ArchivePanel';
-import { CreateFileDialog, CleanupFoldersDialog, TempOrdersDialog, RenumberDialog } from './designFiles/FileMaintenanceDialogs';
+import { CreateFileDialog } from './designFiles/CreateFileDialog';
 export { FileLocalFolderButton } from './designFiles/DesignFileItems';
 export { openLocalFile } from './designFiles/localFile';
 export { DriveAccountChip } from './designFiles/DriveAccountChip';
@@ -122,7 +113,6 @@ const TABS = [
 // ─── Main widget ──────────────────────────────────────────────────────────────
 export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const { userName, isAdmin } = useAuth();
-  const { isApiDisabled, togglesLoaded } = usePageToggles();
   const [data, setData] = useState(null);
   const [intake, setIntake] = useState(null);
   const [loading, setLoading] = useState(archiveOnly);
@@ -147,22 +137,10 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [printDialogOpen, setPrintDialogOpen] = useState(false);
   const [singlePrintFile, setSinglePrintFile] = useState(null);
   const [createFileOpen, setCreateFileOpen] = useState(false);
-  const [renumberOpen, setRenumberOpen] = useState(false);
   const [clientFoldersOpen, setClientFoldersOpen] = useState(false);
   const [clientsRefreshKey, setClientsRefreshKey] = useState(0); // re-list 3 Clients after its setup dialog
-  const [cleanupOpen, setCleanupOpen] = useState(false);
-  const [tempOrdersOpen, setTempOrdersOpen] = useState(false);
-  const [maintenanceAnchor, setMaintenanceAnchor] = useState(null);
-  const [maintenanceTools, setMaintenanceTools] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [toast, setToast] = useState(null);
-  const maintenanceAvailable = {
-    renumber: togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.DESIGN_RENUMBER),
-    folderCleanup: togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.DESIGN_FOLDER_CLEANUP),
-    tempOrderCleanup: togglesLoaded && !isApiDisabled(FEATURE_TOGGLE_KEYS.DESIGN_TEMP_ORDER_CLEANUP),
-  };
-  const showMaintenance = maintenanceTools && Object.values(maintenanceAvailable).some(Boolean);
-
   const onClientFoldersMessage = useCallback((message, severity = 'success') => setToast({ message, severity }), []);
 
   const load = useCallback(async () => {
@@ -172,7 +150,6 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
       setArchiveConfigured(!!cfgRes.data?.archiveConfigured);
       if (archiveOnly) return;
       if (!cfgRes.data?.configured) { setConfigMissing(true); return; }
-      setMaintenanceTools(cfgRes.data?.maintenanceTools !== false);
       const res = await scanDesignFiles(true);
       setData(res.data);
       setSelectedIds(new Set());
@@ -405,52 +382,6 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
                 <PrintRoundedIcon sx={{ fontSize: 16 }} />
               </IconButton>
             </Tooltip>
-          </>
-        )}
-
-        {/* One-time maintenance tools (admin). Hidden for good by setting
-            DESIGN_MAINTENANCE_TOOLS=false on the server once the cleanup
-            has been run. */}
-        {!isWebTab && isAdmin && showMaintenance && (
-          <>
-            <Tooltip title="One-time maintenance">
-              <IconButton size="small" onClick={(e) => setMaintenanceAnchor(e.currentTarget)} sx={{ p: 0.4 }}>
-                <BuildRoundedIcon sx={{ fontSize: 16 }} />
-              </IconButton>
-            </Tooltip>
-            <Menu
-              anchorEl={maintenanceAnchor}
-              open={!!maintenanceAnchor}
-              onClose={() => setMaintenanceAnchor(null)}
-            >
-              {maintenanceAvailable.renumber ? (
-                <MenuItem
-                  onClick={() => { setMaintenanceAnchor(null); setRenumberOpen(true); }}
-                  sx={{ fontSize: 13 }}
-                >
-                  <ListItemIcon><TagRoundedIcon fontSize="small" /></ListItemIcon>
-                  Renumber Final files
-                </MenuItem>
-              ) : null}
-              {maintenanceAvailable.folderCleanup ? (
-                <MenuItem
-                  onClick={() => { setMaintenanceAnchor(null); setCleanupOpen(true); }}
-                  sx={{ fontSize: 13 }}
-                >
-                  <ListItemIcon><CleaningServicesRoundedIcon fontSize="small" /></ListItemIcon>
-                  Duplicate Printing folders
-                </MenuItem>
-              ) : null}
-              {maintenanceAvailable.tempOrderCleanup ? (
-                <MenuItem
-                  onClick={() => { setMaintenanceAnchor(null); setTempOrdersOpen(true); }}
-                  sx={{ fontSize: 13 }}
-                >
-                  <ListItemIcon><DeleteRoundedIcon fontSize="small" /></ListItemIcon>
-                  Temp orders
-                </MenuItem>
-              ) : null}
-            </Menu>
           </>
         )}
 
@@ -711,16 +642,6 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
         onClose={() => { setPrintDialogOpen(false); setSinglePrintFile(null); }}
         onSuccess={(msg, severity = 'success') => { setToast({ message: msg, severity }); setPrintDialogOpen(false); setSinglePrintFile(null); setSelectedIds(new Set()); load(); }}
       />
-      <TempOrdersDialog
-        open={tempOrdersOpen}
-        onClose={() => { setTempOrdersOpen(false); load(); }}
-        onSuccess={(msg, severity = 'success') => setToast({ message: msg, severity })}
-      />
-      <CleanupFoldersDialog
-        open={cleanupOpen}
-        onClose={() => setCleanupOpen(false)}
-        onSuccess={(msg, severity = 'success') => setToast({ message: msg, severity })}
-      />
       {isAdmin && (
         <ClientFoldersDialog
           open={clientFoldersOpen}
@@ -728,11 +649,6 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           onSuccess={onClientFoldersMessage}
         />
       )}
-      <RenumberDialog
-        open={renumberOpen}
-        onClose={() => { setRenumberOpen(false); load(); }}
-        onSuccess={(msg, severity = 'success') => setToast({ message: msg, severity })}
-      />
       <CreateFileDialog
         open={createFileOpen}
         onClose={() => setCreateFileOpen(false)}

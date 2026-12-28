@@ -1,4 +1,4 @@
-const { updateOrderStage, getOrderTasks } = require('../services/orderLifecycleService');
+const { updateOrderStage } = require('../services/orderLifecycleService');
 
 const patchOrderStage = async (req, res) => {
   try {
@@ -20,19 +20,6 @@ const patchOrderStage = async (req, res) => {
   }
 };
 
-const listOrderTasks = async (req, res) => {
-  try {
-    const tasks = await getOrderTasks(req.params.id);
-    return res.status(200).json({ success: true, result: tasks });
-  } catch (error) {
-    return res.status(error.statusCode || 500).json({
-      success: false,
-      message: error.message || 'Failed to fetch order tasks',
-    });
-  }
-};
-
 module.exports = {
   patchOrderStage,
-  listOrderTasks,
 };

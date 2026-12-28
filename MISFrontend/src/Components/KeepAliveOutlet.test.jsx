@@ -5,10 +5,6 @@ import { describe, expect, test, vi } from 'vitest';
 
 import KeepAliveOutlet from './KeepAliveOutlet';
 
-vi.mock('./PageToggleGuard', () => ({
-  default: ({ children }) => children,
-}));
-
 function Navigation() {
   const navigate = useNavigate();
   return (

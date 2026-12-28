@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ROUTES } from '../constants/routes';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from '../apiClient.js';
 import toast from 'react-hot-toast';
@@ -683,7 +684,7 @@ export default function AddOrder1({ closeModal }) {
   const openAddCustomerPage = () => {
     navigate('/addCustomer', {
       state: {
-        from: '/addOrder1',
+        from: ROUTES.ORDERS_NEW,
         returnTo: location.pathname,
         refreshCustomers: true,
       },

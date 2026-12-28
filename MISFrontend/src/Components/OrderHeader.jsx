@@ -1,5 +1,5 @@
 
-export default function OrderHeader({ values, notes }) {
+export default function OrderHeader({ values }) {
   return (
     <div className="flex items-center gap-3 mb-2">
       <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-base">
@@ -12,13 +12,6 @@ export default function OrderHeader({ values, notes }) {
         {values.Remark && (
           <div className="text-xs text-gray-500 mt-0.5">{values.Remark}</div>
         )}
-        <div className="text-xs text-gray-600">
-          {notes
-            .filter((note) => note.Order_uuid === values.Order_uuid)
-            .map((note, index) => (
-              <div key={index}>{note.Note_name}</div>
-            ))}
-        </div>
       </div>
     </div>
   );

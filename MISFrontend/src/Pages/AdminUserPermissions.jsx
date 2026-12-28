@@ -16,7 +16,6 @@ import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient';
 import { PRIMARY_NAV, SIDEBAR_GROUPS } from '../constants/sidebarMenu';
-import { usePageToggles } from '../hooks/usePageToggles';
 
 const TOP_NAV_ITEMS = PRIMARY_NAV.map((entry) => entry.label);
 import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGE_LABELS as FOOTER_LABELS } from '../constants/quickActions';
@@ -57,7 +56,6 @@ const HOME_WIDGETS = [
   { id: 'attendance',     label: 'Attendance',      color: '#2563eb', bg: '#dbeafe' },
   { id: 'rateCalculator', label: 'Rate Calculator', color: '#d97706', bg: '#fef3c7' },
   { id: 'dayBook',        label: 'Day Book',        color: '#475569', bg: '#f1f5f9' },
-  { id: 'leads',          label: 'Leads',           color: '#4f46e5', bg: '#e0e7ff' },
 ];
 
 const PERMISSION_LABELS = [
@@ -92,7 +90,6 @@ function getRoleColor(group = '') {
 }
 
 function UserPermissionPanel({ user, onSaved }) {
-  const { isPageDisabled } = usePageToggles();
   const [perms, setPerms] = useState(() => ({
     ...DEFAULT_PERMISSIONS,
     ...(user.permissions || {}),
@@ -191,10 +188,7 @@ function UserPermissionPanel({ user, onSaved }) {
   const allGroupsChecked = perms.sidebarGroups.length === 0;
   const groupsRestricted = !allGroupsChecked;
   const allWidgetsAllowed = !perms.allowedWidgets?.length;
-  const visibleSidebarGroups = SIDEBAR_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => !isPageDisabled(item.path)),
-  })).filter((group) => group.items.length);
+  const visibleSidebarGroups = SIDEBAR_GROUPS;
 
   return (
     <Box>

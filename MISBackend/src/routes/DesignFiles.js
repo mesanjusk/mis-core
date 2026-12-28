@@ -171,10 +171,6 @@ router.get('/config-check', (_req, res) => {
   return res.json({
     configured: !!process.env.DRIVE_DAILY_FOLDER_ID,
     archiveConfigured: !!process.env.DRIVE_ARCHIVE_FOLDER_ID,
-    // The renumber / duplicate-folder / temp-order tools are one-time
-    // cleanups. Set DESIGN_MAINTENANCE_TOOLS=false once the cleanup is done
-    // and they disappear from the board — no code change needed.
-    maintenanceTools: String(process.env.DESIGN_MAINTENANCE_TOOLS || 'true').toLowerCase() !== 'false',
   });
 });
 
@@ -1837,8 +1833,5 @@ router.post('/validate-print-jobs', async (req, res) => {
     return res.status(500).json({ success: false, message: err.message });
   }
 });
-
-// Renumbering, print-folder clean-up and temp-order clean-up (admin only)
-router.use(require('./DesignFilesMaintenance'));
 
 module.exports = router;

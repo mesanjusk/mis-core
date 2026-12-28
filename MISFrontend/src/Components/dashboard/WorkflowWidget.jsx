@@ -382,7 +382,7 @@ export default function WorkflowWidget({ standalone = false }) {
 
   return (
     <Box>
-      {!isApp && <><UserTask /><Divider sx={{ my: 1.5 }} /></>}
+      {!isApp && <><UserTask hideWhenEmpty /><Divider sx={{ my: 1.5 }} /></>}
 
       {/* Compact board toolbar: keep the information needed to operate the
           board, but remove the duplicated per-stage text strip. The columns

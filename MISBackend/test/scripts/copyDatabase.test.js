@@ -1,0 +1,85 @@
+const mongoose = require('mongoose');
+const { MongoMemoryServer } = require('mongodb-memory-server');
+const { run } = require('../../scripts/copy-database');
+
+const { MongoClient, Double, Long, Int32, Decimal128 } = mongoose.mongo;
+let servers;
+let client;
+let oldUri;
+let newUri;
+let oldDb;
+let newDb;
+const quiet = () => {};
+const go = (mode, extra = {}) => run({ oldUri, newUri, mode, log: quiet, ...extra });
+
+beforeAll(async () => {
+  servers = await Promise.all([MongoMemoryServer.create(), MongoMemoryServer.create()]);
+  oldUri = servers[0].getUri('live');
+  newUri = servers[1].getUri('core');
+  client = [await MongoClient.connect(oldUri), await MongoClient.connect(newUri)];
+  [oldDb, newDb] = [client[0].db(), client[1].db()];
+}, 60_000);
+
+afterAll(async () => {
+  await Promise.all(client.map((c) => c.close()));
+  await Promise.all(servers.map((s) => s.stop()));
+});
+
+beforeEach(async () => {
+  await Promise.all([oldDb.dropDatabase(), newDb.dropDatabase()]);
+  await oldDb.collection('orders').insertMany(Array.from({ length: 1201 }, (_, i) => ({ Order_uuid: `o${i}`, Order_Number: i + 1, Amount: new Double(5) })));
+  await oldDb.collection('orders').createIndex({ Order_Number: 1 }, { unique: true });
+  await oldDb.collection('transactions').insertOne({ Total_Debit: new Double(100), Total_Credit: new Int32(100), big: Long.fromString('9007199254740993'), exact: Decimal128.fromString('1.10'), when: new Date(0), 'a.b': 1 });
+  await oldDb.collection('counters').insertOne({ _id: 'order_number', seq: 1201 });
+  await oldDb.collection(' taskgroups').insertOne({ Task_group: 'Design' });
+  await oldDb.collection('enquiries').insertOne({ removed: true });
+  await oldDb.collection('web_pages').insertOne({ website: true });
+});
+
+test('the plan writes nothing and names what stays behind', async () => {
+  const { left } = await go('--plan');
+  expect(left).toEqual(['enquiries']);
+  expect(await newDb.listCollections().toArray()).toEqual([]);
+});
+
+test('copies every record exactly, with its indexes, and leaves removed features behind', async () => {
+  expect(await go('--copy')).toEqual({ ok: true, problems: [] });
+  expect(await newDb.collection('orders').countDocuments()).toBe(1201);
+  expect(await newDb.collection('taskgroups').countDocuments()).toBe(1);
+  const raw = { promoteValues: false };
+  expect(await newDb.collection('transactions').findOne({}, raw)).toEqual(await oldDb.collection('transactions').findOne({}, raw));
+  const indexes = await newDb.collection('orders').indexes();
+  expect(indexes.find((index) => index.name === 'Order_Number_1').unique).toBe(true);
+  expect(indexes.some((index) => index.name === 'Customer_uuid_1')).toBe(true);
+  const names = (await newDb.listCollections().toArray()).map((c) => c.name);
+  expect(names).not.toEqual(expect.arrayContaining(['enquiries']));
+  expect(names.some((name) => name.startsWith('web_'))).toBe(false);
+});
+
+test('--check notices one changed record', async () => {
+  await go('--copy');
+  await oldDb.collection('orders').updateOne({ Order_Number: 7 }, { $set: { Amount: 6 } });
+  expect(await go('--check')).toEqual({ ok: false, problems: ['orders'] });
+});
+
+test('--recopy brings a filled copy up to date', async () => {
+  await go('--copy');
+  await oldDb.collection('orders').insertOne({ Order_Number: 1202 });
+  await expect(go('--copy')).rejects.toThrow(/already filled/);
+  expect((await go('--recopy')).ok).toBe(true);
+  expect(await newDb.collection('orders').countDocuments()).toBe(1202);
+});
+
+test('swapped addresses never touch the live data', async () => {
+  await go('--copy');
+  for (const mode of ['--copy', '--recopy']) {
+    await expect(go(mode, { oldUri: newUri, newUri: oldUri })).rejects.toThrow(/did not put there/);
+  }
+  expect(await oldDb.collection('orders').countDocuments()).toBe(1201);
+  expect(await oldDb.collection('enquiries').countDocuments()).toBe(1);
+});
+
+test('refuses the same database twice, and an address without a database name', async () => {
+  await expect(go('--copy', { newUri: oldUri })).rejects.toThrow(/same database/);
+  await expect(go('--copy', { newUri: servers[1].getUri() })).rejects.toThrow(/no database name/);
+});

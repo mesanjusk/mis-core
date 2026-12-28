@@ -149,8 +149,8 @@ describe('attendance requires a session or the internal device key', () => {
     // Regression test. The guard used to check only that an Authorization
     // header *existed* and then call next(), so `Bearer x` was accepted
     // unverified — anyone reaching the API could mark attendance for any
-    // employee. Attendance drives the Operations fallback, so a forged mark
-    // moves who owns work for the rest of the day.
+    // employee. Attendance feeds salary and the team view, so a forged mark
+    // would be a false record.
     const res = await request(app)
       .post('/api/attendance/addAttendance')
       .set('Authorization', 'Bearer forged')
@@ -207,7 +207,6 @@ describe('the guard is mounted router-wide, not per route', () => {
   test.each([
     ['routes/Order/index.js'],
     ['routes/Transaction.js'],
-    ['routes/Operations.js'],
   ])('%s applies requireAuth with router.use', (file) => {
     expect(read(file)).toMatch(/router\.use\(requireAuth\)/);
   });
