@@ -1,0 +1,356 @@
+const { google } = require("googleapis");
+const GoogleDriveToken = require("../repositories/googleDriveToken");
+const logger = require('../utils/logger');
+
+const SCOPES = ["https://www.googleapis.com/auth/drive"];
+
+function isGoogleDriveOAuthConfigured() {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID &&
+    process.env.GOOGLE_CLIENT_SECRET &&
+    process.env.GOOGLE_REDIRECT_URI
+  );
+}
+
+function sanitizeFileName(value = "") {
+  return String(value)
+    .replace(/[\\/:*?"<>|#%{}~&]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function getOAuthClient() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
+
+  if (!isGoogleDriveOAuthConfigured()) {
+    const error = new Error("Google Drive OAuth is not configured on the server.");
+    error.code = "GOOGLE_DRIVE_CONFIGURATION_REQUIRED";
+    error.configurationRequired = true;
+    throw error;
+  }
+
+  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+}
+
+function isDriveAutomationEnabled() {
+  return (
+    String(process.env.DRIVE_AUTO_COPY_ON_ORDER || "false").toLowerCase() === "true"
+  );
+}
+
+function isGoogleAuthError(error) {
+  const status = error?.response?.status || error?.code;
+  const message = String(
+    error?.response?.data?.error ||
+      error?.response?.data?.error_description ||
+      error?.message ||
+      ""
+  ).toLowerCase();
+
+  return (
+    status === 401 ||
+    status === 403 ||
+    message.includes("invalid_grant") ||
+    message.includes("invalid credentials") ||
+    message.includes("unauthorized") ||
+    message.includes("token")
+  );
+}
+
+/**
+ * Build the consent URL.
+ *
+ * `state` must be a server-issued, single-use nonce (see oauthStateService),
+ * not a return URL: the callback connects the Drive account this whole
+ * installation uses, so it has to be tied to an authorization someone was
+ * allowed to start. The redirect target is held server-side against that nonce.
+ */
+function getGoogleDriveAuthUrl(state = "") {
+  const oauth2Client = getOAuthClient();
+
+  return oauth2Client.generateAuthUrl({
+    access_type: "offline",
+    // Always show Google's account chooser, so an admin can pick (or switch
+    // to) the account that owns the design folders.
+    prompt: "consent select_account",
+    scope: SCOPES,
+    state: state || "",
+  });
+}
+
+async function fetchGoogleAccountEmail(oauth2Client) {
+  try {
+    const oauth2 = google.oauth2({
+      auth: oauth2Client,
+      version: "v2",
+    });
+
+    const { data } = await oauth2.userinfo.get();
+    return data?.email || null;
+  } catch (error) {
+    logger.warn("Unable to fetch Google account email:", error.message);
+    return null;
+  }
+}
+
+async function saveGoogleTokensFromCode(code) {
+  const oauth2Client = getOAuthClient();
+  const existing = await GoogleDriveToken.findOne({
+    provider: "google_drive",
+  }).lean();
+
+  const { tokens } = await oauth2Client.getToken(code);
+
+  oauth2Client.setCredentials(tokens);
+
+  // MIS only asks for the Drive scope, so the userinfo lookup usually has no
+  // email; Drive itself names the account it acts as.
+  let email = await fetchGoogleAccountEmail(oauth2Client);
+  if (!email) {
+    try {
+      const { data } = await google.drive({ version: "v3", auth: oauth2Client })
+        .about.get({ fields: "user(emailAddress)" });
+      email = data?.user?.emailAddress || null;
+    } catch (error) {
+      logger.warn("Unable to read the Drive account email:", error.message);
+    }
+  }
+
+  // A refresh token saved for a different Google account must never be
+  // reused for this one (switching accounts).
+  const sameAccount = existing?.email && email
+    ? String(existing.email).toLowerCase() === String(email).toLowerCase()
+    : false;
+  const refreshToken = tokens.refresh_token || (sameAccount ? existing?.refreshToken : null) || null;
+
+  if (!refreshToken) {
+    throw new Error("Refresh token not received. Please reconnect with consent.");
+  }
+
+  const saved = await GoogleDriveToken.findOneAndUpdate(
+    { provider: "google_drive" },
+    {
+      provider: "google_drive",
+      email,
+      refreshToken,
+      accessToken: tokens.access_token || (sameAccount ? existing?.accessToken : null) || null,
+      expiryDate: tokens.expiry_date || (sameAccount ? existing?.expiryDate : null) || null,
+      scope: tokens.scope || existing?.scope || SCOPES.join(" "),
+      tokenType: tokens.token_type || existing?.tokenType || "Bearer",
+      updatedAt: new Date(),
+    },
+    { upsert: true, new: true, setDefaultsOnInsert: true }
+  );
+
+  return {
+    email: saved?.email || null,
+    connected: true,
+  };
+}
+
+async function getDriveMetadataClient() {
+  if (!isGoogleDriveOAuthConfigured()) return null;
+  const saved = await GoogleDriveToken.findOne({ provider: "google_drive" }).select('refreshToken').lean();
+  if (!saved?.refreshToken) return null;
+  const client = getOAuthClient();
+  client.setCredentials({ refresh_token: saved.refreshToken });
+  return google.drive({ version: 'v3', auth: client });
+}
+
+async function getAuthorizedDriveClient() {
+  if (!isGoogleDriveOAuthConfigured()) {
+    const err = new Error("Google Drive OAuth is not configured on the server.");
+    err.code = "GOOGLE_DRIVE_CONFIGURATION_REQUIRED";
+    err.configurationRequired = true;
+    throw err;
+  }
+
+  const saved = await GoogleDriveToken.findOne({
+    provider: "google_drive",
+  });
+
+  if (!saved?.refreshToken) {
+    await GoogleDriveToken.deleteMany({ provider: "google_drive" });
+    const err = new Error("Google Drive disconnected. Please reconnect Google Drive.");
+    err.code = "GOOGLE_DRIVE_RECONNECT_REQUIRED";
+    err.reconnectRequired = true;
+    throw err;
+  }
+
+  // If only an expired access token exists, or the token document is incomplete,
+  // clear it immediately so the frontend can force reconnect instead of failing later.
+  if (!saved.refreshToken || (saved.expiryDate && Number(saved.expiryDate) < Date.now() && !saved.refreshToken)) {
+    await GoogleDriveToken.deleteMany({ provider: "google_drive" });
+    const err = new Error("Google Drive token expired. Please reconnect Google Drive.");
+    err.code = "GOOGLE_DRIVE_RECONNECT_REQUIRED";
+    err.reconnectRequired = true;
+    throw err;
+  }
+
+  const oauth2Client = getOAuthClient();
+  oauth2Client.setCredentials({
+    refresh_token: saved.refreshToken,
+  });
+
+  let credentials;
+  try {
+    const refreshed = await oauth2Client.refreshAccessToken();
+    credentials = refreshed.credentials;
+  } catch (error) {
+    if (isGoogleAuthError(error)) {
+      await GoogleDriveToken.deleteMany({ provider: "google_drive" });
+      const err = new Error("Google Drive disconnected. Please reconnect Google Drive.");
+      err.code = "GOOGLE_DRIVE_RECONNECT_REQUIRED";
+      err.reconnectRequired = true;
+      throw err;
+    }
+    throw error;
+  }
+
+  if (credentials?.access_token) {
+    saved.accessToken = credentials.access_token;
+    saved.expiryDate = credentials.expiry_date || null;
+    if (credentials.refresh_token) {
+      saved.refreshToken = credentials.refresh_token;
+    }
+    await saved.save();
+  }
+
+  oauth2Client.setCredentials({
+    access_token: credentials?.access_token || saved.accessToken,
+    refresh_token: saved.refreshToken,
+    expiry_date: credentials?.expiry_date || saved.expiryDate || null,
+  });
+
+  return google.drive({
+    version: "v3",
+    auth: oauth2Client,
+  });
+}
+
+/**
+ * Connections made before the account email was saved (or where Google did
+ * not return it) show no account. Drive itself names the account it acts as,
+ * with the Drive scope MIS already has, so ask once and save it.
+ */
+async function backfillAccountEmail() {
+  try {
+    const drive = await getAuthorizedDriveClient();
+    const { data } = await drive.about.get({ fields: "user(emailAddress)" });
+    const email = data?.user?.emailAddress || null;
+    if (email) {
+      await GoogleDriveToken.updateOne({ provider: "google_drive" }, { $set: { email } });
+    }
+    return email;
+  } catch (error) {
+    logger.warn("Unable to read the Drive account email:", error.message);
+    return null;
+  }
+}
+
+async function getGoogleDriveConnectionStatus({ verifyToken = false } = {}) {
+  const saved = await GoogleDriveToken.findOne({ provider: "google_drive" }).lean();
+  const oauthConfigured = isGoogleDriveOAuthConfigured();
+  const hasRefreshToken = Boolean(saved?.refreshToken);
+
+  const baseStatus = {
+    connected: oauthConfigured && hasRefreshToken,
+    reconnectRequired: oauthConfigured && !hasRefreshToken,
+    oauthConfigured,
+    configurationRequired: !oauthConfigured,
+    email: saved?.email || (oauthConfigured && hasRefreshToken ? await backfillAccountEmail() : null),
+    lastConnectedAt: saved?.updatedAt || saved?.createdAt || null,
+    expiryDate: saved?.expiryDate || null,
+    automationEnabled: isDriveAutomationEnabled(),
+    templateFileIdConfigured: !!process.env.DRIVE_TEMPLATE_FILE_ID,
+    targetFolderIdConfigured: !!process.env.DRIVE_TARGET_FOLDER_ID,
+    redirectUriConfigured: !!process.env.GOOGLE_REDIRECT_URI,
+    message: !oauthConfigured
+      ? "Google Drive OAuth is not configured on the server."
+      : hasRefreshToken
+        ? "Google Drive connected."
+        : "Google Drive is not connected.",
+  };
+
+  if (!verifyToken || !hasRefreshToken || !oauthConfigured) {
+    return baseStatus;
+  }
+
+  try {
+    await getAuthorizedDriveClient();
+    return {
+      ...baseStatus,
+      connected: true,
+      reconnectRequired: false,
+      lastCheckedAt: new Date(),
+      message: "Google Drive connected.",
+    };
+  } catch (error) {
+    if (error?.reconnectRequired || isGoogleAuthError(error)) {
+      await GoogleDriveToken.deleteMany({ provider: "google_drive" });
+      return {
+        ...baseStatus,
+        connected: false,
+        reconnectRequired: true,
+        email: null,
+        lastCheckedAt: new Date(),
+        message: "Google Drive disconnected. Please reconnect Google Drive.",
+      };
+    }
+    throw error;
+  }
+}
+
+async function copyOrderTemplateFileOAuth({
+  templateFileId,
+  targetFolderId,
+  orderNumber,
+  customerName,
+  description,
+  mobileNumber,
+}) {
+  if (!templateFileId) {
+    throw new Error("Missing DRIVE_TEMPLATE_FILE_ID");
+  }
+
+  const drive = await getAuthorizedDriveClient();
+
+  const safeOrderNo = sanitizeFileName(orderNumber || "Order");
+const safeCustomerName = sanitizeFileName(customerName || "Customer");
+const safeDescription = sanitizeFileName(description || "Work");
+const safeMobile = sanitizeFileName(mobileNumber || "0000000000");
+const fileName = `${safeOrderNo} - ${safeCustomerName} - ${safeDescription} - ${safeMobile}.cdr`;
+
+  const requestBody = {
+    name: fileName,
+    description: String(description || "").trim(),
+  };
+
+  if (targetFolderId) {
+    requestBody.parents = [targetFolderId];
+  }
+
+  const response = await drive.files.copy({
+    fileId: templateFileId,
+    supportsAllDrives: true,
+    includeItemsFromAllDrives: true,
+    requestBody,
+    fields: "id,name,description,parents,webViewLink,webContentLink",
+  });
+
+  return response.data;
+}
+
+module.exports = {
+  getGoogleDriveAuthUrl,
+  saveGoogleTokensFromCode,
+  getAuthorizedDriveClient,
+  getDriveMetadataClient,
+  copyOrderTemplateFileOAuth,
+  isDriveAutomationEnabled,
+  isGoogleDriveOAuthConfigured,
+  getGoogleDriveConnectionStatus,
+  isGoogleAuthError,
+};
