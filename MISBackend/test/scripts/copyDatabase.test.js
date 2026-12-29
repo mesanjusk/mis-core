@@ -196,3 +196,27 @@ test('never adds an index that would delete copied records by itself', async () 
   expect(require('../../src/repositories/publicInvoice').schema.indexes()
     .some(([, options]) => options.expireAfterSeconds !== undefined)).toBe(false);
 });
+
+test('a fresh start keeps only the logins and locks out later copies', async () => {
+  const { startFresh } = require('../../scripts/copy-database');
+  const fresh = (runName = 'fresh1') => startFresh({ newUri, runName, log: quiet });
+  await newDb.collection('orders').insertOne({ keep: 1 });
+  await expect(fresh()).rejects.toThrow('not filled by this script');
+  await newDb.dropDatabase();
+  await oldDb.collection('users').insertOne({ User_name: 'staff' });
+  await oldDb.collection('web_users').insertOne({ name: 'admin' });
+  await go('--copy');
+  expect(await fresh()).toEqual({ ok: true });
+  for (const name of ['orders', 'transactions', 'counters', 'web_cart_orders']) {
+    expect(await newDb.collection(name).countDocuments()).toBe(0);
+  }
+  expect(await newDb.collection('users').countDocuments()).toBe(1);
+  expect(await newDb.collection('web_users').countDocuments()).toBe(1);
+  expect((await newDb.collection('orders').indexes()).some((index) => index.name === 'Order_Number_1')).toBe(true);
+  // The old database is untouched, and new work is never erased or mixed with old data.
+  expect(await oldDb.collection('orders').countDocuments()).toBe(1201);
+  await newDb.collection('orders').insertOne({ Order_Number: 1 });
+  expect(await fresh('fresh2')).toMatchObject({ skipped: true });
+  for (const mode of ['--copy', '--recopy', '--recopy-mis']) await expect(go(mode)).rejects.toThrow('started fresh');
+  expect(await newDb.collection('orders').countDocuments()).toBe(1);
+});

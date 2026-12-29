@@ -12,6 +12,8 @@
  *   --recopy-mis  like --recopy for a database this script filled, but the website's
  *              web_… collections stay: for when sanjusk.in already uses the new one
  *   --check    only compare the two databases
+ *   --fresh    empty the database this script filled, keeping only the logins and the
+ *              indexes; needs NEW_MONGO_URI alone, and no copy is possible afterwards
  *
  * The old database is only ever read. A target that already holds data is
  * refused unless this script put it there, so swapping the two addresses by
@@ -113,6 +115,41 @@ async function noBusinessRecords(db, names, collections) {
     if (await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
   }
   return true;
+}
+
+// Staff logins, and the website's own login with the roles that make it work.
+const KEPT_WHEN_FRESH = new Set(['users', 'web_users', 'web_roles']);
+
+/** Starts the new database without any old business records. */
+async function startFresh({ newUri, runName = '', log = console.log }) {
+  if (!newUri || !runName) throw new Error('Set NEW_MONGO_URI and COPY_RUN_NAME.');
+  const client = new MongoClient(newUri);
+  try {
+    await client.connect();
+    const db = client.db();
+    const mark = await db.collection(MARKER).findOne({ _id: 'copy' });
+    if (!mark) throw new Error('This database was not filled by this script. Nothing was changed.');
+    if (mark.fresh) {
+      log('This database was already started fresh; nothing was changed.');
+      return { ok: true, skipped: true };
+    }
+    if (!(await db.collection('users').findOne({}, { projection: { _id: 1 } }))) throw new Error('There are no users to keep. Nothing was changed.');
+    // Locked first: if this is cut short, no copy can fill the database again.
+    await db.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { fresh: 'started', startedAt: new Date() }, $addToSet: { runNames: runName } });
+    const names = [...await listNames(db)].filter((name) => name !== MARKER && !name.startsWith('system.')).sort();
+    for (const name of names) if (!KEPT_WHEN_FRESH.has(name)) await db.collection(name).deleteMany({});
+    let left = 0;
+    for (const name of names) {
+      const count = await db.collection(name).countDocuments();
+      if (count) log(`kept ${name.padEnd(24)} ${shown(count)}`);
+      if (!KEPT_WHEN_FRESH.has(name)) left += count;
+    }
+    log(`${names.length} collections looked at, ${left} old records left in the others`);
+    await db.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { fresh: 'done', finishedAt: new Date() } });
+    return { ok: left === 0 };
+  } finally {
+    await client.close();
+  }
 }
 
 /** The old indexes as they are, plus any plain (non-unique) one the code asks for. */
@@ -232,6 +269,9 @@ async function run({ oldUri, newUri, mode = '--plan', runName = '', log = consol
     if (mode === '--plan') return { ok: true, left };
 
     const ours = newNames.has(MARKER);
+    if (ours && (await newDb.collection(MARKER).findOne({ _id: 'copy' }))?.fresh) {
+      throw new Error('The new database was started fresh on purpose. Nothing was changed.');
+    }
     if (runName && ours) {
       const last = await newDb.collection(MARKER).findOne({ _id: 'copy' });
       if ((last?.runNames || []).includes(runName)) {
@@ -276,10 +316,12 @@ async function run({ oldUri, newUri, mode = '--plan', runName = '', log = consol
   }
 }
 
-module.exports = { run };
+module.exports = { run, startFresh };
 
 if (require.main === module) {
-  run({ oldUri: process.env.OLD_MONGO_URI, newUri: process.env.NEW_MONGO_URI, mode: process.argv[2], runName: process.env.COPY_RUN_NAME })
+  const { OLD_MONGO_URI: oldUri, NEW_MONGO_URI: newUri, COPY_RUN_NAME: runName } = process.env;
+  const mode = process.argv[2];
+  (mode === '--fresh' ? startFresh({ newUri, runName }) : run({ oldUri, newUri, mode, runName }))
     .then(({ ok, problems = [] }) => {
       console.log(ok ? '\nDone.' : `\nNOT the same: ${problems.join(', ')}. If the old MIS was still running, stop it and copy again.`);
       process.exit(ok ? 0 : 1);
