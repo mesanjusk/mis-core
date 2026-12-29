@@ -43,7 +43,7 @@ export default function DeliveryDateSidebar({
         display: { xs: 'none', md: 'flex' },
         flexDirection: 'column',
         overflow: 'hidden',
-        height: 'calc(100vh - 80px)',
+        height: 'calc(100vh - 80px - var(--home-tabs-height, 0px))',
         position: 'sticky',
         top: 16,
       }}

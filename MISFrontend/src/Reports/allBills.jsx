@@ -1048,7 +1048,7 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
             display: { xs: "none", md: "flex" },
             flexDirection: "column",
             overflow: "hidden",
-            height: "calc(100vh - 94px)",
+            height: "calc(100vh - 94px - var(--home-tabs-height, 0px))",
             position: "sticky",
             top: 8,
           }}

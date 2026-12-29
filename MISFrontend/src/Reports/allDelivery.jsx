@@ -742,7 +742,7 @@ export default function AllDelivery() {
         {/* ── Left sidebar: date list ── */}
         <Paper
           variant="outlined"
-          sx={{ width: 210, flexShrink: 0, borderRadius: 3, display: { xs: "none", md: "flex" }, flexDirection: "column", overflow: "hidden", height: "calc(100vh - 80px)", position: "sticky", top: 16 }}
+          sx={{ width: 210, flexShrink: 0, borderRadius: 3, display: { xs: "none", md: "flex" }, flexDirection: "column", overflow: "hidden", height: "calc(100vh - 80px - var(--home-tabs-height, 0px))", position: "sticky", top: 16 }}
         >
           <Box sx={{ p: 1.5, pb: 1 }}>
             <Typography variant="subtitle2" fontWeight={700}>Deliveries</Typography>

@@ -53,6 +53,8 @@ import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from '..
 import { SIDEBAR_GROUPS } from '../constants/sidebarMenu';
 import { useDashboardCustomize } from '../Pages/Layout';
 import AttendanceStatus from './dashboard/AttendanceStatus';
+import HomeTabsBar from './HomeTabsBar';
+import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
 import { LIVE_RELEASE } from '../utils/liveRelease';
 
 export const NAVBAR_HEIGHT = 56;
@@ -673,6 +675,7 @@ export default function TopNavbar() {
   const [searchOpen, setSearchOpen] = useState(false);
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
+  const homeTabs = useHomeTabsBar();
   const quick = useQuickMenu(sections);
   const quickFindEntries = useMemo(() => [
     ...flattenMenu(sections),
@@ -895,6 +898,11 @@ export default function TopNavbar() {
           </MenuItem>
         </Menu>
       </Toolbar>
+
+      {/* Second row: Workflow and the other home tabs, one click from any page */}
+      {homeTabs.visible && (
+        <HomeTabsBar tabs={homeTabs.tabs} activeTab={homeTabs.activeTab} isHome={homeTabs.isHome} />
+      )}
 
       <MobileMenu
         open={mobileOpen}
