@@ -13,10 +13,20 @@ export const BOARD_STAGE_NUMBERS = new Set(BOARD_COLUMNS.map((c) => c.stageNumbe
 
 export function DesignBoardPanel({ files, onRename, onAssign, onRelink, onDeliver, onConfirm, onCreatePrintJob, onEditPrintJob, onMoveToPrint }) {
   return (
-    // Fixed 5-column grid, always one row — `auto-fit`+`minmax` used to wrap
-    // a 5th column onto its own row on narrower desktop widths (columns
-    // shrinking to fit still beats one column stranded alone below).
-    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 0.75, p: 0.75 }}>
+    // Always one row of 5 columns: `auto-fit` used to strand the 5th column on
+    // a row of its own. Below their minimum width the columns scroll sideways
+    // instead of shrinking; on phones two and part of a third fit, which shows
+    // there is more to the side.
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'repeat(5, minmax(132px, 1fr))', sm: 'repeat(5, minmax(100px, 1fr))' },
+        gap: 0.75,
+        p: 0.75,
+        overflowX: 'auto',
+        WebkitOverflowScrolling: 'touch',
+      }}
+    >
       {BOARD_COLUMNS.map((col) => {
         const colFiles = files.filter((f) => f.stageNumber === col.stageNumber);
         return (
