@@ -43,6 +43,7 @@ import { ADMIN_ROLES, isRoleAllowed } from '../../constants/roles';
 import { WORKFLOW_SECTIONS, WORKFLOW_GROUPS, WORKFLOW_MOVABLE_STAGES, STAGE_LABELS, LEGACY_STAGE_LABELS } from '../../constants/orderStages';
 import { MAX_WORKFLOW_BULK_ORDERS, visibleWorkflowOrderIds, selectionAfterBulkMove } from './workflowBulkSelection';
 import { stringToColor, initialsFor } from '../../utils/avatarColor';
+import { STAGE_COLORS } from '../../theme';
 import { ORDER_SECTIONS } from '../orders/orderControlSections';
 
 // The action queues carry a much heavier query than the board (the whole
@@ -697,8 +698,8 @@ export default function WorkflowWidget({ standalone = false }) {
                           spacing={0.5}
                           sx={{
                             px: 0.75,
-                            py: 0.4,
-                            bgcolor: 'grey.50',
+                            py: 0.6,
+                            bgcolor: STAGE_COLORS[section.key] || 'grey.50',
                             flexShrink: 0,
                           }}
                         >
@@ -718,8 +719,8 @@ export default function WorkflowWidget({ standalone = false }) {
                           <Typography
                             variant="caption"
                             fontWeight={800}
-                            color="text.secondary"
-                            sx={{ fontSize: 10, minWidth: 16, textAlign: 'center' }}
+                            color="text.primary"
+                            sx={{ fontSize: 11, minWidth: 16, textAlign: 'center' }}
                           >
                             {tasks.length}
                           </Typography>
