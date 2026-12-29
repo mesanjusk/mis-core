@@ -1,6 +1,27 @@
 # Move to the new database
 
-The copy runs from GitHub: **Actions → Copy database → Run workflow**. It only
+## Simplest way: from the trial server
+
+No address leaves Render. On the trial service (`mis-core`, with `TEST_MODE=true`)
+add `OLD_MONGO_URI`, then set `COPY_ON_START` and deploy:
+
+| `COPY_ON_START` | What it does |
+|---|---|
+| `plan` / `check` | Writes nothing: lists what will be copied / compares. |
+| `copy:NAME` / `recopy:NAME` | Fill / replace the database in `MONGO_URI`. |
+| `recopy-mis:NAME` | Replace the MIS records, keep the website's `web_…` ones. |
+
+The log lines start with `[copy]`. NAME is any word; the same NAME never copies twice,
+so a restart is safe. Remove both settings when finished.
+
+**If sanjusk.in moves before the MIS:** suspend sanjusk.in, make a full `recopy`, switch
+its settings (see "The website"), resume. From then on use only `recopy-mis`; a full
+`recopy` would erase new website orders. Until the MIS moves too, website orders wait in
+the new database and price or design changes in the old MIS do not show on the website.
+
+## From GitHub
+
+The copy can also run from GitHub: **Actions → Copy database → Run workflow**. It only
 reads the old database and never changes it.
 
 **sanjusk.in moves on the same day.** The website and the MIS share one database, and
@@ -77,8 +98,8 @@ Leave everything else as it is, above all `SK_COLLECTION_PREFIX=web_` and
 `MIS_CATALOGUE_ENABLED=1`. `SK_DATABASE_NAME` wins over the name in `MONGODB_URI`: if it
 keeps the old name, the website opens an empty database on the new cluster.
 
-Do this only after the final copy is green. Before that the new database is
-incomplete, and the final copy would erase orders customers had placed in it.
+Do this only after a green copy made while sanjusk.in was suspended. Before that the new
+database is incomplete. After it, never run a full `recopy`.
 
 Afterwards `https://www.sanjusk.in/api/health` must say `"database":"ready"`, the shop
 must show products and prices, a customer must be able to sign in, and a test order

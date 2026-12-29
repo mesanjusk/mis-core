@@ -122,3 +122,55 @@ describe('a new database that is not empty', () => {
     expect(await newDb.collection('customers').countDocuments()).toBe(1);
   });
 });
+
+test('a named copy is made once, so a restart cannot erase newer entries', async () => {
+  expect((await go('--copy', { runName: 'trial1' })).ok).toBe(true);
+  await newDb.collection('orders').insertOne({ Order_uuid: 'later' });
+  for (const mode of ['--copy', '--recopy', '--recopy-mis']) {
+    expect(await go(mode, { runName: 'trial1' })).toMatchObject({ ok: true, skipped: true });
+  }
+  expect(await newDb.collection('orders').countDocuments({ Order_uuid: 'later' })).toBe(1);
+  expect((await go('--recopy', { runName: 'final' })).ok).toBe(true);
+  expect(await newDb.collection('orders').countDocuments({ Order_uuid: 'later' })).toBe(0);
+  expect((await go('--recopy', { runName: 'trial1' })).skipped).toBe(true);
+});
+
+test('recopy-mis renews the MIS records and leaves the website alone', async () => {
+  await expect(go('--recopy-mis')).rejects.toThrow('filled before');
+  await go('--copy');
+  await newDb.collection('web_cart_orders').insertOne({ orderUuid: 'placed-on-new' });
+  await oldDb.collection('transactions').insertOne({ Total_Debit: new Double(7), Total_Credit: new Double(7) });
+  expect(await go('--recopy-mis')).toEqual({ ok: true, problems: [] });
+  expect(await newDb.collection('transactions').countDocuments()).toBe(2);
+  expect(await newDb.collection('web_cart_orders').countDocuments()).toBe(2);
+});
+
+describe('copy from inside the trial server', () => {
+  const { copyOnStart, readRequest } = require('../../src/utils/copyOnStart');
+  const before = process.env.TEST_MODE;
+  afterEach(() => { if (before === undefined) delete process.env.TEST_MODE; else process.env.TEST_MODE = before; });
+
+  test('never runs on a live MIS, without a name, or for an unknown choice', () => {
+    const env = { OLD_MONGO_URI: 'x', COPY_ON_START: 'recopy:final' };
+    process.env.TEST_MODE = 'false';
+    expect(readRequest(env).refused).toMatch('TEST_MODE');
+    process.env.TEST_MODE = 'true';
+    expect(readRequest(env)).toEqual({ mode: '--recopy', runName: 'final' });
+    expect(readRequest({})).toBeNull();
+    expect(readRequest({ ...env, COPY_ON_START: 'recopy' }).refused).toMatch('name');
+    expect(readRequest({ ...env, COPY_ON_START: 'erase:all' }).refused).toBeTruthy();
+    expect(readRequest({ COPY_ON_START: 'plan' }).refused).toMatch('OLD_MONGO_URI');
+  });
+
+  test('fills the database the server uses and never prints an address', async () => {
+    process.env.TEST_MODE = 'true';
+    const lines = [];
+    const env = { ...process.env, OLD_MONGO_URI: oldUri, MONGO_URI: newUri, COPY_ON_START: 'copy:trial1' };
+    expect(await copyOnStart(env, (line) => lines.push(line))).toBe(0);
+    expect(await newDb.collection('orders').countDocuments()).toBe(1201);
+    expect(await copyOnStart(env, (line) => lines.push(line))).toBe(0);
+    expect(lines.join('\n')).toMatch('already started once');
+    expect(await copyOnStart({ ...env, OLD_MONGO_URI: 'mongodb://u:secret@127.0.0.1:1/x?serverSelectionTimeoutMS=300', COPY_ON_START: 'plan' }, (line) => lines.push(line))).toBe(1);
+    expect(lines.join('\n')).not.toMatch(/mongodb:|secret/);
+  }, 60_000);
+});

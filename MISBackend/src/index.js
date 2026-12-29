@@ -243,6 +243,7 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
 
 // ---------- Init DB + schedulers ----------
 (async () => {
+  await require('./utils/copyOnStart').copyOnStart();
   await connectDB();
 
   // Bootstrap missing SKU variants inside the Wedding Card item only.

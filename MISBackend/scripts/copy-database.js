@@ -9,6 +9,8 @@
  *              then check it
  *   --recopy   empty a database THIS script filled earlier, or one with no orders,
  *              customers or accounts yet, copy again, check
+ *   --recopy-mis  like --recopy for a database this script filled, but the website's
+ *              web_… collections stay: for when sanjusk.in already uses the new one
  *   --check    only compare the two databases
  *
  * The old database is only ever read. A target that already holds data is
@@ -180,8 +182,8 @@ async function compare(oldDb, newDb, collections, log) {
   return problems;
 }
 
-async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
-  if (!['--plan', '--copy', '--recopy', '--check'].includes(mode)) throw new Error(`Unknown option ${mode}`);
+async function run({ oldUri, newUri, mode = '--plan', runName = '', log = console.log }) {
+  if (!['--plan', '--copy', '--recopy', '--recopy-mis', '--check'].includes(mode)) throw new Error(`Unknown option ${mode}`);
   if (!oldUri || !newUri) throw new Error('Set OLD_MONGO_URI and NEW_MONGO_URI.');
   const oldClient = new MongoClient(oldUri, { readPreference: 'primary' });
   const newClient = new MongoClient(newUri);
@@ -200,7 +202,8 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
       throw new Error('The old database has no orders and transactions. Check OLD_MONGO_URI.');
     }
 
-    const collections = listCollections(oldNames);
+    const keepWebsite = mode === '--recopy-mis';
+    const collections = listCollections(oldNames).filter(({ name }) => !keepWebsite || !name.startsWith(WEBSITE));
     if (mode === '--check') {
       const problems = await compare(oldDb, newDb, collections, log);
       return { ok: !problems.length, problems };
@@ -218,13 +221,27 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
 
     const newNames = await listNames(newDb);
     const ours = newNames.has(MARKER);
+    if (runName && ours) {
+      const last = await newDb.collection(MARKER).findOne({ _id: 'copy' });
+      if ((last?.runNames || []).includes(runName)) {
+        log(`Copy "${runName}" was already started once; nothing was changed.`);
+        return { ok: Boolean(last.finishedAt) && !last.problems?.length, problems: last.problems || [], skipped: true };
+      }
+    }
+    if (keepWebsite && !ours) throw new Error('--recopy-mis needs a database this script filled before. Nothing was changed.');
     const replaceable = mode === '--recopy' ? noBusinessRecords : onlyStartUpRecords;
     if (!ours && !(await replaceable(newDb, newNames, collections))) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
     if (ours && mode === '--copy') throw new Error('The new database was already filled. Use --recopy to replace it.');
 
-    await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { startedAt: new Date(), finishedAt: null } }, { upsert: true });
+    await newDb.collection(MARKER).updateOne({ _id: 'copy' }, {
+      $set: { startedAt: new Date(), finishedAt: null, problems: [] },
+      ...(runName ? { $addToSet: { runNames: runName } } : {}),
+    }, { upsert: true });
     if (newNames.size) {
-      for (const name of newNames) if (name !== MARKER && !name.startsWith('system.')) await newDb.collection(name).drop();
+      for (const name of newNames) {
+        if (name === MARKER || name.startsWith('system.') || (keepWebsite && name.startsWith(WEBSITE))) continue;
+        await newDb.collection(name).drop();
+      }
     }
 
     log('');
@@ -251,7 +268,7 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
 module.exports = { run };
 
 if (require.main === module) {
-  run({ oldUri: process.env.OLD_MONGO_URI, newUri: process.env.NEW_MONGO_URI, mode: process.argv[2] })
+  run({ oldUri: process.env.OLD_MONGO_URI, newUri: process.env.NEW_MONGO_URI, mode: process.argv[2], runName: process.env.COPY_RUN_NAME })
     .then(({ ok, problems = [] }) => {
       console.log(ok ? '\nDone.' : `\nNOT the same: ${problems.join(', ')}. If the old MIS was still running, stop it and copy again.`);
       process.exit(ok ? 0 : 1);
