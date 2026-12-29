@@ -3,6 +3,10 @@
 The copy runs from GitHub: **Actions → Copy database → Run workflow**. It only
 reads the old database and never changes it.
 
+**sanjusk.in moves on the same day.** The website and the MIS share one database, and
+the MIS picks up website orders from it. Both must open the same database, or website
+orders stop reaching the MIS.
+
 ## Once, before the first copy
 
 1. Create a **new cluster** in MongoDB Atlas (the old one is at its limit of
@@ -34,20 +38,25 @@ A copy is good when the run is green and every line says `same`.
 2. Start a separate Render service from this repository with the same variables as
    the live one, except `MONGO_URI` (the new address) and **`TEST_MODE=true`**.
 3. Compare Trial Balance, customer and vendor balances and the last order number
-   with the old MIS.
+   with the old MIS. Use only the new trial address; leave sanjusk.in as it is.
+
+The run says `same` or `DIFFERENT` without figures, because others may be able to read
+its log.
 
 ## Final move (1 January)
 
-1. Ask everyone to stop using the MIS. **Suspend the old Render service** so
-   nothing changes during the copy.
+1. Ask everyone to stop using the MIS. **Suspend the old MIS service and the
+   sanjusk.in server** so nothing changes during the copy.
 2. Run `recopy`. It must be green, with every line `same`.
 3. On the existing Render service, connect this repository, set `MONGO_URI` to the
    new address, make sure `TEST_MODE` is not `true`, and resume. The web address
    stays the same, so Google sign-in, WhatsApp and the website keep working.
-4. Connect the existing Vercel project to this repository (root `MISFrontend`).
-5. Sign in, open an old order, a ledger and a design file, and create one order.
-   Its number must follow the last old one.
-6. Delete the two GitHub secrets and the trial Render service.
+4. In the sanjusk.in server settings put the same new database address, then resume it.
+5. Connect the existing Vercel project to this repository (root `MISFrontend`).
+6. Sign in, open an old order, a ledger and a design file, and create one order.
+   Its number must follow the last old one. Place a test order on sanjusk.in; it must
+   show in the MIS Orders list within a minute.
+7. Delete the two GitHub secrets and the trial Render service.
 
 **From the first new entry, do not run `recopy` again: it would erase it.** The
 workflow asks for the word `REPLACE` for this reason.
@@ -65,8 +74,7 @@ a paid Render plan or a free uptime monitor that opens the server's address ever
 
 ## If something is wrong
 
-Before new entries are made: suspend the service, put back the old repository and
-old `MONGO_URI`, and resume. The old database is unchanged.
+Before new entries are made: suspend both services, put back the old repository and
+the old `MONGO_URI` in both, and resume. The old database is unchanged.
 
-The website reads the old database directly for its own `web_…` collections. They
-are not copied and must stay there; do not delete the old cluster.
+Keep the old cluster as a backup; do not delete it.

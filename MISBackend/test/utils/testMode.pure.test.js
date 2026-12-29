@@ -50,7 +50,7 @@ test('no automatic job starts in test mode', () => {
   expect(guard).toBeGreaterThan(-1);
   for (const job of ['initPrintSentSync()', 'initPrintSentWhatsAppSync()', 'initDesignIntake()', 'initDesignCoverage()',
     'initEarlyPrintFolders()', 'initClientFolderSync()', 'initTaskDigestScheduler()', 'initProofFollowupScheduler()',
-    'initAttendanceReminderScheduler(', 'initSanjuskAttendancePoller()', '  initInboundWebhookRetry()']) {
+    'initAttendanceReminderScheduler(', 'initSanjuskAttendancePoller()', 'initWebsiteOrderSync()', '  initInboundWebhookRetry()']) {
     expect(index.indexOf(job, guard)).toBeGreaterThan(guard);
   }
   expect(index.indexOf('installOutboundGuard()')).toBeLessThan(index.indexOf('require("./config/mongo")'));

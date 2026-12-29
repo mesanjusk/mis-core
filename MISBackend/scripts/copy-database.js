@@ -13,7 +13,11 @@
  * refused unless this script put it there, so swapping the two addresses by
  * mistake cannot touch the live data. Documents are copied exactly as stored.
  *
- * Output holds counts and totals only, never names or numbers of people.
+ * The website sanjusk.in keeps its own web_… collections in the same database, and
+ * the MIS reads its orders there, so those are copied too.
+ *
+ * Output holds counts and totals only, never names or numbers of people. In
+ * GitHub Actions, where a public repository's logs are public, not even those.
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -26,17 +30,26 @@ const BATCH = 500;
 // Names that differ between the old and the new database.
 const OLD_NAMES = { taskgroups: ' taskgroups' };
 
-const oldNameOf = (name) => OLD_NAMES[name] || name;
+const WEBSITE = 'web_';
 
-/** Every collection the MIS uses, straight from its models. */
-function loadModels() {
+// Amounts and counts are for the owner's eyes: not in a log others may read.
+const shown = (value) => (process.env.GITHUB_ACTIONS === 'true' ? '(hidden)' : value);
+
+/** Every collection the MIS uses, straight from its models, then the website's. */
+function listCollections(oldNames) {
   const dir = path.join(__dirname, '../src/repositories');
   for (const file of fs.readdirSync(dir)) {
     require(path.join(dir, file));
   }
-  return mongoose.modelNames()
-    .map((name) => mongoose.model(name))
-    .sort((a, b) => a.collection.name.localeCompare(b.collection.name));
+  const mis = mongoose.modelNames().map((modelName) => {
+    const model = mongoose.model(modelName);
+    const { name } = model.collection;
+    return { name, oldName: OLD_NAMES[name] || name, schemaIndexes: model.schema.indexes() };
+  });
+  const website = [...oldNames].filter((name) => name.startsWith(WEBSITE))
+    .map((name) => ({ name, oldName: name, schemaIndexes: [] }));
+  const byName = (a, b) => a.name.localeCompare(b.name);
+  return [...mis.sort(byName), ...website.sort(byName)];
 }
 
 async function identify(db) {
@@ -76,7 +89,7 @@ async function copyCollection(from, to) {
 }
 
 /** The old indexes as they are, plus any plain (non-unique) one the code asks for. */
-async function copyIndexes(from, to, model, notes) {
+async function copyIndexes(from, to, schemaIndexes, notes) {
   const keyOf = (key) => JSON.stringify(key);
   const present = new Set();
   const existing = await from.indexes().catch(() => []);
@@ -84,7 +97,7 @@ async function copyIndexes(from, to, model, notes) {
     present.add(keyOf(key));
     if (options.name !== '_id_') await to.createIndex(key, options);
   }
-  for (const [key, options = {}] of model.schema.indexes()) {
+  for (const [key, options = {}] of schemaIndexes) {
     if (present.has(keyOf(key))) continue;
     if (options.unique) {
       // The live data has been working without it; adding it could refuse saves.
@@ -120,22 +133,21 @@ async function businessTotals(db) {
   };
 }
 
-async function compare(oldDb, newDb, models, log) {
+async function compare(oldDb, newDb, collections, log) {
   const problems = [];
-  for (const model of models) {
-    const name = model.collection.name;
+  for (const { name, oldName } of collections) {
     const [before, after] = await Promise.all([
-      fingerprint(oldDb.collection(oldNameOf(name))),
+      fingerprint(oldDb.collection(oldName)),
       fingerprint(newDb.collection(name)),
     ]);
     const same = before.hash === after.hash && before.count === after.count;
-    log(`${same ? 'same     ' : 'DIFFERENT'}  ${name.padEnd(24)} old ${before.count}  new ${after.count}`);
+    log(`${same ? 'same     ' : 'DIFFERENT'}  ${name.padEnd(24)} old ${shown(before.count)}  new ${shown(after.count)}`);
     if (!same) problems.push(name);
   }
   const [before, after] = await Promise.all([businessTotals(oldDb), businessTotals(newDb)]);
   log('');
   for (const key of Object.keys(before)) {
-    log(`${before[key] === after[key] ? 'same     ' : 'DIFFERENT'}  ${key.padEnd(24)} old ${before[key]}  new ${after[key]}`);
+    log(`${before[key] === after[key] ? 'same     ' : 'DIFFERENT'}  ${key.padEnd(24)} old ${shown(before[key])}  new ${shown(after[key])}`);
   }
   if (after.orderCounter < after.highestOrderNumber) {
     log('note: the order counter is behind the highest order number (the MIS corrects this itself when it hands out a number)');
@@ -146,7 +158,6 @@ async function compare(oldDb, newDb, models, log) {
 async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
   if (!['--plan', '--copy', '--recopy', '--check'].includes(mode)) throw new Error(`Unknown option ${mode}`);
   if (!oldUri || !newUri) throw new Error('Set OLD_MONGO_URI and NEW_MONGO_URI.');
-  const models = loadModels();
   const oldClient = new MongoClient(oldUri, { readPreference: 'primary' });
   const newClient = new MongoClient(newUri);
   try {
@@ -164,20 +175,20 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
       throw new Error('The old database has no orders and transactions. Check OLD_MONGO_URI.');
     }
 
+    const collections = listCollections(oldNames);
     if (mode === '--check') {
-      const problems = await compare(oldDb, newDb, models, log);
+      const problems = await compare(oldDb, newDb, collections, log);
       return { ok: !problems.length, problems };
     }
 
-    const wanted = new Set(models.map((model) => oldNameOf(model.collection.name)));
+    const wanted = new Set(collections.map(({ oldName }) => oldName));
     log('Will copy:');
     for (const name of wanted) {
-      log(`  ${name.trim().padEnd(24)} ${oldNames.has(name) ? await oldDb.collection(name).estimatedDocumentCount() : 'not in the old database'}`);
+      log(`  ${name.trim().padEnd(24)} ${oldNames.has(name) ? shown(await oldDb.collection(name).estimatedDocumentCount()) : 'not in the old database'}`);
     }
-    const left = [...oldNames].filter((name) => !wanted.has(name) && !name.startsWith('web_') && !name.startsWith('system.')).sort();
+    const left = [...oldNames].filter((name) => !wanted.has(name) && !name.startsWith('system.')).sort();
     log('\nWill NOT copy (stays in the old database):');
-    for (const name of left) log(`  ${name.trim().padEnd(24)} ${await oldDb.collection(name).estimatedDocumentCount()}`);
-    log(`  website collections (web_…): ${[...oldNames].filter((name) => name.startsWith('web_')).length}`);
+    for (const name of left) log(`  ${name.trim().padEnd(24)} ${shown(await oldDb.collection(name).estimatedDocumentCount())}`);
     if (mode === '--plan') return { ok: true, left };
 
     const newNames = await listNames(newDb);
@@ -192,19 +203,18 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
 
     log('');
     const notes = [];
-    for (const model of models) {
-      const name = model.collection.name;
-      const from = oldDb.collection(oldNameOf(name));
+    for (const { name, oldName, schemaIndexes } of collections) {
+      const from = oldDb.collection(oldName);
       const to = newDb.collection(name);
       await newDb.createCollection(name);
       await copyCollection(from, to);
-      await copyIndexes(from, to, model, notes);
+      await copyIndexes(from, to, schemaIndexes, notes);
       log(`copied ${name}`);
     }
     for (const note of notes) log(`note: ${note}`);
 
     log('\nChecking every record…');
-    const problems = await compare(oldDb, newDb, models, log);
+    const problems = await compare(oldDb, newDb, collections, log);
     await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { finishedAt: new Date(), problems } });
     return { ok: !problems.length, problems };
   } finally {

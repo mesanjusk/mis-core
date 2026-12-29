@@ -86,7 +86,6 @@ const AccountsRouter = require("./routes/Accounts");
 const BusinessProfile = require("./routes/BusinessProfile");
 const NetworkFileSettings = require("./routes/NetworkFileSettings");
 const SanjuskApi = require("./routes/SanjuskApi");
-const WebsiteOrdersRouter = require("./routes/WebsiteOrders");
 const PublicInvoiceRouter = require("./routes/PublicInvoice");
 
 /**
@@ -204,7 +203,6 @@ app.use("/api/network-files", NetworkFileSettings);
 // Admin → API: the SanjuSK WhatsApp integration. The inbound half is not here
 // — SanjuSK pushes to /webhook/metabsp, which authenticates by HMAC.
 app.use("/api/sanjusk", SanjuskApi);
-app.use("/api/web-orders", WebsiteOrdersRouter);
 app.use("/api/public-invoices", PublicInvoiceRouter);
 app.use("/api/order-steps", OrderWorkflowSteps);
 app.use("/api/purchaseorder", PurchaseOrder);
@@ -272,6 +270,7 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
   initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });
   require('./services/sanjuskAttendancePoller').initSanjuskAttendancePoller();
   initInboundWebhookRetry();
+  require('./services/websiteOrderService').initWebsiteOrderSync();
 })();
 
 // ---------- Error handling ----------

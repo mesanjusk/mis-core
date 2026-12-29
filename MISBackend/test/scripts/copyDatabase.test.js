@@ -33,7 +33,8 @@ beforeEach(async () => {
   await oldDb.collection('counters').insertOne({ _id: 'order_number', seq: 1201 });
   await oldDb.collection(' taskgroups').insertOne({ Task_group: 'Design' });
   await oldDb.collection('enquiries').insertOne({ removed: true });
-  await oldDb.collection('web_pages').insertOne({ website: true });
+  await oldDb.collection('web_cart_orders').insertOne({ orderUuid: 'w1' });
+  await oldDb.collection('web_cart_orders').createIndex({ orderUuid: 1 }, { unique: true });
 });
 
 test('the plan writes nothing and names what stays behind', async () => {
@@ -53,7 +54,9 @@ test('copies every record exactly, with its indexes, and leaves removed features
   expect(indexes.some((index) => index.name === 'Customer_uuid_1')).toBe(true);
   const names = (await newDb.listCollections().toArray()).map((c) => c.name);
   expect(names).not.toEqual(expect.arrayContaining(['enquiries']));
-  expect(names.some((name) => name.startsWith('web_'))).toBe(false);
+  // The website's orders: the MIS turns them into its own orders.
+  expect(await newDb.collection('web_cart_orders').findOne()).toEqual(await oldDb.collection('web_cart_orders').findOne());
+  expect((await newDb.collection('web_cart_orders').indexes()).find((index) => index.name === 'orderUuid_1').unique).toBe(true);
 });
 
 test('--check notices one changed record', async () => {
@@ -82,4 +85,12 @@ test('swapped addresses never touch the live data', async () => {
 test('refuses the same database twice, and an address without a database name', async () => {
   await expect(go('--copy', { newUri: oldUri })).rejects.toThrow(/same database/);
   await expect(go('--copy', { newUri: servers[1].getUri() })).rejects.toThrow(/no database name/);
+});
+
+test('in GitHub Actions the log shows no business figures', async () => {
+  const lines = [];
+  process.env.GITHUB_ACTIONS = 'true';
+  try { await go('--copy', { log: (line) => lines.push(line) }); } finally { delete process.env.GITHUB_ACTIONS; }
+  expect(lines.join('\n')).toMatch(/same +totalDebit/);
+  expect(lines.join('\n')).not.toMatch(/1201|100/);
 });
