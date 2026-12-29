@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { installOutboundGuard } = require('../../src/utils/testMode');
+const { assertAllowed, installOutboundGuard } = require('../../src/utils/testMode');
 
 const blocked = { code: 'TEST_MODE_BLOCKED' };
 
@@ -36,12 +36,11 @@ test('Google Drive and Gmail changes are refused', () => {
   expect(output).not.toContain('SENT');
 }, 30_000);
 
-test('Cloudinary uploads are refused', async () => {
-  const { v2: cloudinary } = require('cloudinary');
-  cloudinary.config({ cloud_name: 'c', api_key: 'k', api_secret: 's' });
-  let error;
-  try { await cloudinary.uploader.upload('data:image/png;base64,AAAA'); } catch (err) { error = err; }
-  expect(JSON.stringify(error?.message || error?.error?.message || error?.code || String(error))).toMatch(/Test mode|TEST_MODE/);
+test('item photos can be uploaded; look-alike and message hosts cannot', () => {
+  expect(() => assertAllowed('POST', 'api.cloudinary.com')).not.toThrow();
+  for (const host of ['api.cloudinary.com.example.com', 'graph.facebook.com', 'www.googleapis.com']) {
+    expect(() => assertAllowed('POST', host)).toThrow('Test mode');
+  }
 });
 
 test('no automatic job starts in test mode', () => {

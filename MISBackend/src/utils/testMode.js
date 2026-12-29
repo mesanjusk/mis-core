@@ -10,8 +10,9 @@
 const http = require('http');
 const https = require('https');
 
-// Signing in to Google with the stored token, and Gemini reading a bill.
-const ALLOWED_HOSTS = new Set(['oauth2.googleapis.com', 'generativelanguage.googleapis.com']);
+// Signing in to Google with the stored token, Gemini reading a bill, and photos of
+// items: sanjusk.in already shows the items of this database.
+const ALLOWED_HOSTS = new Set(['oauth2.googleapis.com', 'generativelanguage.googleapis.com', 'api.cloudinary.com']);
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const isTestMode = () => String(process.env.TEST_MODE || '').trim().toLowerCase() === 'true';
@@ -60,4 +61,4 @@ function installOutboundGuard() {
   return () => undo.forEach((restore) => restore());
 }
 
-module.exports = { isTestMode, installOutboundGuard };
+module.exports = { isTestMode, assertAllowed, installOutboundGuard };
