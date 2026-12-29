@@ -1,5 +1,6 @@
 import { Box, Stack, Typography } from '@mui/material';
 import { DESIGN_BOARD_COLUMNS as BOARD_COLUMNS } from '../../../constants/orderStages';
+import { STAGE_COLORS } from '../../../theme';
 import { FileListRow } from './DesignFileItems';
 
 // Design Board columns — folder stage number -> column, in the same order
@@ -37,13 +38,13 @@ export function DesignBoardPanel({ files, onRename, onAssign, onRelink, onDelive
               direction="row"
               alignItems="center"
               spacing={1}
-              sx={{ px: 1, py: 0.65, bgcolor: 'transparent', flexShrink: 0 }}
+              sx={{ px: 1, py: 0.65, bgcolor: STAGE_COLORS[col.key] || 'transparent', flexShrink: 0 }}
             >
               <Typography variant="caption" fontWeight={800} sx={{ flex: 1, whiteSpace: 'normal' }}>{col.label}</Typography>
               <Typography
                 variant="caption"
                 fontWeight={800}
-                color="text.secondary"
+                color="text.primary"
                 sx={{ minWidth: 18, textAlign: 'center' }}
               >
                 {colFiles.length}

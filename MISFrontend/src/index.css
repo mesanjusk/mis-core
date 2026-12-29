@@ -3,19 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --crm-primary: #16a34a;
-  --crm-primary-dark: #15803d;
-  --crm-secondary: #0d9488;
-  --crm-accent: #4ade80;
-  --crm-bg: #f9fffe;
-  --crm-bg-soft: #f0fdf4;
+  --crm-primary: #26323a;
+  --crm-primary-dark: #141b20;
+  --crm-secondary: #5a666d;
+  --crm-accent: #5d6d77;
+  --crm-bg: #f3f4f5;
+  --crm-bg-soft: #e7eaec;
   --crm-surface: #ffffff;
-  --crm-surface-soft: #f9fffe;
-  --crm-border: #d1fae5;
+  --crm-surface-soft: #f3f4f5;
+  --crm-border: #d7dcdf;
   --crm-text: #1a2332;
   --crm-muted: #52687a;
   --crm-sidebar: #ffffff;
-  --crm-sidebar-2: #f0fdf4;
+  --crm-sidebar-2: #e7eaec;
   --wa-bg: #efeae2;
   --wa-panel: #ffffff;
   --wa-header: #f0f2f5;
@@ -90,7 +90,7 @@ textarea.form-control,
 .form-select:focus {
   outline: none;
   border-color: var(--crm-primary);
-  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+  box-shadow: 0 0 0 4px rgba(38, 50, 58, 0.14);
   background-color: #fff;
 }
 
@@ -138,7 +138,7 @@ table th {
 
 .table tbody tr:hover,
 table tbody tr:hover {
-  background: rgba(37, 99, 235, 0.035);
+  background: rgba(38, 50, 58, 0.035);
 }
 
 .card,

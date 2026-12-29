@@ -1,6 +1,30 @@
 import { alpha, createTheme } from '@mui/material/styles';
 
+/** Header colour of each workflow stage: one colour per step, the same everywhere. */
+export const STAGE_COLORS = {
+  todaysNew: '#cfe3f7',
+  oldPending: '#a9cdf0',
+  designApproval: '#ffe08a',
+  hold: '#dde3e0',
+  readyToPrint: '#fbd3e1',
+  print: '#f7b9d0',
+  fitting: '#ddcff3',
+  bindPack: '#cdb9ec',
+  ready: '#a8dcbd',
+};
+
 export const THEME_PRESETS = {
+  charcoal: {
+    label: 'Charcoal',
+    primary: '#26323a',
+    primaryDark: '#141b20',
+    primaryLight: '#5d6d77',
+    secondary: '#5a666d',
+    background: '#f3f4f5',
+    paper: '#ffffff',
+    surface: '#e7eaec',
+    border: '#d7dcdf',
+  },
   mint: {
     label: 'Pastel Green',
     primary: '#16a34a',
@@ -58,8 +82,8 @@ export const THEME_PRESETS = {
   },
 };
 
-export function createAppTheme(themeKey = 'mint') {
-  const preset = THEME_PRESETS[themeKey] || THEME_PRESETS.mint;
+export function createAppTheme(themeKey = 'charcoal') {
+  const preset = THEME_PRESETS[themeKey] || THEME_PRESETS.charcoal;
   const TEXT = '#1a2332';
   const TEXT_SECONDARY = '#52687a';
 
@@ -108,6 +132,18 @@ export function createAppTheme(themeKey = 'mint') {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
+          // index.css carries fallback values; these follow the chosen theme.
+          'html:root': {
+            '--crm-primary': preset.primary,
+            '--crm-primary-dark': preset.primaryDark,
+            '--crm-secondary': preset.secondary,
+            '--crm-accent': preset.primaryLight,
+            '--crm-bg': preset.background,
+            '--crm-bg-soft': preset.surface,
+            '--crm-surface-soft': preset.background,
+            '--crm-border': preset.border,
+            '--crm-sidebar-2': preset.surface,
+          },
           html: { height: '100%' },
           body: { height: '100%', backgroundColor: preset.background },
           '#root': { height: '100%' },
@@ -167,6 +203,8 @@ export function createAppTheme(themeKey = 'mint') {
             '&:hover': {
               background: `linear-gradient(135deg, ${preset.primaryDark} 0%, ${preset.primaryDark} 100%)`,
             },
+            // The gradient would otherwise stay behind the greyed-out label.
+            '&.Mui-disabled': { background: preset.border, color: TEXT_SECONDARY },
           },
         },
       },
@@ -253,5 +291,5 @@ export function createAppTheme(themeKey = 'mint') {
   });
 }
 
-export const lightTheme = createAppTheme('mint');
+export const lightTheme = createAppTheme('charcoal');
 export default lightTheme;

@@ -5,13 +5,13 @@ export default {
   theme: {
     extend: {
       colors: {
-        primary: "#16a34a",
-        secondary: "#0d9488",
-        accent: "#4ade80",
-        background: "#f9fffe",
+        primary: "#26323a",
+        secondary: "#5a666d",
+        accent: "#5d6d77",
+        background: "#f3f4f5",
         text: "#1a2332",
-        surface: "#f0fdf4",
-        border: "#d1fae5",
+        surface: "#e7eaec",
+        border: "#d7dcdf",
       },
       fontFamily: {
         sans: ["Inter", "Roboto", "sans-serif"],

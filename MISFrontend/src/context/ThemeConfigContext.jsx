@@ -3,8 +3,7 @@ import PropTypes from 'prop-types';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { createAppTheme, THEME_PRESETS } from '../theme';
 
-const STORAGE_KEY = 'mis_dashboard_theme_key_v2';
-const DEFAULT_THEME = 'mint';
+const DEFAULT_THEME = 'charcoal';
 const ThemeConfigContext = createContext({
   themeKey: DEFAULT_THEME,
   setThemeKey: () => {},
@@ -12,17 +11,11 @@ const ThemeConfigContext = createContext({
 });
 
 export function AppThemeProvider({ children }) {
-  const [themeKey, setThemeKeyState] = useState(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    // Only accept 'mint' as the allowed theme for now; anything else resets to mint
-    return stored === 'mint' ? 'mint' : DEFAULT_THEME;
-  });
+  const [themeKey, setThemeKeyState] = useState(DEFAULT_THEME);
   const theme = useMemo(() => createAppTheme(themeKey), [themeKey]);
 
   const setThemeKey = (next) => {
-    const safeKey = THEME_PRESETS[next] ? next : DEFAULT_THEME;
-    localStorage.setItem(STORAGE_KEY, safeKey);
-    setThemeKeyState(safeKey);
+    setThemeKeyState(THEME_PRESETS[next] ? next : DEFAULT_THEME);
   };
 
   const value = useMemo(() => ({ themeKey, setThemeKey, themeOptions: THEME_PRESETS }), [themeKey]);
