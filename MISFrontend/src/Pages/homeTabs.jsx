@@ -143,3 +143,27 @@ export function getVisibleHomeTabs(permissions) {
     allowed.has(id) || ['paymentFollowup', 'pendingBills'].includes(id));
   return filtered.length ? filtered : available;
 }
+
+export const HOME_TAB_STORAGE_KEY = 'mis.home.activeTab';
+
+export const homeTabPath = (id) => `${ROUTES.HOME}?tab=${id}`;
+
+/**
+ * The home tab a location shows. The navbar (which highlights it) and the Home
+ * page (which renders it) both ask here, so they cannot disagree.
+ *
+ * Order: a link to a tab, a page handing over to Payment Follow-up, the return
+ * from connecting Gmail, then the tab last used in this session.
+ */
+export function resolveHomeTab(location, visibleTabs) {
+  const params = new URLSearchParams(location.search);
+  let stored = '';
+  try { stored = sessionStorage.getItem(HOME_TAB_STORAGE_KEY) || ''; } catch { /* preference only */ }
+  const wanted = [
+    params.get('tab'),
+    location.state?.openTab,
+    ['connected', 'cancelled', 'error'].includes(params.get('printSentGmail')) ? 'teamFollowup' : '',
+    stored,
+  ].filter(Boolean).map((id) => LEGACY_HOME_TAB_IDS[id] || id);
+  return wanted.find((id) => visibleTabs.some((tab) => tab.id === id)) || visibleTabs[0]?.id || 'workflow';
+}

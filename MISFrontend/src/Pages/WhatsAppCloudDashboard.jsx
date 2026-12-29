@@ -133,7 +133,7 @@ export default function WhatsAppCloudDashboard() {
       <SectionCard
         contentSx={{
           p: 0,
-          height: { xs: 'calc(100dvh - 8.3rem)', md: 'calc(100dvh - 7.4rem)' },
+          height: { xs: 'calc(100dvh - 8.3rem - var(--home-tabs-height, 0px))', md: 'calc(100dvh - 7.4rem - var(--home-tabs-height, 0px))' },
           minHeight: { xs: 520, md: 620 },
         }}
       >

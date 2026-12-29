@@ -33,6 +33,7 @@ import { visibleSectionItems } from '../constants/navVisibility';
 import { normalizeRoleKey } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
 import { usePermission } from '../hooks/usePermission';
+import { HOME_TABS_HEIGHT, useHomeTabsBar } from '../hooks/useHomeTabsBar';
 
 
 export const DashboardCustomizeCtx = createContext(null);
@@ -49,6 +50,9 @@ export default function Layout() {
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const openCustomize = useCallback(() => setCustomizeOpen(true), []);
   const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
+
+  const homeTabs = useHomeTabsBar();
+  const tabsHeight = homeTabs.visible ? `${HOME_TABS_HEIGHT}px` : '0px';
 
   const canCreateOrders = usePermission('canCreateOrders');
 
@@ -162,7 +166,16 @@ export default function Layout() {
         customizeOpen, openCustomize, closeCustomize,
       }}
     >
-      <Box sx={{ height: '100dvh', bgcolor: 'background.default', display: 'flex', overflow: 'hidden' }}>
+      <Box
+        sx={{
+          // Height of the navbar's second row; pages sized from the viewport subtract it.
+          '--home-tabs-height': { xs: homeTabs.isHome ? tabsHeight : '0px', md: tabsHeight },
+          height: '100dvh',
+          bgcolor: 'background.default',
+          display: 'flex',
+          overflow: 'hidden',
+        }}
+      >
 
         {/* ── Main column: top navbar + content ── */}
         <Box
@@ -198,7 +211,7 @@ export default function Layout() {
               overflowX: 'hidden',
               display: 'flex',
               flexDirection: 'column',
-              pt: `${NAVBAR_HEIGHT}px`,
+              pt: `calc(${NAVBAR_HEIGHT}px + var(--home-tabs-height))`,
               pb: { xs: '72px', md: 0 },
               scrollBehavior: 'smooth',
             }}

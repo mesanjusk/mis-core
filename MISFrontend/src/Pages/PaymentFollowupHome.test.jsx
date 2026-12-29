@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import Home from './home';
+import { getVisibleHomeTabs } from './homeTabs';
 import PaymentFollowupHome from './PaymentFollowupHome';
 
 const get = vi.hoisted(() => vi.fn((url) => {
@@ -34,11 +35,19 @@ vi.mock('../Components/dashboard/WorkflowWidget', () => ({
 }));
 
 describe('Home payment follow-up integration', () => {
-  it('places the Accounts-only follow-up tab immediately after Rate Calculator', async () => {
-    render(<MemoryRouter initialEntries={['/home']}><Home /></MemoryRouter>);
-    const tabs = await screen.findAllByRole('tab');
-    const names = tabs.map((tab) => tab.textContent.trim());
+  it('places the Accounts-only follow-up tab immediately after Rate Calculator', () => {
+    const names = getVisibleHomeTabs({ canViewAccounts: true }).map((tab) => tab.label);
     expect(names[names.indexOf('Rate Calculator') + 1]).toBe('Payment Follow-up');
+    expect(getVisibleHomeTabs({ canViewAccounts: false }).map((tab) => tab.id)).not.toContain('paymentFollowup');
+  });
+
+  it('opens with the customer handed over from Home Outstanding', async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/home', state: { id: 'tester', openTab: 'paymentFollowup', followupCustomerUuid: 'customer-1' } }]}>
+        <Home />
+      </MemoryRouter>,
+    );
+    await waitFor(() => expect(screen.getByRole('combobox', { name: /Customer/i })).toHaveValue('Customer One'), { timeout: 5000 });
   });
 
   it('preselects a customer passed from Home Outstanding by UUID', async () => {

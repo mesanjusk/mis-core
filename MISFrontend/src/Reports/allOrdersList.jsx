@@ -304,7 +304,7 @@ export default function AllOrdersList() {
 
   return (
     <Box sx={{ display: 'flex', minHeight: '80vh', gap: 2, p: { xs: 1, md: 2 }, pb: { xs: 11, md: 2 } }}>
-      <Paper variant="outlined" sx={{ width: 210, flexShrink: 0, borderRadius: 3, display: { xs: 'none', md: 'flex' }, flexDirection: 'column', overflow: 'hidden', height: 'calc(100vh - 80px)', position: 'sticky', top: 16 }}>
+      <Paper variant="outlined" sx={{ width: 210, flexShrink: 0, borderRadius: 3, display: { xs: 'none', md: 'flex' }, flexDirection: 'column', overflow: 'hidden', height: 'calc(100vh - 80px - var(--home-tabs-height, 0px))', position: 'sticky', top: 16 }}>
         <Box sx={{ p: 1.5, pb: 1 }}>
           <Typography variant="subtitle2" fontWeight={700}>Orders</Typography>
           <Stack direction="row" spacing={0.5} alignItems="center" sx={{ mt: 1 }}>
