@@ -223,7 +223,16 @@ const saveAndEmitMessage = async (payload) => {
     }
   }
 
-  const savedMessage = await Message.create(payload);
+  let savedMessage;
+  try {
+    savedMessage = await Message.create(payload);
+  } catch (error) {
+    // The same delivery arrived twice at once and the other one won.
+    if (error?.code !== 11000 || !payload.messageId) throw error;
+    const existing = await Message.findOne({ messageId: payload.messageId }).lean();
+    if (!existing) throw error;
+    return { message: existing, isDuplicate: true };
+  }
   logger.info(`[whatsapp] Saved ${savedMessage.direction || 'unknown'} message ${savedMessage._id}`);
   emitNewMessage(savedMessage.toObject());
   return { message: savedMessage, isDuplicate: false };

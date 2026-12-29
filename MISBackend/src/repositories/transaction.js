@@ -103,16 +103,18 @@ TransactionSchema.index({ Transaction_uuid: 1 }, { unique: true, sparse: true })
 TransactionSchema.index({ Transaction_id: 1 });
 TransactionSchema.index({ Order_uuid: 1 });
 TransactionSchema.index({ Order_number: 1 });
-TransactionSchema.index({ Transaction_date: 1 });
-TransactionSchema.index({ Transaction_date: -1 });
 TransactionSchema.index({ Payment_mode: 1 });
 TransactionSchema.index({ Created_by: 1 });
-TransactionSchema.index({ Customer_uuid: 1 });
+TransactionSchema.index({ Customer_uuid: 1, Transaction_date: -1 });
 TransactionSchema.index({ Upi_reference: 1 });
 TransactionSchema.index({ Transaction_date: -1, Created_by: 1 });
-TransactionSchema.index({ Event_key: 1 });
+// Same definition as schemaIntegrityIndexService, which installs it first.
+TransactionSchema.index(
+  { Event_key: 1 },
+  { unique: true, partialFilterExpression: { Event_key: { $type: 'string' } }, name: 'Event_key_unique' }
+);
 TransactionSchema.index({ Legacy_event_key: 1 }, { unique: true, sparse: true });
-TransactionSchema.index({ 'Journal_entry.Account_id': 1 });
+TransactionSchema.index({ 'Journal_entry.Account_id': 1, Transaction_date: -1 });
 
 const Transaction = mongoose.model('Transaction', TransactionSchema);
 module.exports = Transaction;

@@ -113,6 +113,8 @@ async function getPendingOrdersForUser(userOrName) {
   if (!user) throw new Error('User not found');
 
   const rows = await Orders.find({
+    // Finished orders are dropped below anyway; do not load them all first.
+    stage: { $nin: Array.from(CLOSED_STAGES) },
     $or: [
       { assignedTo: user._id },
       { 'Status.Assigned': user.User_name },

@@ -5,7 +5,7 @@ const paymentFollowupSchema = new mongoose.Schema(
   {
     followup_uuid: { type: String, required: true, index: true, unique: true },
     customer_name: { type: String, required: true, index: true },
-    customer_uuid: { type: String, default: '', index: true },
+    customer_uuid: { type: String, default: '' },
     // Idempotency key for collection tasks created from a delivered order.
     // Older manual follow-ups have no value and remain unaffected.
     source_order_uuid: { type: String, default: undefined },
@@ -38,7 +38,6 @@ const paymentFollowupSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "done"],
       default: "pending",
-      index: true,
     },
     created_by: { type: String, default: "" }, // optional: user name/id
   },

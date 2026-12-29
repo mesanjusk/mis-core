@@ -323,9 +323,12 @@ const asNumber = (value, fallback = 0) => {
   return Number.isFinite(parsed) ? parsed : fallback;
 };
 
+// All the two unpaid-order reports read from an order.
+const UNPAID_FIELDS = { Customer_uuid: 1, customerName: 1, Amount: 1, saleSubtotal: 1, createdAt: 1, updatedAt: 1 };
+
 const getOutstandingSummary = async (_req, res) => {
   try {
-    const unpaidOrders = await Orders.find({ billStatus: 'unpaid' }).lean();
+    const unpaidOrders = await Orders.find({ billStatus: 'unpaid' }, UNPAID_FIELDS).lean();
     const customerIds = [...new Set(unpaidOrders.map((order) => order.Customer_uuid).filter(Boolean))];
     const customers = await Customers.find({ Customer_uuid: { $in: customerIds } }, { Customer_uuid: 1, Customer_name: 1 }).lean();
     const customerMap = new Map(customers.map((customer) => [customer.Customer_uuid, customer.Customer_name]));
@@ -375,7 +378,7 @@ const getCustomerAging = async (req, res) => {
       if (toDate) filter.createdAt.$lte = endOfDay(toDate);
     }
 
-    const orders = await Orders.find(filter).lean();
+    const orders = await Orders.find(filter, UNPAID_FIELDS).lean();
     const customerIds = [...new Set(orders.map((order) => order.Customer_uuid).filter(Boolean))];
     const customers = await Customers.find({ Customer_uuid: { $in: customerIds } }, { Customer_uuid: 1, Customer_name: 1, Mobile_number: 1 }).lean();
     const customerMap = new Map(customers.map((customer) => [customer.Customer_uuid, customer]));

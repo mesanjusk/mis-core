@@ -31,7 +31,6 @@ const upiPaymentAttemptSchema = new mongoose.Schema(
       type: String,
       enum: ALLOWED_STATUSES,
       default: 'created',
-      index: true,
     },
     initiationSource: { type: String, trim: true, default: 'dashboard' },
     initiatedBy: { type: String, trim: true, default: null },

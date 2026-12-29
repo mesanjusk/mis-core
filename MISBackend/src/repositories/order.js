@@ -192,7 +192,7 @@ const OrdersSchema = new mongoose.Schema(
     Customer_uuid: { type: String, required: true },
     Priority: { type: String, default: undefined, select: false },
     Remark: { type: String, default: undefined, select: false },
-    orderMode: { type: String, enum: ["note", "items"], default: "note", index: true },
+    orderMode: { type: String, enum: ["note", "items"], default: "note" },
     orderNote: { type: String, default: "" },
     vendorAssignments: { type: [vendorAssignmentSchema], default: [] },
     Items: { type: [itemSchema], default: [] },
@@ -211,7 +211,7 @@ const OrdersSchema = new mongoose.Schema(
     manualBillPaid: { type: Boolean, default: false },
     manualBillConfirmedAt: { type: Date, default: null },
     manualBillConfirmedBy: { type: String, default: null },
-    billStatus: { type: String, enum: ["unpaid", "paid"], default: "unpaid", index: true },
+    billStatus: { type: String, enum: ["unpaid", "paid"], default: "unpaid" },
     archivedBillAt: { type: Date, default: null },
     archivedBillBy: { type: String, default: null },
     billPaidAt: { type: Date, default: null },
@@ -232,20 +232,19 @@ const OrdersSchema = new mongoose.Schema(
       type: String,
       enum: ORDER_STAGES,
       default: "enquiry",
-      index: true,
     },
     stageHistory: {
       type: [new mongoose.Schema({ stage: { type: String, enum: ORDER_STAGES, required: true }, timestamp: { type: Date, default: Date.now } }, { _id: false })],
       default: () => [{ stage: "enquiry", timestamp: new Date() }],
     },
     approvalRounds: { type: [approvalRoundSchema], default: [] },
-    priority: { type: String, enum: ["low", "medium", "high"], default: "medium", index: true },
+    priority: { type: String, enum: ["low", "medium", "high"], default: "medium" },
     dueDate: { type: Date, default: null, index: true },
     // ref is a hint for populate() only, not an enforced constraint — when
     // assignedToType is 'vendor' this id points into vendor_masters instead
     // of Users, resolved explicitly by whichever service reads it.
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "Users", default: null, index: true },
-    assignedToType: { type: String, enum: ["user", "vendor"], default: "user", index: true },
+    assignedToType: { type: String, enum: ["user", "vendor"], default: "user" },
     driveFile: {
       status: { type: String, enum: ["pending", "created", "failed", "skipped"], default: "pending" },
       templateFileId: { type: String, default: null },
@@ -271,9 +270,7 @@ const OrdersSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-OrdersSchema.index({ Customer_uuid: 1 });
 OrdersSchema.index({ Customer_uuid: 1, createdAt: -1 });
-OrdersSchema.index({ Amount: 1 });
 OrdersSchema.index({ "Items.Item": 1 });
 OrdersSchema.index({ "workRows.itemName": 1 });
 OrdersSchema.index({ "Steps.vendorId": 1 });
@@ -282,7 +279,11 @@ OrdersSchema.index({ "Steps.posting.isPosted": 1 });
 // `index: true` on their field definitions above — do not redeclare here.
 OrdersSchema.index({ createdAt: -1 });
 OrdersSchema.index({ stage: 1, createdAt: -1 });
-OrdersSchema.index({ stage: 1, priority: 1, dueDate: 1 });
+OrdersSchema.index({ stage: 1, dueDate: 1 });
+OrdersSchema.index({ billStatus: 1, createdAt: 1 });
+// "Whose job is it" and "which order is this design file" lookups.
+OrdersSchema.index({ "Status.Assigned": 1 });
+OrdersSchema.index({ "driveFile.fileId": 1 });
 // One MIS order per website order.
 OrdersSchema.index({ "website.orderUuid": 1 }, { unique: true, partialFilterExpression: { "website.orderUuid": { $type: "string" } } });
 

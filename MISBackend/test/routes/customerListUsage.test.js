@@ -50,3 +50,28 @@ describe('customer list "in use" flags (distinct queries)', () => {
     expect(row.isUsed).toBe(false);
   });
 });
+
+describe('mobile numbers', () => {
+  const save = (id, body) => request(app()).put(`/api/customers/update/${id}`).send({ Customer_group: 'Retail', ...body });
+
+  test('several customers can have no number, but not the same number', async () => {
+    await Customer.init();
+    const [a, b] = await Customer.create([
+      { Customer_name: 'A', Customer_group: 'Retail', Mobile_number: '9000000001' },
+      { Customer_name: 'B', Customer_group: 'Retail', Mobile_number: '9000000002' },
+    ]);
+    const same = await save(b._id, { Customer_name: 'B', Mobile_number: '9000000001' });
+    expect(same.status).toBe(409);
+    expect(same.body.message).toMatch(/already has this mobile number/);
+
+    expect((await save(a._id, { Customer_name: 'A', Mobile_number: '' })).status).toBe(200);
+    expect((await save(b._id, { Customer_name: 'B', Mobile_number: '' })).status).toBe(200);
+    expect(await Customer.countDocuments({ Mobile_number: { $exists: true } })).toBe(0);
+  });
+
+  test('an update that does not mention the number keeps it', async () => {
+    const a = await Customer.create({ Customer_name: 'A', Customer_group: 'Retail', Mobile_number: '9000000001' });
+    expect((await save(a._id, { Customer_name: 'A2' })).status).toBe(200);
+    expect(await Customer.findById(a._id).lean()).toMatchObject({ Customer_name: 'A2', Mobile_number: '9000000001' });
+  });
+});

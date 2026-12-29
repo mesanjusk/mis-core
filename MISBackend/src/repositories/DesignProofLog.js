@@ -15,7 +15,7 @@ const DesignProofLogSchema = new mongoose.Schema(
   {
     proofUuid: { type: String, required: true, unique: true, index: true },
 
-    driveFileId: { type: String, required: true, index: true },
+    driveFileId: { type: String, required: true },
     fileName: { type: String, default: null },
 
     orderUuid: { type: String, default: null, index: true },
@@ -37,7 +37,6 @@ const DesignProofLogSchema = new mongoose.Schema(
       type: String,
       enum: ['awaiting_response', 'changes_requested', 'approved'],
       default: 'awaiting_response',
-      index: true,
     },
 
     respondedAt: { type: Date, default: null },
@@ -50,5 +49,6 @@ const DesignProofLogSchema = new mongoose.Schema(
 );
 
 DesignProofLogSchema.index({ driveFileId: 1, sentAt: -1 });
+DesignProofLogSchema.index({ mobileNumber: 1, status: 1, sentAt: -1 });
 
 module.exports = mongoose.model('DesignProofLog', DesignProofLogSchema);

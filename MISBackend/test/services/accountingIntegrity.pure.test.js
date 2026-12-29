@@ -223,14 +223,16 @@ describe('buildEventKey', () => {
 describe('Transaction schema Event_key index', () => {
   const Transaction = jest.requireActual('../../src/repositories/transaction');
 
-  test('uses Event_key as a normal index and Legacy_event_key as the migration-specific unique key', () => {
+  test('one posting per Event_key, as on the server, and per Legacy_event_key', () => {
     const eventIndex = Transaction.schema.indexes()
       .find(([fields]) => Object.keys(fields)[0] === 'Event_key');
     const legacyIndex = Transaction.schema.indexes()
       .find(([fields]) => Object.keys(fields)[0] === 'Legacy_event_key');
 
     expect(eventIndex).toBeTruthy();
-    expect(eventIndex[1].unique).toBeUndefined();
+    expect(eventIndex[1]).toMatchObject({ unique: true, name: 'Event_key_unique' });
+    // Postings without a key are left out of the rule.
+    expect(eventIndex[1].partialFilterExpression).toEqual({ Event_key: { $type: 'string' } });
 
     expect(legacyIndex).toBeTruthy();
     expect(legacyIndex[1].unique).toBe(true);

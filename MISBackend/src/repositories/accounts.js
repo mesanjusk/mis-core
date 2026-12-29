@@ -33,7 +33,7 @@ const AccountsSchema = new mongoose.Schema(
     // Legacy party names were historically auto-created in Accounts even when
     // the real ledger already lived in Customers. Those rows are preserved for
     // audit/rollback, but removed from active accounting once safely replaced.
-    Is_archived:                 { type: Boolean, default: false, index: true },
+    Is_archived:                 { type: Boolean, default: false },
     Archived_at:                 { type: Date, default: null },
     Archived_reason:             { type: String, default: '' },
     Archived_account_name:       { type: String, default: '' },

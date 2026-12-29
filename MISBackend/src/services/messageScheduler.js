@@ -126,7 +126,10 @@ async function sendOwnerDailySummary() {
     }
 
     const now = new Date();
-    const allOrders = await Orders.find({}).lean();
+    const allOrders = await Orders.find({}, {
+      stage: 1, Amount: 1, saleSubtotal: 1,
+      Total_Amount: 1, totalAmount: 1, paidAmount: 1, Paid_Amount: 1, // older records
+    }).lean();
     const pendingOrders = allOrders.filter((o) => {
       const stage = String(o.stage || '').toLowerCase();
       return !['delivered', 'paid', 'cancelled'].includes(stage);
