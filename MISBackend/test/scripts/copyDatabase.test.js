@@ -94,3 +94,20 @@ test('in GitHub Actions the log shows no business figures', async () => {
   expect(lines.join('\n')).toMatch(/same +totalDebit/);
   expect(lines.join('\n')).not.toMatch(/1201|100/);
 });
+
+describe('a new database that is not empty', () => {
+  test('is filled when the MIS was only started on it', async () => {
+    await newDb.collection('items').insertOne({ Item_name: 'made at start-up' });
+    await newDb.createCollection('orders');
+    expect((await go('--copy')).ok).toBe(true);
+    expect(await newDb.collection('items').countDocuments()).toBe(0);
+  });
+
+  test.each(['orders', 'users', 'another_app'])('is refused, untouched, when %s has records', async (name) => {
+    await newDb.collection('items').insertOne({ Item_name: 'x' });
+    await newDb.collection(name).insertOne({ mine: true });
+    await expect(go('--copy')).rejects.toThrow(/did not put there/);
+    expect(await newDb.collection(name).countDocuments()).toBe(1);
+    expect(await newDb.collection('items').countDocuments()).toBe(1);
+  });
+});

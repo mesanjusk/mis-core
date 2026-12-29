@@ -5,7 +5,8 @@
  *   OLD_MONGO_URI=... NEW_MONGO_URI=... node scripts/copy-database.js [mode]
  *
  *   --plan     (default) list what would be copied; writes nothing
- *   --copy     copy into an empty database, then check it
+ *   --copy     copy into an empty database, or one where the MIS was only started,
+ *              then check it
  *   --recopy   empty a database THIS script filled earlier, copy again, check
  *   --check    only compare the two databases
  *
@@ -31,6 +32,8 @@ const BATCH = 500;
 const OLD_NAMES = { taskgroups: ' taskgroups' };
 
 const WEBSITE = 'web_';
+// What the MIS writes by itself when it starts on an empty database.
+const START_UP = new Set(['app_settings', 'counters', 'itemgroups', 'items', 'ratecards']);
 
 // Amounts and counts are for the owner's eyes: not in a log others may read.
 const shown = (value) => (process.env.GITHUB_ACTIONS === 'true' ? '(hidden)' : value);
@@ -86,6 +89,17 @@ async function copyCollection(from, to) {
     if (batch.length >= BATCH) await flush();
   }
   await flush();
+}
+
+/** True when the MIS has only been started on this database, never used. */
+async function onlyStartUpRecords(db, names, collections) {
+  const known = new Set(collections.map(({ name }) => name));
+  for (const name of names) {
+    if (name.startsWith('system.')) continue;
+    if (!known.has(name)) return false;
+    if (!START_UP.has(name) && await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
+  }
+  return true;
 }
 
 /** The old indexes as they are, plus any plain (non-unique) one the code asks for. */
@@ -193,11 +207,11 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
 
     const newNames = await listNames(newDb);
     const ours = newNames.has(MARKER);
-    if (newNames.size && !ours) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
+    if (!ours && !(await onlyStartUpRecords(newDb, newNames, collections))) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
     if (ours && mode === '--copy') throw new Error('The new database was already filled. Use --recopy to replace it.');
 
     await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { startedAt: new Date(), finishedAt: null } }, { upsert: true });
-    if (ours) {
+    if (newNames.size) {
       for (const name of newNames) if (name !== MARKER && !name.startsWith('system.')) await newDb.collection(name).drop();
     }
 
