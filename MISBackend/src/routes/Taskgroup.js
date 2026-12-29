@@ -21,6 +21,7 @@ router.post(
     const newGroup = new Taskgroup({
       Task_group,
       Task_group_uuid: uuid(),
+      Id: 1, // shown as a production step on the order screen
     });
 
     await newGroup.save();
