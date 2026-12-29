@@ -103,6 +103,7 @@ export const SIDEBAR_GROUPS = [
       // Photos, designs, add-ons and website details are part of the item (Add Item, Items Report).
       { label: 'Rate Calculator', path: ROUTES.RATE_CALCULATOR, icon: <CalculateRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
+      { label: 'Excel Upload', path: ROUTES.EXCEL_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Add Task Group', path: ROUTES.ADD_TASK_GROUP, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
     ],
   },

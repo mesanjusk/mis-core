@@ -184,6 +184,7 @@ app.use("/api/item-designs", require("./routes/ItemDesigns"));
 app.use("/api/item-options", require("./routes/ItemOptions"));
 app.use("/api/item-prices", require("./routes/ItemPrices"));
 app.use("/api/rate-cards", RateCard);
+app.use("/api/excel-upload", require("./routes/ExcelUpload"));
 app.use("/api/orders", Orders);
 app.use("/api/payment_mode", Payment_mode);
 app.use("/api/transaction", Transaction);

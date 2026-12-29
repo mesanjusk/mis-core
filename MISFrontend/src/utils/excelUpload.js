@@ -1,0 +1,122 @@
+import * as XLSX from 'xlsx';
+
+// The three sheets of the upload file. The server checks every value
+// (excelUploadService.js); this only finds the columns and the rows.
+export const SHEETS = {
+  customers: {
+    title: 'Customers',
+    columns: [
+      ['name', 'Name'], ['mobile', 'Mobile'], ['group', 'Customer Group'], ['type', 'Type'], ['email', 'Email'],
+      ['balance', 'Opening Balance'], ['side', 'Dr or Cr'],
+    ],
+  },
+  items: {
+    title: 'Items',
+    columns: [['name', 'Item Name'], ['group', 'Item Group'], ['unit', 'Unit'], ['type', 'Type'], ['description', 'Description']],
+  },
+  prices: {
+    title: 'Prices',
+    columns: [
+      ['name', 'Item Name'], ['pricedBy', 'Priced By'], ['rate', 'Rate'], ['from', 'From Qty'], ['to', 'To Qty'],
+      ['fixed', 'Fixed Price'], ['minSqft', 'Minimum Sq Ft'], ['gst', 'GST %'],
+    ],
+  },
+};
+
+const HELP = [
+  ['How to fill this file'],
+  ['Fill the Customers, Items and Prices sheets. Do not change the first row of a sheet. A sheet may stay empty.'],
+  ['Names already in the MIS are skipped, so you can upload the same file again.'],
+  [],
+  ['Customers', 'Name', 'Mobile', 'Customer Group', 'Type', 'Email', 'Opening Balance', 'Dr or Cr'],
+  ['Example', 'Asha Traders', '9800000001', 'Customer', 'Customer', '', 1500, 'Dr'],
+  ['Example', 'City Paper House', '9800000002', 'Office & Vendor', 'Vendor', '', 700, 'Cr'],
+  ['Example', 'Cash', '', 'Bank and Account', '', '', 5000, 'Dr'],
+  ['', 'Dr = they owe you, or your own cash and bank money. Cr = you owe them, or they paid in advance.'],
+  ['', 'Cash, bank and UPI accounts must be in the group: Bank and Account'],
+  ['', 'Type: Customer, Vendor or Both. Empty means Customer.'],
+  [],
+  ['Items', 'Item Name', 'Item Group', 'Unit', 'Type', 'Description'],
+  ['Example', 'Visiting Card', 'Cards', 'Nos', 'Finished', ''],
+  ['Example', 'Flex Banner', 'Banners', 'Sq Ft', 'Finished', ''],
+  ['', 'Type: Finished, Service, Raw Material or Consumable. Empty means the usual type of the group.'],
+  [],
+  ['Prices', 'Item Name', 'Priced By', 'Rate', 'From Qty', 'To Qty', 'Fixed Price', 'Minimum Sq Ft', 'GST %'],
+  ['Example', 'Mug', 'Piece', 150, '', '', '', '', 18],
+  ['Example', 'Flex Banner', 'Sq Ft', 12, '', '', '', 4, 18],
+  ['Example', 'Visiting Card', 'Quantity', 3, 100, 499, '', '', 18],
+  ['Example', 'Visiting Card', 'Quantity', '', 500, '', 900, '', 18],
+  ['', 'Priced By: Piece, Sq Ft or Quantity. For Quantity write one row for each quantity range.'],
+  ['', 'Rate is for one piece or one square foot. Fixed Price is for the whole quantity, instead of a rate.'],
+];
+
+export function buildTemplate() {
+  const book = XLSX.utils.book_new();
+  for (const { title, columns } of Object.values(SHEETS)) {
+    const sheet = XLSX.utils.aoa_to_sheet([columns.map(([, label]) => label)]);
+    sheet['!cols'] = columns.map(([, label]) => ({ wch: Math.max(14, label.length + 4) }));
+    XLSX.utils.book_append_sheet(book, sheet, title);
+  }
+  const help = XLSX.utils.aoa_to_sheet(HELP);
+  help['!cols'] = [{ wch: 12 }, ...Array(8).fill({ wch: 18 })];
+  XLSX.utils.book_append_sheet(book, help, 'How to fill');
+  return book;
+}
+
+export const downloadTemplate = () => XLSX.writeFile(buildTemplate(), 'MIS_upload.xlsx');
+
+const plain = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9%]/g, '');
+
+/** { customers, items, prices, problems } from the bytes of an Excel file. */
+export function readWorkbook(bytes) {
+  const book = XLSX.read(bytes, { type: 'array' });
+  const out = { problems: [] };
+  let found = 0;
+  for (const [key, { title, columns }] of Object.entries(SHEETS)) {
+    out[key] = [];
+    const sheetName = book.SheetNames.find((name) => plain(name) === plain(title));
+    if (!sheetName) continue;
+    found += 1;
+    const sheet = book.Sheets[sheetName];
+    const grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true, blankrows: true });
+    const firstRow = sheet['!ref'] ? XLSX.utils.decode_range(sheet['!ref']).s.r + 1 : 1;
+    const head = (grid[0] || []).map(plain);
+    const rows = grid.slice(1).map((cells, i) => [i + firstRow + 1, cells]).filter(([, cells]) => cells.some((cell) => String(cell).trim()));
+    if (!rows.length) continue;
+    const missing = columns.filter(([, label]) => !head.includes(plain(label))).map(([, label]) => label);
+    if (missing.length) {
+      out.problems.push(`${title} sheet: the first row has no "${missing.join('", "')}". Use the first row of the sample file.`);
+      continue;
+    }
+    out[key] = rows.map(([row, cells]) => Object.fromEntries([
+      ['row', row], ...columns.map(([field, label]) => [field, cells[head.indexOf(plain(label))] ?? '']),
+    ]));
+  }
+  if (!found) out.problems.push('This file has no Customers, Items or Prices sheet. Use the sample file.');
+  else if (!out.problems.length && !out.customers.length && !out.items.length && !out.prices.length) out.problems.push('The sheets are empty.');
+  return out;
+}
+
+const PART = 50;
+
+/**
+ * The rows that passed the check, in parts small enough for one request:
+ * customers, then items, then prices. All price rows of an item stay together.
+ */
+export function savingParts(file, checked) {
+  const good = (key) => new Set(checked[key].filter((r) => r.status === 'new').map((r) => r.row));
+  const parts = [];
+  for (const key of ['customers', 'items']) {
+    const wanted = good(key);
+    const rows = file[key].filter((r) => wanted.has(r.row));
+    for (let i = 0; i < rows.length; i += PART) parts.push({ [key]: rows.slice(i, i + PART) });
+  }
+  const nameOf = (row) => String(row.name).trim().replace(/\s+/g, ' ').toLowerCase();
+  const wanted = good('prices');
+  const names = [...new Set(file.prices.filter((r) => wanted.has(r.row)).map(nameOf))];
+  for (let i = 0; i < names.length; i += PART) {
+    const some = new Set(names.slice(i, i + PART));
+    parts.push({ prices: file.prices.filter((r) => some.has(nameOf(r))) });
+  }
+  return parts;
+}

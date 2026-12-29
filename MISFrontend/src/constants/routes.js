@@ -54,6 +54,7 @@ export const ROUTES = {
   POST_PRINTING_JOBS: '/post-printing-jobs',
   RATE_CALCULATOR: '/rate-calculator',
   RATE_CARD_MASTER: '/rate-cards',
+  EXCEL_UPLOAD: '/excel-upload',
 
   LEDGER:                    '/accounts/ledger',
   CASH_BANK:                 '/accounts/ledger?tab=cashbank',

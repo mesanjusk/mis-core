@@ -71,6 +71,7 @@ const DayBook = lazy(() => import('./Pages/DayBook'));
 const BankReconciliation = lazy(() => import('./Pages/BankReconciliation'));
 const GmailAccounts = lazy(() => import('./Pages/GmailAccounts'));
 const OpeningBalance = lazy(() => import('./Pages/OpeningBalance'));
+const ExcelUpload = lazy(() => import('./Pages/ExcelUpload'));
 const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
 const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettings'));
 const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
@@ -146,6 +147,7 @@ export default function App() {
             <Route path="/website-designs" element={<Navigate to={ROUTES.REPORTS_ITEMS} replace />} />
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
+            <Route path={ROUTES.EXCEL_UPLOAD} element={adminOnly(<ExcelUpload />)} />
             <Route path={ROUTES.ADD_TASK_GROUP} element={adminOnly(<AddTaskgroup />)} />
 
             <Route path={ROUTES.ORDERS_NEW} element={withSuspense(<AddOrder1 />)} />
