@@ -4,9 +4,7 @@ const { requireAdminOrOwner } = require("../middleware/authorize");
 const { tierFor } = require("../utils/roleHierarchy");
 const { createUpload, limitRequestSize, MB } = require("../middleware/uploadLimits");
 const cloudinary = require("../utils/cloudinary");
-const {
-  findWeddingCardParent, getOrCreateWeddingCardParent, seedWeddingCardCatalog
-} = require("../services/weddingCardCatalogSeed");
+const { findWeddingCardParent, ensureWeddingCardParent } = require("../services/weddingCardParent");
 const {
   normalizeCode, isSubcategoryCode, normalizeLabel, validateLabel,
   subcategoriesFor
@@ -65,12 +63,6 @@ const handleError = (res, err, label) => {
 
 // Subcategories remain embedded under the ONE Wedding Card Item / legacy
 // RateCard. They do not create independent Items or MongoDB collections.
-const ensureInitializedParent = async () => {
-  const parent = await getOrCreateWeddingCardParent();
-  if (parent.weddingCardCatalogInitialized) return parent;
-  await seedWeddingCardCatalog();
-  return findWeddingCardParent();
-};
 const getSubcategory = (parent, code) =>
   subcategoriesFor(parent).find(row => row.code === normalizeCode(code));
 const uniqueLabel = (categories, label, exceptCode = "") =>
@@ -98,7 +90,7 @@ router.post("/subcategories", requireAdminOrOwner, async (req, res) => {
     return res.status(400).json({ success: false, message: "Use a 1-12 character code starting with A-Z and a label of 2-60 characters" });
   }
   try {
-    const parent = await ensureInitializedParent();
+    const parent = await ensureWeddingCardParent();
     const categories = subcategoriesFor(parent);
     if (categories.some(row => row.code === code) || uniqueLabel(categories, label)) {
       return res.status(409).json({ success: false, message: "Subcategory code or name already exists" });
@@ -118,7 +110,7 @@ router.put("/subcategories/:code", requireAdminOrOwner, async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid subcategory code or name" });
   }
   try {
-    const parent = await ensureInitializedParent();
+    const parent = await ensureWeddingCardParent();
     const categories = subcategoriesFor(parent);
     const current = parent.weddingCardSubcategories.find(row => row.code === oldCode);
     if (!current) return res.status(404).json({ success: false, message: "Subcategory not found" });
@@ -153,7 +145,7 @@ router.delete("/subcategories/:code", requireAdminOrOwner, async (req, res) => {
   const code = normalizeCode(req.params.code);
   if (!isBrand(code)) return res.status(400).json({ success: false, message: "Invalid subcategory code" });
   try {
-    const parent = await ensureInitializedParent();
+    const parent = await ensureWeddingCardParent();
     const category = getSubcategory(parent, code);
     if (!category) return res.status(404).json({ success: false, message: "Subcategory not found" });
     const used = parent.weddingCardVariants.filter(row => row.brand === code).length;
@@ -251,7 +243,7 @@ router.post("/", requireAdminOrOwner, async (req, res) => {
   if (!isBrand(brand) || !isCode(code)) return res.status(400).json({ success: false, message: "Choose subcategory and 3–5 digit number" });
   try {
     const changes = normalizeChanges(req.body);
-    const parent = await ensureInitializedParent();
+    const parent = await ensureWeddingCardParent();
     if (!getSubcategory(parent, brand)) {
       return res.status(400).json({ success: false, message: "Create this Wedding Card subcategory before adding product codes" });
     }

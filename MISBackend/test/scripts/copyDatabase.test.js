@@ -220,3 +220,28 @@ test('a fresh start keeps only the logins and locks out later copies', async () 
   for (const mode of ['--copy', '--recopy', '--recopy-mis']) await expect(go(mode)).rejects.toThrow('started fresh');
   expect(await newDb.collection('orders').countDocuments()).toBe(1);
 });
+
+test('only the untouched built-in Wedding Card item is removed', async () => {
+  const { startFresh, removeSampleCards } = require('../../scripts/copy-database');
+  const remove = () => removeSampleCards({ newUri, log: quiet });
+  await newDb.dropDatabase();
+  await oldDb.collection('users').insertOne({ User_name: 'staff' });
+  await go('--copy');
+  await expect(remove()).rejects.toThrow('not started fresh');
+  await startFresh({ newUri, runName: 'cards', log: quiet });
+  const at = new Date();
+  const sample = () => ({
+    Item_uuid: 'w', Item_name: 'Wedding Card', createdAt: at, updatedAt: at,
+    weddingCardVariants: Array.from({ length: 272 }, (_, i) => ({ brand: 'M', code: String(1000 + i), isDeleted: false })),
+  });
+  const items = newDb.collection('items');
+  await items.insertMany([sample(), { Item_name: 'Flex' }]);
+  expect(await remove()).toEqual({ ok: true, removed: 1 });
+  expect(await items.distinct('Item_name')).toEqual(['Flex']);
+  // Changed later, or already in an order: it stays.
+  await items.insertOne({ ...sample(), updatedAt: new Date(at.getTime() + 3600000) });
+  expect(await remove()).toEqual({ ok: true, removed: 0 });
+  await items.updateOne({ Item_name: 'Wedding Card' }, { $set: { updatedAt: at } });
+  await newDb.collection('orders').insertOne({ Order_Number: 2, Items: [{ Item: 'Wedding Card' }] });
+  expect(await remove()).toEqual({ ok: true, removed: 0 });
+});

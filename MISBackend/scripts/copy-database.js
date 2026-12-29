@@ -14,6 +14,8 @@
  *   --check    only compare the two databases
  *   --fresh    empty the database this script filled, keeping only the logins and the
  *              indexes; needs NEW_MONGO_URI alone, and no copy is possible afterwards
+ *   --remove-sample-cards  after --fresh: delete the Wedding Card item an earlier
+ *              version of the MIS added by itself, if nobody has changed it
  *
  * The old database is only ever read. A target that already holds data is
  * refused unless this script put it there, so swapping the two addresses by
@@ -147,6 +149,37 @@ async function startFresh({ newUri, runName = '', log = console.log }) {
     log(`${names.length} collections looked at, ${left} old records left in the others`);
     await db.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { fresh: 'done', finishedAt: new Date() } });
     return { ok: left === 0 };
+  } finally {
+    await client.close();
+  }
+}
+
+/** Deletes the built-in Wedding Card item, never one that staff made, changed or used. */
+async function removeSampleCards({ newUri, log = console.log }) {
+  if (!newUri) throw new Error('Set NEW_MONGO_URI.');
+  const client = new MongoClient(newUri);
+  try {
+    await client.connect();
+    const db = client.db();
+    if (!(await db.collection(MARKER).findOne({ _id: 'copy' }))?.fresh) throw new Error('This database was not started fresh. Nothing was changed.');
+    const items = db.collection('items');
+    const item = await items.findOne({ Item_name: 'Wedding Card' });
+    if (!item) {
+      log('There is no Wedding Card item.');
+      return { ok: true, removed: 0 };
+    }
+    const cards = item.weddingCardVariants || [];
+    const untouched = cards.length === 272 && item.updatedAt - item.createdAt < 60000
+      && cards.every((card) => !card.isDeleted && !card.imageUrl && !card.images?.length);
+    const used = await db.collection('orders').findOne({ 'Items.Item': /wedding/i }, { projection: { _id: 1 } })
+      || await db.collection('ratecards').findOne({ itemUuid: item.Item_uuid }, { projection: { _id: 1 } });
+    if (!untouched || used) {
+      log('The Wedding Card item was changed or used by staff; it stays.');
+      return { ok: true, removed: 0 };
+    }
+    const { deletedCount } = await items.deleteOne({ _id: item._id, updatedAt: item.updatedAt });
+    log(`Wedding Card item removed: ${deletedCount} (with its ${cards.length} card names). Items left: ${await items.countDocuments()}`);
+    return { ok: true, removed: deletedCount };
   } finally {
     await client.close();
   }
@@ -316,12 +349,13 @@ async function run({ oldUri, newUri, mode = '--plan', runName = '', log = consol
   }
 }
 
-module.exports = { run, startFresh };
+module.exports = { run, startFresh, removeSampleCards };
 
 if (require.main === module) {
   const { OLD_MONGO_URI: oldUri, NEW_MONGO_URI: newUri, COPY_RUN_NAME: runName } = process.env;
   const mode = process.argv[2];
-  (mode === '--fresh' ? startFresh({ newUri, runName }) : run({ oldUri, newUri, mode, runName }))
+  const jobs = { '--fresh': startFresh, '--remove-sample-cards': removeSampleCards };
+  (jobs[mode] || run)({ oldUri, newUri, mode, runName })
     .then(({ ok, problems = [] }) => {
       console.log(ok ? '\nDone.' : `\nNOT the same: ${problems.join(', ')}. If the old MIS was still running, stop it and copy again.`);
       process.exit(ok ? 0 : 1);

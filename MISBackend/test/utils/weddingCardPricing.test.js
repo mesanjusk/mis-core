@@ -1,11 +1,4 @@
 const { encodePrice, markUpTenPercent, withCalculatedPrices } = require("../../src/utils/weddingCardPricing");
-const { WEDDING_CARD_SEED } = require("../../src/data/weddingCardSeed");
-test("the source catalogue contains unique Wedding Card variants in both subcategories", () => {
-  expect(WEDDING_CARD_SEED.length).toBe(272);
-  expect(WEDDING_CARD_SEED.filter((r) => r.brand === "M")).toHaveLength(147);
-  expect(WEDDING_CARD_SEED.filter((r) => r.brand === "K")).toHaveLength(125);
-  expect(new Set(WEDDING_CARD_SEED.map((r) => r.brand + ":" + r.code)).size).toBe(WEDDING_CARD_SEED.length);
-});
 test("supplier price is encoded without Rs or trailing /-", () => {
   expect(encodePrice(1200)).toBe("NAYY");
   expect(encodePrice(7000)).toBe("CYYY");

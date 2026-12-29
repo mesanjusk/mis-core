@@ -5,6 +5,7 @@
  *   OLD_MONGO_URI   the old database (only read)
  *   COPY_ON_START   plan | copy:NAME | recopy:NAME | recopy-mis:NAME | check
  *                   | fresh:NAME (keep only the logins; no old database needed)
+ *                   | remove-sample-cards (the built-in Wedding Card item)
  *
  * NAME is any word. A copy with the same NAME is never made twice, so a restart
  * cannot erase anything. Runs only with TEST_MODE=true: a live MIS never copies.
@@ -19,10 +20,10 @@ const SCRIPT = path.join(__dirname, '../../scripts/copy-database.js');
 function readRequest(env = process.env) {
   const asked = String(env.COPY_ON_START || '').trim();
   if (!asked) return null;
-  const [, mode, runName = ''] = asked.match(/^(plan|check|copy|recopy|recopy-mis|fresh)(?::([\w-]{1,40}))?$/) || [];
+  const [, mode, runName = ''] = asked.match(/^(plan|check|copy|recopy|recopy-mis|fresh|remove-sample-cards)(?::([\w-]{1,40}))?$/) || [];
   if (!mode) return { refused: 'COPY_ON_START is not one of the known choices.' };
   if (!isTestMode()) return { refused: 'TEST_MODE is not on.' };
-  if (mode !== 'fresh' && !env.OLD_MONGO_URI) return { refused: 'OLD_MONGO_URI is not set.' };
+  if (!['fresh', 'remove-sample-cards'].includes(mode) && !env.OLD_MONGO_URI) return { refused: 'OLD_MONGO_URI is not set.' };
   if ((mode === 'fresh' || mode.includes('copy')) && !runName) return { refused: `Give it a name, such as ${mode}:trial1.` };
   return { mode: `--${mode}`, runName };
 }

@@ -8,15 +8,13 @@ const Order = require("../repositories/order");
 const { getCustomerTimeline } = require("../controllers/customerTimelineController");
 const logger = require('../utils/logger');
 const { replaceOpeningBalance } = require('../services/openingBalancePostingService');
+const { resolve: resolveAccount } = require('../services/accountRegistry');
 const transactionNumber = require('../services/transactionNumberService');
 const { validate } = require('../middleware/validate');
 const schemas = require('../validation/writeSchemas');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 
 const OPENING_BALANCE_SOURCE = 'opening:balance';
-// The canonical "Opening Balance" contra-account UUID in this installation.
-// Using the UUID directly avoids any findOne sort ambiguity when duplicates exist.
-const OPENING_BALANCE_ACCOUNT_UUID = '4cbfbba5-a50e-46fe-bd90-5877ea73e665';
 
 // Helper: compute default FY start date (April 1)
 function fyStartDate() {
@@ -47,8 +45,8 @@ async function postCustomerOpeningBalance({ customerUuid, customerName, amount, 
     return;
   }
 
-  // The contra-entry is a special Customer record (not in Accounts), so use the UUID and name directly.
-  const contraAcct = { uuid: OPENING_BALANCE_ACCOUNT_UUID, name: 'Opening Balance' };
+  // The same other side as the Opening Balance screens; made on first use.
+  const contraAcct = await resolveAccount('Opening Balance Equity');
   const txnDate = date ? new Date(date) : fyStartDate();
 
   const customerLine = { Account_id: customerUuid, Account_name: customerName, Type: side === 'debit' ? 'Debit' : 'Credit', Amount: amount };

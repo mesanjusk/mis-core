@@ -49,7 +49,6 @@ const Items = require("./routes/Items");
 const Itemgroup = require("./routes/Itemgroup");
 const RateCard = require("./routes/RateCard");
 const WeddingCardCatalog = require("./routes/WeddingCardCatalog");
-const { seedWeddingCardCatalog } = require("./services/weddingCardCatalogSeed");
 const Orders = require("./routes/Order");
 const Payment_mode = require("./routes/Payment_mode");
 const Transaction = require("./routes/Transaction");
@@ -245,15 +244,6 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
 (async () => {
   await require('./utils/copyOnStart').copyOnStart();
   await connectDB();
-
-  // Bootstrap missing SKU variants inside the Wedding Card item only.
-  // $setOnInsert preserves every user edit and every soft deletion.
-  try {
-    const summary = await seedWeddingCardCatalog();
-    logger.info({ summary }, "[wedding-card-catalog] initialized");
-  } catch (seedErr) {
-    logger.error({ err: seedErr?.message || seedErr }, "[wedding-card-catalog] initialization failed");
-  }
 
   if (isTestMode()) {
     logger.warn("TEST_MODE is on: no automatic jobs, no WhatsApp or email, no Drive changes.");

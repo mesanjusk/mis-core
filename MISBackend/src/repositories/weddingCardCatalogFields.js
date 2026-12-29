@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 // The Wedding Card catalog: card-number variants (SK (M), SK (K), …) embedded
 // under one parent record, plus its subcategory list. Items and RateCard used
 // to declare identical copies of these fields. The live catalog is kept on
-// the Wedding Card Item (services/weddingCardCatalogSeed.js); RateCard keeps
+// the Wedding Card Item (services/weddingCardParent.js); RateCard keeps
 // the fields only so a catalog still stored on an older rate-card record keeps
 // loading until it is moved.
 const weddingCardVariantSchema = new mongoose.Schema(

@@ -1,7 +1,6 @@
 const { v4: uuid } = require("uuid");
 const RateCard = require("../repositories/rateCard");
 const Items = require("../repositories/items");
-const { WEDDING_CARD_SEED } = require("../data/weddingCardSeed");
 const { initialSubcategories } = require("../utils/weddingCardSubcategories");
 
 const WEDDING_CARD_NAME = /^\s*wedding cards?\s*$/i;
@@ -32,31 +31,14 @@ async function getOrCreateWeddingCardParent() {
   });
 }
 
-// Import the built-in M/K catalog only once. Later renames/removals must not
-// silently recreate SK(M)/SK(K) or the removed card codes after restart.
-async function seedWeddingCardCatalog() {
+// The item starts without cards; staff add their own. Later renames and removals
+// of subcategories must stay as they are, so this happens only once.
+async function ensureWeddingCardParent() {
   const parent = await getOrCreateWeddingCardParent();
-  if (parent.weddingCardCatalogInitialized) {
-    return {
-      inserted: 0, sourceEntries: WEDDING_CARD_SEED.length,
-      parentItem: parent.Item_uuid || parent.rateCard_uuid, alreadyInitialized: true,
-    };
-  }
-  const existingCodes = new Set((parent.weddingCardVariants || [])
-    .map(item => `${item.brand}:${item.code}`));
-  const missing = WEDDING_CARD_SEED
-    .filter(({ brand, code }) => !existingCodes.has(`${brand}:${code}`))
-    .map(({ brand, code, originalPrice, notes = "" }) => ({
-      brand, code, originalPrice, notes, isDeleted: false,
-      printingCharge: 0, packingCharge: 0, designCharge: 0,
-    }));
-  parent.weddingCardVariants.push(...missing);
+  if (parent.weddingCardCatalogInitialized) return parent;
   parent.weddingCardSubcategories = initialSubcategories(parent.weddingCardVariants);
   parent.weddingCardCatalogInitialized = true;
   await parent.save();
-  return {
-    inserted: missing.length, sourceEntries: WEDDING_CARD_SEED.length,
-    parentItem: parent.Item_uuid || parent.rateCard_uuid,
-  };
+  return parent;
 }
-module.exports = { findWeddingCardParent, getOrCreateWeddingCardParent, seedWeddingCardCatalog };
+module.exports = { findWeddingCardParent, ensureWeddingCardParent };
