@@ -174,3 +174,13 @@ describe('copy from inside the trial server', () => {
     expect(lines.join('\n')).not.toMatch(/mongodb:|secret/);
   }, 60_000);
 });
+
+test('an empty collection made by Atlas is no obstacle, one with records is', async () => {
+  await newDb.createCollection('test');
+  await newDb.collection('users').insertOne({ User_name: 'imported' });
+  await newDb.collection('other_app').insertOne({ keep: 1 });
+  await expect(go('--recopy')).rejects.toThrow('Nothing was changed');
+  expect(await newDb.collection('users').countDocuments()).toBe(1);
+  await newDb.collection('other_app').drop();
+  expect((await go('--recopy')).ok).toBe(true);
+});

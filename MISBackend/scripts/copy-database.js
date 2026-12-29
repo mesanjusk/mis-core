@@ -99,8 +99,7 @@ async function onlyStartUpRecords(db, names, collections) {
   const known = new Set(collections.map(({ name }) => name));
   for (const name of names) {
     if (name.startsWith('system.')) continue;
-    if (!known.has(name)) return false;
-    if (!START_UP.has(name) && await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
+    if (!(known.has(name) && START_UP.has(name)) && await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
   }
   return true;
 }
@@ -108,8 +107,9 @@ async function onlyStartUpRecords(db, names, collections) {
 /** True for an MIS database with no orders or accounts yet, such as after importing only the users. */
 async function noBusinessRecords(db, names, collections) {
   const known = new Set(collections.map(({ name }) => name));
-  if ([...names].some((name) => !known.has(name) && !name.startsWith('system.'))) return false;
-  for (const name of ['orders', 'transactions', 'customers', 'accounts']) {
+  // Atlas adds an empty collection of its own when a database is made there.
+  const foreign = [...names].filter((name) => !known.has(name) && !name.startsWith('system.'));
+  for (const name of ['orders', 'transactions', 'customers', 'accounts', ...foreign]) {
     if (await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
   }
   return true;
