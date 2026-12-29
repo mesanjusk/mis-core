@@ -1,5 +1,12 @@
 # Move to the new database
 
+> **Decided on 29 December: the new database starts fresh.** It was emptied with
+> `COPY_ON_START=fresh:start1`; only the staff logins and the website's own login stay.
+> No old customers, orders, accounts or products are copied, on 1 January either. The
+> copy tool now refuses this database. The copy steps below are kept for reference only;
+> the parts about the website's settings and about switching the servers still apply.
+> The old MIS stays available for old records.
+
 ## Simplest way: from the trial server
 
 No address leaves Render. On the trial service (`mis-core`, with `TEST_MODE=true`)
