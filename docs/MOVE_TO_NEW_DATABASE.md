@@ -51,7 +51,7 @@ its log.
 3. On the existing Render service, connect this repository, set `MONGO_URI` to the
    new address, make sure `TEST_MODE` is not `true`, and resume. The web address
    stays the same, so Google sign-in, WhatsApp and the website keep working.
-4. In the sanjusk.in server settings put the same new database address, then resume it.
+4. Move sanjusk.in as described under "The website" below, then resume it.
 5. Connect the existing Vercel project to this repository (root `MISFrontend`).
 6. Sign in, open an old order, a ledger and a design file, and create one order.
    Its number must follow the last old one. Place a test order on sanjusk.in; it must
@@ -60,6 +60,29 @@ its log.
 
 **From the first new entry, do not run `recopy` again: it would erase it.** The
 workflow asks for the word `REPLACE` for this reason.
+
+## The website (sanjusk.in)
+
+Its code does not change. On the server that runs `Sanju-SK-Live`, change these
+settings together, then redeploy:
+
+| Setting | New value |
+|---|---|
+| `MONGODB_URI` | the new cluster's address, with a user that can read and write |
+| `SK_DATABASE_NAME` | the new database name, e.g. `MIS_CORE` |
+| `MIS_DATABASE_URI` | the new cluster's address **with the database name in it** |
+| `SK_COPY_SOURCE_URI` | delete it, if it is there; that old one-time copy is finished |
+
+Leave everything else as it is, above all `SK_COLLECTION_PREFIX=web_` and
+`MIS_CATALOGUE_ENABLED=1`. `SK_DATABASE_NAME` wins over the name in `MONGODB_URI`: if it
+keeps the old name, the website opens an empty database on the new cluster.
+
+Do this only after the final copy is green. Before that the new database is
+incomplete, and the final copy would erase orders customers had placed in it.
+
+Afterwards `https://www.sanjusk.in/api/health` must say `"database":"ready"`, the shop
+must show products and prices, a customer must be able to sign in, and a test order
+must reach the MIS.
 
 ## Keeping the server awake
 
