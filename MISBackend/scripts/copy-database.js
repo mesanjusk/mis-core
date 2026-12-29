@@ -7,7 +7,8 @@
  *   --plan     (default) list what would be copied; writes nothing
  *   --copy     copy into an empty database, or one where the MIS was only started,
  *              then check it
- *   --recopy   empty a database THIS script filled earlier, copy again, check
+ *   --recopy   empty a database THIS script filled earlier, or one with no orders,
+ *              customers or accounts yet, copy again, check
  *   --check    only compare the two databases
  *
  * The old database is only ever read. A target that already holds data is
@@ -98,6 +99,16 @@ async function onlyStartUpRecords(db, names, collections) {
     if (name.startsWith('system.')) continue;
     if (!known.has(name)) return false;
     if (!START_UP.has(name) && await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
+  }
+  return true;
+}
+
+/** True for an MIS database with no orders or accounts yet, such as after importing only the users. */
+async function noBusinessRecords(db, names, collections) {
+  const known = new Set(collections.map(({ name }) => name));
+  if ([...names].some((name) => !known.has(name) && !name.startsWith('system.'))) return false;
+  for (const name of ['orders', 'transactions', 'customers', 'accounts']) {
+    if (await db.collection(name).findOne({}, { projection: { _id: 1 } })) return false;
   }
   return true;
 }
@@ -207,7 +218,8 @@ async function run({ oldUri, newUri, mode = '--plan', log = console.log }) {
 
     const newNames = await listNames(newDb);
     const ours = newNames.has(MARKER);
-    if (!ours && !(await onlyStartUpRecords(newDb, newNames, collections))) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
+    const replaceable = mode === '--recopy' ? noBusinessRecords : onlyStartUpRecords;
+    if (!ours && !(await replaceable(newDb, newNames, collections))) throw new Error('The new database already has data that this script did not put there. Nothing was changed.');
     if (ours && mode === '--copy') throw new Error('The new database was already filled. Use --recopy to replace it.');
 
     await newDb.collection(MARKER).updateOne({ _id: 'copy' }, { $set: { startedAt: new Date(), finishedAt: null } }, { upsert: true });

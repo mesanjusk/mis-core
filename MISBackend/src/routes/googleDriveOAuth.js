@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const { isTestMode } = require("../utils/testMode");
 const GoogleDriveToken = require("../repositories/googleDriveToken");
 const { requireAuth } = require("../middleware/auth");
 const { requireAdmin } = require("../middleware/authorize");
@@ -192,6 +193,7 @@ router.get("/status", requireAuth, async (req, res) => {
 
     return res.json({
       success: true,
+      testMode: isTestMode(),
       ...status,
     });
   } catch (error) {

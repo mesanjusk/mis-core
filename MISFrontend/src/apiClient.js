@@ -1,36 +1,11 @@
 import axios from "axios";
 import { getStoredToken, clearStoredToken } from "./utils/authStorage";
+import { IS_LOCALHOST, SERVER_URL } from "./utils/serverAddress";
 
 let redirectingToLogin = false;
 
-// ─── Base URLs (NO /api suffix — all request paths already include /api/...) ───
-// If VITE_API_SERVER accidentally has /api suffix, strip it to prevent /api/api/... double prefix.
-//
-// IMPORTANT: dash.sanjusk.in must use the MISBackend service deployed from
-// this repository's main branch. VITE_API_SERVER in .env.production points to
-// the same active Render service; keep this override in sync with that value.
-const PRODUCTION_SERVER = "https://mis-both-p4e5.onrender.com";
-
-const stripApiSuffix = (url) => (url ? String(url).replace(/\/api\/?$/, "").replace(/\/$/, "") : url);
-
-const LOCAL_API  = stripApiSuffix(import.meta.env.VITE_API_LOCAL) || "http://localhost:5000";
-const SERVER_API = stripApiSuffix(import.meta.env.VITE_API_SERVER) || PRODUCTION_SERVER;
-
-const hostname    = window.location.hostname;
-const isLocalhost = hostname === "localhost" || hostname === "127.0.0.1";
-const isLiveDashboard = hostname === "dash.sanjusk.in";
-
-// Force the production dashboard onto the repository-backed live backend even
-// when an old VITE_API_SERVER value remains configured in Vercel. Other hosts
-// (preview deployments, alternate environments) may still use VITE_API_SERVER.
-const currentBaseURL = isLocalhost
-  ? LOCAL_API
-  : isLiveDashboard
-    ? PRODUCTION_SERVER
-    : SERVER_API;
-
 const client = axios.create({
-  baseURL: currentBaseURL,
+  baseURL: SERVER_URL,
 });
 
 // Short-lived, user-scoped GET cache. It removes repeated loading when users
@@ -80,7 +55,7 @@ const shouldCacheGet = (config) => {
 };
 
 const cacheKeyFor = (config) => [
-  String(config?.baseURL || currentBaseURL),
+  String(config?.baseURL || SERVER_URL),
   String(config?.url || ""),
   stableSerialize(config?.params),
   authHeader(config?.headers),
@@ -194,9 +169,9 @@ client.interceptors.response.use(
     // whenever the local backend was simply not running. The environment is
     // chosen once, at startup, from VITE_API_LOCAL / VITE_API_SERVER; a failure
     // to reach it is reported rather than quietly sent somewhere else.
-    if (isLocalhost && isNetworkFailure) {
+    if (IS_LOCALHOST && isNetworkFailure) {
       console.error(
-        `Could not reach the API at ${currentBaseURL}. Start the local backend, or point VITE_API_LOCAL at the environment you mean to use.`
+        `Could not reach the API at ${SERVER_URL}. Start the local backend, or point VITE_API_LOCAL at the environment you mean to use.`
       );
     }
 
@@ -205,4 +180,4 @@ client.interceptors.response.use(
 );
 
 export default client;
-export const getApiBase = () => currentBaseURL;
+export const getApiBase = () => SERVER_URL;

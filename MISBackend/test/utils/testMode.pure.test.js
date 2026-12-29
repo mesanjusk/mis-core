@@ -55,3 +55,11 @@ test('no automatic job starts in test mode', () => {
   }
   expect(index.indexOf('installOutboundGuard()')).toBeLessThan(index.indexOf('require("./config/mongo")'));
 });
+
+test('a trial copy cannot start a Google connection, which would land on the live server', async () => {
+  const { createState } = require('../../src/services/oauthStateService');
+  process.env.TEST_MODE = 'true';
+  try {
+    await expect(createState({ purpose: 'x', user: { id: '1' } })).rejects.toThrow(/trial copy/);
+  } finally { delete process.env.TEST_MODE; }
+});

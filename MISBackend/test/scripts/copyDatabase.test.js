@@ -110,4 +110,15 @@ describe('a new database that is not empty', () => {
     expect(await newDb.collection(name).countDocuments()).toBe(1);
     expect(await newDb.collection('items').countDocuments()).toBe(1);
   });
+
+  test('--recopy replaces hand-imported users, but not a database with business records', async () => {
+    await newDb.collection('users').insertOne({ User_name: 'imported' });
+    expect((await go('--recopy')).ok).toBe(true);
+    expect(await newDb.collection('users').countDocuments()).toBe(0);
+
+    await newDb.dropDatabase();
+    await newDb.collection('customers').insertOne({ mine: true });
+    await expect(go('--recopy')).rejects.toThrow(/did not put there/);
+    expect(await newDb.collection('customers').countDocuments()).toBe(1);
+  });
 });

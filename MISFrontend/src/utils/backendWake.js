@@ -8,10 +8,9 @@
  * responds before the rest of the app fires its requests.
  */
 
-const HEALTH_URL = `${
-  (import.meta.env.VITE_API_SERVER || 'https://mis-both-p4e5.onrender.com')
-    .replace(/\/api\/?$/, '')
-}/`;
+import { SERVER_URL } from './serverAddress';
+
+const HEALTH_URL = `${SERVER_URL}/`;
 
 const MAX_ATTEMPTS = 15;      // 15 × 3s = 45 seconds max wait
 const RETRY_INTERVAL_MS = 3000;

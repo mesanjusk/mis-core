@@ -23,14 +23,7 @@ import { getMessageText, getConversationPreview } from './messagePreview';
 import EmptyState from './EmptyState';
 import LoadingSkeleton from './LoadingSkeleton';
 import WhatsAppLayout from './WhatsAppLayout';
-
-// Strip /api suffix from socket URL — socket.io connects to the root server, not /api
-const stripApiSuffix = (url) => (url ? String(url).replace(/\/api\/?$/, "") : url);
-const SOCKET_URL =
-  stripApiSuffix(import.meta.env.VITE_SOCKET_URL) ||
-  stripApiSuffix(import.meta.env.VITE_API_BASE) ||
-  window.location.origin;
-
+import { SERVER_URL } from '../../utils/serverAddress';
 
 const getTimestampRaw = (message) =>
   message?.timestamp ?? message?.createdAt ?? message?.time;
@@ -225,9 +218,9 @@ export default function MessagesPanel({ search: externalSearch, service, showDet
   }, [loadMessages, loadCustomers]);
 
   useEffect(() => {
-    if (!SOCKET_URL || typeof io !== 'function') return undefined;
+    if (!SERVER_URL || typeof io !== 'function') return undefined;
 
-    const socket = io(SOCKET_URL, {
+    const socket = io(SERVER_URL, {
       transports: ['polling'],
       reconnection: true,
       reconnectionAttempts: 5,

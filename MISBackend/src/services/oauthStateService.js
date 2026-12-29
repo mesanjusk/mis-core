@@ -10,6 +10,7 @@
  * is important in deployments that have reached their provider collection cap.
  */
 const crypto = require('crypto');
+const { isTestMode } = require('../utils/testMode');
 const Users = require('../repositories/users');
 const logger = require('../utils/logger');
 
@@ -26,6 +27,8 @@ const decodeUserId = (value) => {
 };
 
 async function createState({ purpose, user, returnTo = '', meta = null }) {
+  // Google sends the browser back to the live server, which would save the link there.
+  if (isTestMode()) throw new Error('Google accounts cannot be connected on a trial copy.');
   if (!purpose) throw new Error('OAuth state requires a purpose');
 
   const userId = String(user?.id || user?._id || user?.userId || '');

@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { getGmailAccounts, getGmailAuthUrl, getGmailStats, disconnectAccount } from '../services/gmailService';
 import { useNavigate } from 'react-router-dom';
 import { ROUTES } from '../constants/routes';
+import { SERVER_URL } from '../utils/serverAddress';
 
 const pct = (sent, limit) => Math.min(100, Math.round((sent / (limit || 499)) * 100));
 
@@ -135,9 +136,7 @@ export default function GmailAccounts({ embedded = false }) {
           <Typography variant="body2" color="text.secondary" component="ol" sx={{ pl: 2 }}>
             <li>Open Google Cloud Console → Credentials → your OAuth 2.0 client</li>
             <li>Add this redirect URI: <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 4 }}>
-              {window.location.origin.includes('localhost')
-                ? 'http://localhost:5000/api/gmail/callback'
-                : 'https://mis-both-p4e5.onrender.com/api/gmail/callback'}
+              {`${SERVER_URL}/api/gmail/callback`}
             </code></li>
             <li>Enable the Gmail API in your Google Cloud project</li>
             <li>Set <code style={{ background: '#f5f5f5', padding: '2px 6px', borderRadius: 4 }}>GMAIL_REDIRECT_URI</code> in your Render backend env vars</li>

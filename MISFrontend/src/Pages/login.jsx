@@ -60,6 +60,12 @@ export default function Login() {
       const statusRes = await axios.get('/api/google-drive/status', { params: { check: 1 } });
       const status = statusRes?.data || {};
 
+      // A trial copy may have no Drive connection, and must not make one.
+      if (status.testMode) {
+        navigate(target, { replace: true });
+        return true;
+      }
+
       if (!status.oauthConfigured || status.configurationRequired) {
         setErrorText('Google Drive is mandatory, but Google OAuth is not configured on the server. Please contact the administrator.');
         return false;
