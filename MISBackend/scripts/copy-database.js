@@ -217,9 +217,15 @@ async function run({ oldUri, newUri, mode = '--plan', runName = '', log = consol
     const left = [...oldNames].filter((name) => !wanted.has(name) && !name.startsWith('system.')).sort();
     log('\nWill NOT copy (stays in the old database):');
     for (const name of left) log(`  ${name.trim().padEnd(24)} ${shown(await oldDb.collection(name).estimatedDocumentCount())}`);
+    const newNames = await listNames(newDb);
+    const known = new Set(collections.map(({ name }) => name));
+    log('\nIn the new database now:');
+    for (const name of [...newNames].sort()) {
+      if (name.startsWith('system.')) continue;
+      log(`  ${JSON.stringify(name).padEnd(26)} ${shown(await newDb.collection(name).countDocuments())}${known.has(name) ? '' : '  (not used by the MIS or the website)'}`);
+    }
     if (mode === '--plan') return { ok: true, left };
 
-    const newNames = await listNames(newDb);
     const ours = newNames.has(MARKER);
     if (runName && ours) {
       const last = await newDb.collection(MARKER).findOne({ _id: 'copy' });
