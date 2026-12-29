@@ -131,6 +131,11 @@ async function copyIndexes(from, to, schemaIndexes, notes) {
       notes.push(`${to.collectionName}: unique rule on ${Object.keys(key).join('+')} is not in the old database; left out`);
       continue;
     }
+    if (options.expireAfterSeconds !== undefined) {
+      // MongoDB would start deleting copied records by itself.
+      notes.push(`${to.collectionName}: automatic deletion by ${Object.keys(key).join('+')} is not in the old database; left out`);
+      continue;
+    }
     const { background: _background, ...rest } = options;
     await to.createIndex(key, rest);
     present.add(keyOf(key));

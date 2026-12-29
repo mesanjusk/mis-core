@@ -184,3 +184,15 @@ test('an empty collection made by Atlas is no obstacle, one with records is', as
   await newDb.collection('other_app').drop();
   expect((await go('--recopy')).ok).toBe(true);
 });
+
+test('never adds an index that would delete copied records by itself', async () => {
+  await oldDb.collection('public_invoices').insertOne({ shareToken: 'a', expiresAt: new Date(0) });
+  await oldDb.collection('whatsappPendingInputs').insertOne({ expiresAt: new Date(0) });
+  expect((await go('--copy')).ok).toBe(true);
+  for (const { name } of await newDb.listCollections().toArray()) {
+    const indexes = await newDb.collection(name).indexes();
+    expect(indexes.filter((index) => index.expireAfterSeconds !== undefined)).toEqual([]);
+  }
+  expect(require('../../src/repositories/publicInvoice').schema.indexes()
+    .some(([, options]) => options.expireAfterSeconds !== undefined)).toBe(false);
+});

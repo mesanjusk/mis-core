@@ -61,9 +61,7 @@ const publicInvoiceSchema = new mongoose.Schema(
   { timestamps: true, collection: 'public_invoices' }
 );
 
-// Expired links are refused by the read route regardless; this only sweeps the
-// rows away afterwards. Needs creating on a deployed database — production runs
-// with autoIndex off (see scripts/create-accounting-indexes.js).
-publicInvoiceSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Expired links are refused by the read route. The rows are kept on purpose:
+// statements and vendor payables read them, so no index may delete them.
 
 module.exports = mongoose.model('PublicInvoice', publicInvoiceSchema);
