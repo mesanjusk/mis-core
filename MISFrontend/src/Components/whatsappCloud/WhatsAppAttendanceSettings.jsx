@@ -124,7 +124,7 @@ export default function WhatsAppAttendanceSettings() {
 
   return (
     <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
-      <Stack spacing={2.5}>
+      <Stack useFlexGap spacing={2.5}>
         <Box>
           <Typography variant="h6" fontWeight={700}>
             WhatsApp attendance automation
@@ -234,7 +234,7 @@ export default function WhatsAppAttendanceSettings() {
         <Stack spacing={2}>
           {(form.commands || []).map((command, index) => (
             <Paper key={`${command.key || 'command'}-${index}`} variant="outlined" sx={{ p: 2, borderRadius: 2.5 }}>
-              <Stack spacing={1.5}>
+              <Stack useFlexGap spacing={1.5}>
                 <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
                   <TextField
                     label="Key"

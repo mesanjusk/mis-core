@@ -183,7 +183,7 @@ export default function OpeningBalanceUpload() {
 
   return (
     <Box sx={{ p: { xs: 1, md: 2 }, maxWidth: 1100, mx: 'auto' }}>
-      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} sx={{ mb: 2, '& .MuiButton-root': { whiteSpace: 'nowrap', flexShrink: 0 } }}>
         <Box>
           <Typography variant="h5" fontWeight={900}>Opening Balance Upload</Typography>
           <Typography variant="body2" color="text.secondary">

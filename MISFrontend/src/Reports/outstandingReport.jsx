@@ -286,10 +286,11 @@ const OutstandingReport = () => {
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           spacing={1}
+          useFlexGap
           alignItems={{ xs: 'stretch', sm: 'center' }}
-          sx={{ mb: 1.5 }}
+          sx={{ flexWrap: 'wrap', mb: 1.5 }}
         >
-          <Box sx={{ flex: 1, minWidth: 0 }}>
+          <Box sx={{ flex: { xs: '0 0 auto', sm: '1 1 240px' }, minWidth: 0 }}>
             <Typography variant="h5" fontWeight={900} noWrap>Outstanding</Typography>
             <Typography variant="body2" color="text.secondary">
               {rangeLabel} · {totals.partyCount} part{totals.partyCount === 1 ? 'y' : 'ies'}

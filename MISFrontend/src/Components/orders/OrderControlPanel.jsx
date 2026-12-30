@@ -595,7 +595,7 @@ export default function OrderControlPanel({
       <Dialog open={dialog === 'vendor'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
         <DialogTitle>Assign Vendor</DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
+          <Stack useFlexGap spacing={1.5} sx={{ mt: 1 }}>
             <TextField label="Vendor" select value={vendorForm.vendorId} onChange={(e) => {
               const vendor = vendors.find((item) => item.Vendor_uuid === e.target.value);
               setVendorForm((p) => ({ ...p, vendorId: e.target.value, vendorName: vendor?.Vendor_name || '' }));

@@ -302,7 +302,7 @@ export default function VendorPage() {
           ) : null}
 
           {tab === 'vendors' ? (
-            <Stack spacing={2}>
+            <Stack useFlexGap spacing={2}>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="subtitle1" fontWeight={700}>Vendor master setup</Typography>
                 <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => { setEditingVendorUuid(''); setVendorForm(vendorFormInitial); setOpenVendorDialog(true); }}>
@@ -323,7 +323,7 @@ export default function VendorPage() {
                           {(vendor.Vendor_groups || []).map((g) => <Chip key={g} size="small" variant="outlined" label={g} />)}
                           <Chip size="small" label={vendor.Raw_material_capable ? 'Raw Material' : 'Jobwork'} />
                         </Stack>
-                        {vendor.source === 'customer' ? <Typography variant="caption" color="text.secondary">Kept in the customer list; edit or delete it there.</Typography> : <><Button
+                        {vendor.source === 'customer' ? <Typography variant="caption" color="text.secondary">Kept in the customer list; edit or delete it there.</Typography> : <Stack direction="row" spacing={1}><Button
                           size="small"
                           onClick={() => {
                             setEditingVendorUuid(vendor.Vendor_uuid);
@@ -348,7 +348,7 @@ export default function VendorPage() {
                         >
                           Edit
                         </Button>
-                        <Button size="small" color="error" onClick={() => handleVendorDelete(vendor)}>Delete</Button></>}
+                        <Button size="small" color="error" onClick={() => handleVendorDelete(vendor)}>Delete</Button></Stack>}
                       </Stack>
                     </Paper>
                   </Grid>
@@ -398,7 +398,7 @@ export default function VendorPage() {
           ) : null}
 
           {tab === 'jobs' ? (
-            <Stack spacing={2}>
+            <Stack useFlexGap spacing={2}>
               <Stack direction="row" justifyContent="space-between" alignItems="center">
                 <Typography variant="subtitle1" fontWeight={700}>Production jobs</Typography>
                 <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => { setJobForm(jobFormInitial); setOpenJobDialog(true); }}>
@@ -491,7 +491,7 @@ export default function VendorPage() {
       <Dialog open={openJobDialog} onClose={() => setOpenJobDialog(false)} maxWidth="lg" fullWidth>
         <DialogTitle>Create production job</DialogTitle>
         <DialogContent>
-          <Stack spacing={2} sx={{ mt: 0.5 }}>
+          <Stack useFlexGap spacing={2} sx={{ mt: 0.5 }}>
             <Grid container spacing={2}>
               <Grid item xs={12} md={4}><TextField select fullWidth label="Vendor" value={jobForm.vendor_uuid} onChange={(e) => setJobForm((prev) => ({ ...prev, vendor_uuid: e.target.value }))}>{vendors.map((vendor) => <MenuItem key={vendor.Vendor_uuid} value={vendor.Vendor_uuid}>{vendor.Vendor_name}</MenuItem>)}</TextField></Grid>
               <Grid item xs={12} md={4}><TextField select fullWidth label="Job type" value={jobForm.job_type} onChange={(e) => setJobForm((prev) => ({ ...prev, job_type: e.target.value }))}><MenuItem value="printing">Printing</MenuItem><MenuItem value="lamination">Lamination</MenuItem><MenuItem value="cutting">Cutting</MenuItem><MenuItem value="packing">Packing</MenuItem><MenuItem value="purchase">Purchase</MenuItem><MenuItem value="manual">Manual</MenuItem></TextField></Grid>

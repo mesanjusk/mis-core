@@ -35,6 +35,12 @@ export default {
       fontFamily: {
         sans: ["Inter", "Roboto", "sans-serif"],
       },
+      // Same corners as the MUI fields and buttons (src/theme.js).
+      borderRadius: {
+        DEFAULT: "8px",
+        md: "8px",
+        lg: "9px",
+      },
       boxShadow: {
         card: "0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)",
       },

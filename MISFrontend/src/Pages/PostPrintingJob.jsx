@@ -440,7 +440,7 @@ export default function PostPrintingJob() {
         {tab === 1 && (
           <Paper variant="outlined" sx={{ p: 2, mt: 1.5, borderRadius: 3 }}>
             <Typography variant="subtitle1" fontWeight={900} sx={{ mb: 1.5 }}>Create Post-Printing Job</Typography>
-            <Stack spacing={1.5}>
+            <Stack useFlexGap spacing={1.5}>
               <Grid container spacing={1.5}>
                 <Grid item xs={12} sm={6}>
                   <TextField

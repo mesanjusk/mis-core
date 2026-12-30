@@ -42,6 +42,7 @@ const caption = {
 };
 
 const th = {
+  background: INK, // the app gives every th a pale background
   padding: "6px 7px",
   fontSize: 8.5,
   fontWeight: 700,

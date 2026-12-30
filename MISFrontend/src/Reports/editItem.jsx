@@ -1,12 +1,14 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import toast from 'react-hot-toast';
+import { MenuItem, Stack, TextField } from '@mui/material';
 import axios from '../apiClient.js';
 import { ItemDesignsButton } from '../Components/itemDesigns/ItemDesignsDialog';
 import { useListNames } from '../utils/masterLists';
 import ItemWorkSteps from '../Components/orders/ItemWorkSteps';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
+import EditFormDialog, { FieldRow } from '../Components/ui/EditFormDialog';
 
-const box = 'mt-1 block w-full rounded-lg border border-gray-300 bg-white px-2 py-1.5';
 const NUMBERS = ['defaultPurchaseRate', 'defaultSaleRate', 'reorderLevel'];
 // field, label, choices, usual value
 const DETAILS = [
@@ -28,6 +30,7 @@ export default function EditItem({ itemId, closeModal }) {
     });
     const units = useListNames('units');
     const [item, setItem] = useState(null);
+    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         axios.get("/api/itemgroup/GetItemgroupList")
@@ -72,6 +75,7 @@ export default function EditItem({ itemId, closeModal }) {
         const usual = Object.fromEntries(DETAILS.map(([k, , , v]) => [k, v]));
         const changed = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, NUMBERS.includes(k) ? Number(v) || 0 : v]).filter(([k, v]) => v !== (item?.[k] ?? usual[k] ?? '')));
         if (!Object.keys(changed).length) { closeModal(); return; }
+        setSaving(true);
         axios.put(`/api/items/update/${itemId}`, changed)
         .then(res => {
             if (res.data.success) {
@@ -83,58 +87,42 @@ export default function EditItem({ itemId, closeModal }) {
             console.error('Error updating item:', err);
             if (err?.response?.data?.pendingApproval) closeModal();
             else toast.error(err?.response?.data?.message || 'Failed to update item.');
-        });
+        })
+        .finally(() => setSaving(false));
     };
 
-    return (
-        <div className="bg-white-100">
-            <h2 className="text-xl font-bold mb-4">Edit Item</h2>
-            <form onSubmit={handleSaveChanges}>
-            <div className="self-start bg-white p-2 w-100 mb-2 rounded-lg">
-                <label>Item Name</label>
-                <br></br>
-                <input
-                       className={box}
-                       type="text"
-                        value={values.Item_name}
-                      onChange={(e) => setValues({ ...values, Item_name: e.target.value })}
-                      required
-                />
+    const set = (k) => (e) => setValues({ ...values, [k]: e.target.value });
+    const groups = [...new Set([values.Item_group, ...groupOptions])].filter(Boolean);
+    const choicesFor = (k, kind) => {
+        const list = kind === 'units' ? units.map((u) => [u, u]) : kind;
+        // A saved value outside the list stays selectable, so opening the item never changes it.
+        return values[k] && !list.some(([v]) => v === values[k]) ? [[values[k], values[k]], ...list] : list;
+    };
+    const finished = item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item';
 
-                 <br></br>
-                <label>Item Group</label>
-                <br></br>
-                <select
-                    className={box}
-                    value={values.Item_group}
-                    onChange={(e) => setValues({ ...values, Item_group: e.target.value })}
-                    required
-                >
-                    {groupOptions.map((group, index) => (
-                        <option key={index} value={group}>
-                            {group}
-                        </option>
-                    ))}
-                </select>
-                <br></br>
-                <div className="grid grid-cols-2 gap-2 my-2">
-                    {DETAILS.map(([k, label, kind]) => (
-                        <label key={k} className={k === 'description' ? 'col-span-2' : ''}>{label}
-                            {kind ? (
-                                <select className={box} value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })}>
-                                    {(kind === 'units' ? [...new Set([values.unit, ...units])].filter(Boolean).map((u) => [u, u]) : kind).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-                                </select>
-                            ) : <input className={box} type={NUMBERS.includes(k) ? 'number' : 'text'} min="0" step="any" value={values[k]} onChange={(e) => setValues({ ...values, [k]: e.target.value })} />}
-                        </label>
-                    ))}
-                </div>
-                {item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item' && <ItemDesignsButton itemUuid={item.Item_uuid} itemName={item.Item_name} />}
+    return (
+        <EditFormDialog title="Edit Item" subtitle={item?.Item_name} onClose={closeModal} onSubmit={handleSaveChanges} busy={saving}>
+            <TextField size="small" label="Item Name" required value={values.Item_name} onChange={set('Item_name')} />
+            <TextField select size="small" label="Item Group" required value={values.Item_group} onChange={set('Item_group')}>
+                {groups.map((group) => <MenuItem key={group} value={group}>{group}</MenuItem>)}
+            </TextField>
+            <FieldRow>
+                {DETAILS.filter(([k]) => k !== 'description').map(([k, label, kind]) => (kind ? (
+                    <TextField key={k} select size="small" label={label} value={values[k]} onChange={set(k)}>
+                        {choicesFor(k, kind).map(([v, text]) => <MenuItem key={v} value={v}>{text}</MenuItem>)}
+                    </TextField>
+                ) : (
+                    <TextField key={k} size="small" label={label} type="number" inputProps={{ min: 0, step: 'any' }} value={values[k]} onChange={set(k)} />
+                )))}
+            </FieldRow>
+            <TextField size="small" label="Description" value={values.description} onChange={set('description')} />
+            <Stack spacing={1} alignItems="flex-start">
+                {finished && <ItemDesignsButton itemUuid={item.Item_uuid} itemName={item.Item_name} />}
                 <ItemPricesButton itemId={itemId} />
-                {item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item' && <ItemWorkSteps key={item.Item_uuid} item={item} />}
-                <button type="submit" className="mt-3 mr-2 rounded-lg bg-gray-900 px-4 py-2 font-semibold text-white">Save Changes</button>
-                    <button type="button" className="mt-3 rounded-lg border border-gray-300 px-4 py-2 font-semibold" onClick={closeModal}>Cancel</button>
-                </div>
-            </form>
-        </div>
+            </Stack>
+            {finished && <ItemWorkSteps key={item.Item_uuid} item={item} />}
+        </EditFormDialog>
     );
 }
+
+EditItem.propTypes = { itemId: PropTypes.string, closeModal: PropTypes.func.isRequired };

@@ -3,6 +3,8 @@
 // ✅ react-hot-toast
 // ✅ keeps your caching + invoice flow
 
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import DeleteOutlineRoundedIcon from "@mui/icons-material/DeleteOutlineRounded";
 import { useEffect, useState, useCallback, useRef, lazy, Suspense, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import axios from "../apiClient.js";
@@ -492,9 +494,9 @@ export default function UpdateDelivery({
       flushPendingNotify();
       onClose?.();
     }}
-    className="absolute top-0 right-0 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:text-red-600 hover:bg-red-50"
+    className="absolute top-0 right-0 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-gray-600 hover:bg-gray-50"
   >
-    <span className="text-lg leading-none">×</span>
+    <CloseRoundedIcon fontSize="small" />
   </button>
 </div>
 
@@ -533,9 +535,10 @@ export default function UpdateDelivery({
               const priced = pricedInfo(item);
               const locked = rateLocked(item, canChangeRate);
               return (
-              <div key={item._key || index} className="grid grid-cols-1 md:grid-cols-6 gap-2 items-center">
+              <div key={item._key || index} className="grid grid-cols-[1fr_1fr_1fr_40px] md:grid-cols-6 gap-2 items-end">
                 <Select
-                  className="md:col-span-2"
+                  className="col-span-full md:col-span-2"
+                  aria-label="Item"
                   options={selectOptions}
                   value={item.Item ? { label: item.Item, value: item.Item } : null}
                   onChange={(opt) => handleItemChange(index, "Item", opt?.value || "")}
@@ -543,14 +546,19 @@ export default function UpdateDelivery({
                   isDisabled={loadingLists}
                 />
 
+                <label>
+                  <span className="mb-1 block text-xs text-gray-500">Qty</span>
                 <input
                   type="number"
                   placeholder="Qty"
                   value={item.Quantity || ""}
                   onChange={(e) => handleItemChange(index, "Quantity", e.target.value)}
-                  className="border p-2 rounded"
+                  className="w-full border p-2 rounded"
                 />
+                </label>
 
+                <label>
+                  <span className="mb-1 block text-xs text-gray-500">Rate</span>
                 <input
                   type="number"
                   placeholder="Rate"
@@ -559,11 +567,13 @@ export default function UpdateDelivery({
                   onChange={(e) => handleItemChange(index, "Rate", e.target.value)}
                   readOnly={locked}
                   title={locked ? "Rate from the item's price list. Only admins can change it." : undefined}
-                  className={`border p-2 rounded ${locked ? "bg-gray-100 text-gray-600" : ""}`}
+                  className={`w-full border p-2 rounded ${locked ? "bg-gray-100 text-gray-600" : ""}`}
                 />
+                </label>
 
-                <div className="border p-2 bg-gray-100 rounded text-gray-700 font-semibold">
-                  ₹{Number(item.Amount || 0).toLocaleString("en-IN")}
+                <div>
+                  <span className="mb-1 block text-xs text-gray-500">Amount</span>
+                  <div className="border p-2 bg-gray-100 rounded text-gray-700 font-semibold">₹{Number(item.Amount || 0).toLocaleString("en-IN")}</div>
                 </div>
 
                 <button
@@ -573,11 +583,11 @@ export default function UpdateDelivery({
                   className="flex items-center justify-center h-10 w-10 rounded border border-red-200 text-red-500 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed"
                   title="Delete row"
                 >
-                  🗑
+                  <DeleteOutlineRoundedIcon fontSize="small" />
                 </button>
 
                 {priced && (
-                  <div className="md:col-span-6">
+                  <div className="col-span-full">
                     <LinePriceChoices
                       itemUuid={priced.itemUuid}
                       info={priced}
@@ -611,7 +621,7 @@ export default function UpdateDelivery({
                   placeholder="Remark (this line)"
                   value={item.Remark || ""}
                   onChange={(e) => handleItemChange(index, "Remark", e.target.value)}
-                  className="md:col-span-6 border p-2 rounded"
+                  className="col-span-full border p-2 rounded"
                 />
               </div>
               );
@@ -621,7 +631,7 @@ export default function UpdateDelivery({
               <button
                 type="button"
                 onClick={addNewItem}
-                className="bg-blue-500 text-white px-3 py-1 rounded"
+                className="border border-blue-300 text-blue-700 font-semibold text-sm px-3 py-2 rounded hover:bg-blue-50 disabled:opacity-50"
                 disabled={loadingLists}
               >
                 + Add Item
@@ -630,7 +640,7 @@ export default function UpdateDelivery({
               <button
                 type="button"
                 onClick={sortLinesAZ}
-                className="bg-gray-100 border px-3 py-1 rounded hover:bg-gray-200"
+                className="border border-gray-300 text-gray-700 font-semibold text-sm px-3 py-2 rounded hover:bg-gray-50 disabled:opacity-50"
                 disabled={items.length < 2}
               >
                 Sort A→Z
@@ -675,7 +685,7 @@ export default function UpdateDelivery({
                     className="text-red-500 hover:text-red-700 text-lg leading-none"
                     title="Remove"
                   >
-                    🗑
+                    <DeleteOutlineRoundedIcon fontSize="small" />
                   </button>
                 </div>
               ))}
@@ -695,7 +705,7 @@ export default function UpdateDelivery({
             <button
               type="submit"
               disabled={isSubmitting || loadingLists}
-              className={`py-2 rounded text-white ${
+              className={`py-2.5 rounded font-semibold text-white ${
                 isSubmitting || loadingLists
                   ? "bg-gray-400 cursor-not-allowed"
                   : "bg-blue-600 hover:bg-blue-700"

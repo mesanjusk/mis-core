@@ -1,5 +1,5 @@
 @tailwind base;
-@tailwind Components;
+@tailwind components;
 @tailwind utilities;
 
 :root {
@@ -47,6 +47,45 @@ input,
 select,
 textarea {
   font-family: inherit;
+}
+
+/* Hand-written fields look like the MUI ones. :where() keeps the specificity at
+   zero, so any class on a field still wins. */
+:where(select:not([class*='Mui'])) {
+  background-color: #fff;
+  color: var(--crm-text);
+  border-color: var(--crm-border);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [class*='Mui'], [role='combobox']), textarea:not([class*='Mui']), select:not([class*='Mui'])):focus {
+  outline: 2px solid rgba(43, 120, 184, 0.35);
+  outline-offset: 0;
+}
+
+:where(input[type='checkbox'], input[type='radio']) {
+  accent-color: var(--crm-primary);
+}
+
+/* Everything may shrink (min-width: 0 above), but not these: beside a long label
+   they were squeezed to a dot. */
+.MuiCheckbox-root,
+.MuiRadio-root,
+.MuiSwitch-root,
+.MuiAlert-icon,
+.MuiSvgIcon-root {
+  flex-shrink: 0;
+}
+
+input[type='file']::file-selector-button {
+  margin-right: 10px;
+  padding: 4px 12px;
+  border: 1px solid var(--crm-border);
+  border-radius: 8px;
+  background: var(--crm-bg-soft);
+  color: var(--crm-primary-dark);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 a {

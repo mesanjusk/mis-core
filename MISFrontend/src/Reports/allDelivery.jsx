@@ -731,7 +731,10 @@ export default function AllDelivery() {
     setEditOpen(false);
     if (!orderUpdateOpen) setSelectedOrder(null);
   };
-  const closeOrderUpdateModal = () => setOrderUpdateOpen(false);
+  const closeOrderUpdateModal = () => {
+    setOrderUpdateOpen(false);
+    if (!editOpen) setSelectedOrder(null);
+  };
 
   const selectedLabel = selectedDate ? fmtDate(selectedDate) : "All Dates";
 
@@ -818,10 +821,11 @@ export default function AllDelivery() {
           <Stack
             direction={{ xs: "column", sm: "row" }}
             spacing={1}
+          useFlexGap
             alignItems={{ xs: "stretch", sm: "center" }}
-            sx={{ mb: 1.5 }}
+            sx={{ flexWrap: 'wrap', mb: 1.5 }}
           >
-            <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Box sx={{ flex: { xs: '0 0 auto', sm: '1 1 240px' }, minWidth: 0 }}>
               <Typography variant="h5" fontWeight={900} noWrap>
                 Delivered Orders
               </Typography>
@@ -955,7 +959,7 @@ export default function AllDelivery() {
               No delivered orders found{selectedDate ? ` for ${fmtDate(selectedDate)}` : ""}.
             </Typography>
           ) : (
-            <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems={{ xs: "stretch", lg: "flex-start" }}>
+            <Stack direction={{ xs: "column", xl: "row" }} spacing={2} alignItems={{ xs: "stretch", xl: "flex-start" }}>
               {/* ── Section 1: Deliveries (IN) ── */}
               <Paper variant="outlined" sx={{ borderRadius: 3, flex: 1, minWidth: 0 }}>
                 <Stack
@@ -1624,37 +1628,22 @@ export default function AllDelivery() {
       )}
 
       <CustomerAccountDialog order={customerOrder} onClose={() => setCustomerOrder(null)} onSaved={(data, order) => { setCustomers(prev => ({ ...prev, [data.patch.Customer_uuid]: data.customerName })); upsertOrderPatch(order.orderId, data.patch); }} />
-      {/* OrderUpdate modal */}
-      <Dialog
-        open={orderUpdateOpen}
-        onClose={closeOrderUpdateModal}
-        fullWidth
-        maxWidth="xl"
-        TransitionProps={{
-          onExited: () => { if (!editOpen) setSelectedOrder(null); },
-        }}
-      >
-        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          Order Details
-          <Box sx={{ flex: 1 }} />
-          <IconButton onClick={closeOrderUpdateModal}><CloseIcon /></IconButton>
-        </DialogTitle>
-        <DialogContent dividers>
-          <OrderUpdate
-            order={selectedOrder || {}}
-            onClose={closeOrderUpdateModal}
-            onOrderPatched={(id, patch) => upsertOrderPatch(id, patch)}
-            onOrderReplaced={(full) => upsertOrderReplace(full)}
-          />
-        </DialogContent>
-      </Dialog>
+      {/* OrderUpdate draws its own popup */}
+      {orderUpdateOpen && (
+        <OrderUpdate
+          order={selectedOrder || {}}
+          onClose={closeOrderUpdateModal}
+          onOrderPatched={(id, patch) => upsertOrderPatch(id, patch)}
+          onOrderReplaced={(full) => upsertOrderReplace(full)}
+        />
+      )}
 
       {/* PO Edit Dialog */}
       <Dialog open={editPOOpen} onClose={() => setEditPOOpen(false)} fullWidth maxWidth="md">
         <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-          PO #{editPO?.PO_Number} — {editPO?.Vendor_name || ""}
+          {["PO", editPO?.PO_Number && `#${editPO.PO_Number}`, editPO?.Vendor_name].filter(Boolean).join(" ")}
           <Box sx={{ flex: 1 }} />
-          <IconButton onClick={() => setEditPOOpen(false)}><CloseIcon /></IconButton>
+          <IconButton aria-label="Close" onClick={() => setEditPOOpen(false)}><CloseIcon /></IconButton>
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
@@ -1843,7 +1832,7 @@ export default function AllDelivery() {
             sx={{ textTransform: "none" }}>
             Cancel
           </Button>
-          <Button variant="contained" color="error" onClick={handleSavePO}
+          <Button variant="contained" onClick={handleSavePO}
             sx={{ borderRadius: 2, textTransform: "none", fontWeight: 700 }}>
             Save PO
           </Button>
