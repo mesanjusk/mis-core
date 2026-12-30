@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
+import { sendAll, shrinkPhoto } from '../../utils/photoUpload';
 import { MAX_FILES, fillNames, groupPhotos, joinWithPrevious, splitGroup } from './manyDesignsModel';
 
 // Add many designs of one product in one go: choose the photos, check which
@@ -70,18 +71,21 @@ export default function ManyDesigns({ itemUuid, cardRef = '', cardPhotos, itemTi
     const todo = fillNames(groups, taken);
     let left = [...todo];
     const start = Math.max(-1, ...existing.map((d) => Number(d.sortOrder) || 0)) + 1;
+    const upload = async (p) => {
+      const body = new FormData();
+      body.append('file', await shrinkPhoto(p.file));
+      const { data } = await api.post('/api/item-designs/uploads?purpose=photo', body);
+      // Kept, so trying again after an error does not upload it twice.
+      p.saved = { url: data.result.url, publicId: data.result.publicId, alt: '' };
+    };
     try {
+      // All photos first, a few at a time. One that fails is tried once more below.
+      await sendAll(todo.flatMap((g) => g.photos).filter((p) => !p.saved), upload, (n, of) => of && setProgress(`Uploading photos: ${n} of ${of} done`));
       for (const group of todo) {
         const files = [];
         for (const p of group.photos) {
           setProgress(`Saving design ${todo.length - left.length + 1} of ${todo.length}${group.photos.length > 1 ? `, photo ${files.length + 1} of ${group.photos.length}` : ''}…`);
-          if (!p.saved) {
-            const body = new FormData();
-            body.append('file', p.file);
-            const { data } = await api.post('/api/item-designs/uploads?purpose=photo', body);
-            // Kept, so trying again after an error does not upload it twice.
-            p.saved = { url: data.result.url, publicId: data.result.publicId, alt: '' };
-          }
+          if (!p.saved) await upload(p);
           files.push({ ...p.saved, kind: files.length ? 'mockup' : 'original' });
         }
         await api.post('/api/item-designs', { itemUuid, ...(cardRef ? { cardRef } : {}), name: group.name, status: publish ? 'published' : 'draft', sortOrder: start + saved.current, photos: files });

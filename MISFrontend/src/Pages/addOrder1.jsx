@@ -1326,27 +1326,6 @@ export default function AddOrder1({ closeModal }) {
                         ))}
                       </TextField>
 
-                      {selectedItemCatalogMap.get(item.Item)?.itemType ? (
-                        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                          <TextField
-                            label="Item Type"
-                            value={selectedItemCatalogMap.get(item.Item)?.itemType || item.itemType || ''}
-                            size="small"
-                            fullWidth
-                            disabled
-                            sx={compactFieldSx}
-                          />
-                          <TextField
-                            label="Execution"
-                            value={selectedItemCatalogMap.get(item.Item)?.executionMode || '-'}
-                            size="small"
-                            fullWidth
-                            disabled
-                            sx={compactFieldSx}
-                          />
-                        </Stack>
-                      ) : null}
-
                       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                         <TextField
                           label="Qty"

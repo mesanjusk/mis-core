@@ -27,9 +27,8 @@ import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient.js';
-import EditItem from './editItem';
 import EditCard from './editCard';
-import AddItem from '../Pages/addItem';
+import ItemWindow from '../Components/items/ItemWindow';
 import { ReportCardGrid, ReportFilterBar, ReportPageShell, ReportTableCard } from '../Components/reports/ReportShell';
 import { EmptyState, LoadingState } from '../Components/ui';
 import useInfiniteScroll from '../hooks/useInfiniteScroll';
@@ -182,9 +181,9 @@ export default function ItemReport() {
       ) : null}
       {!loading && !cardsOnly && hasMore ? <Stack ref={sentinelRef} alignItems="center" sx={{ py: 2 }} aria-label="Loading more items">{loadingMore ? <CircularProgress size={22} /> : null}</Stack> : null}
       {!loading && !cardsOnly && !hasMore && items.length > 0 ? <Typography variant="caption" color="text.secondary" sx={{ display: 'block', textAlign: 'center', py: 2 }}>All {total} items shown</Typography> : null}
-      {showEditModal && <EditItem itemId={selectedItemId} closeModal={() => { setShowEditModal(false); loadItems(); loadWebsite(); }} />}
+      {showEditModal && <ItemWindow itemId={selectedItemId} onClose={() => { setShowEditModal(false); loadItems(); loadWebsite(); }} />}
       <Dialog open={Boolean(editCard)} onClose={() => setEditCard(null)} fullWidth maxWidth="sm"><DialogContent sx={{ p: 1 }}>{editCard && <EditCard card={editCard} closeModal={() => setEditCard(null)} />}</DialogContent></Dialog>
-      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} fullWidth maxWidth="sm"><DialogContent sx={{ p: 1 }}><AddItem closeModal={() => { setShowAddModal(false); loadItems(); loadWebsite(); }} /></DialogContent></Dialog>
+      {showAddModal && <ItemWindow onClose={() => { setShowAddModal(false); loadItems(); loadWebsite(); }} />}
       <Dialog open={showDeleteModal} onClose={() => setShowDeleteModal(false)}><DialogTitle>Delete item</DialogTitle><DialogContent><Typography variant="body2">Delete {selectedItem?.Item_name || 'this item'}?</Typography></DialogContent><DialogActions><Button onClick={() => setShowDeleteModal(false)}>Cancel</Button><Button variant="contained" color="error" onClick={handleDeleteConfirm}>Delete</Button></DialogActions></Dialog>
     </ReportPageShell>
   );
