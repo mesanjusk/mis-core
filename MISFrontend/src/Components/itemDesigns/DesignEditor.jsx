@@ -147,7 +147,7 @@ export default function DesignEditor({ itemUuid, designUuid, cardRef = '', weddi
   const presetSet = isWedding ? FIELD_PRESETS.wedding : FIELD_PRESETS.general;
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <button type="button" className="text-sm font-semibold text-violet-700 hover:underline" onClick={leave}>← Back to designs</button>
@@ -310,7 +310,7 @@ export default function DesignEditor({ itemUuid, designUuid, cardRef = '', weddi
         </div>
       </Section>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-white/95 p-3 backdrop-blur">
+      <div className="sticky bottom-0 z-10 border-t bg-white py-3">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
           <span className="space-x-2">

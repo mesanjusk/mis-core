@@ -5,6 +5,9 @@ import axios from "../apiClient.js";
 import { toast } from "./Toast";
 import InvoicePreview from "./InvoicePreview";
 import ReceiptVoucher from "./ReceiptVoucher";
+import { IconButton } from "@mui/material";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import DocumentButton from "./ui/DocumentButton";
 
 const fmt = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 
@@ -181,12 +184,12 @@ export default function TransactionDocumentModal({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 rounded-t-xl">
           <span className="text-gray-900 font-bold text-base">{headerLabel}</span>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none" aria-label="Close">✕</button>
+          <IconButton size="small" onClick={onClose} aria-label="Close"><CloseRoundedIcon /></IconButton>
         </div>
 
         {/* Body */}
         <div className="p-4 bg-gray-50 min-h-[120px]">
-          {loading && <p className="text-center text-sm text-gray-500 py-8">⏳ Loading document…</p>}
+          {loading && <p className="text-center text-sm text-gray-500 py-8">Loading document…</p>}
 
           {!loading && error && (
             <p className="text-center text-sm text-red-600 py-8">{error}</p>
@@ -236,7 +239,7 @@ export default function TransactionDocumentModal({
           <div className="mx-4 mb-1 flex items-center gap-2 bg-gray-100 rounded-lg px-3 py-2">
             <span className="text-xs text-gray-500 truncate flex-1">{shareUrl}</span>
             <button onClick={handleCopyLink} className="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">
-              {copied ? "✓ Copied" : "Copy"}
+              {copied ? "Copied" : "Copy"}
             </button>
           </div>
         )}
@@ -244,41 +247,36 @@ export default function TransactionDocumentModal({
         {/* Actions */}
         {doc && (
           <div className="px-4 pb-4 pt-2 grid grid-cols-2 gap-2">
-            <button
+            <DocumentButton kind="whatsapp" primary
               onClick={handleWhatsApp}
               disabled={!shareUrl}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-green-600 hover:bg-green-700"}`}
             >
-              🔗 Share on WhatsApp
-            </button>
-            <button
+              Share on WhatsApp
+            </DocumentButton>
+            <DocumentButton kind="copy"
               onClick={handleCopyLink}
               disabled={!shareUrl}
-              className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-indigo-600 hover:bg-indigo-700"}`}
             >
-              {copied ? "✓ Copied!" : "📋 Copy Link"}
-            </button>
-            <button
+              {copied ? "Copied!" : "Copy Link"}
+            </DocumentButton>
+            <DocumentButton kind="print"
               onClick={handlePrint}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700"
             >
-              🖨 Print
-            </button>
-            <button
+              Print
+            </DocumentButton>
+            <DocumentButton kind="download"
               onClick={handleDownloadPDF}
-              className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700"
             >
-              ⬇ Download
-            </button>
+              Download
+            </DocumentButton>
             {doc.cloudinaryUrl && (
-              <a
+              <DocumentButton kind="pdf" component="a" sx={{ gridColumn: "1 / -1" }}
                 href={doc.cloudinaryUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="col-span-2 flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-red-50 hover:bg-red-100 text-red-700"
               >
-                📎 Open shared PDF
-              </a>
+                Open shared PDF
+              </DocumentButton>
             )}
           </div>
         )}

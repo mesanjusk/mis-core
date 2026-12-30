@@ -1,5 +1,8 @@
 // src/Components/TransactionEditModal.jsx
 import { useEffect, useMemo, useState } from "react";
+import PropTypes from "prop-types";
+import { Autocomplete, TextField } from "@mui/material";
+import EditFormDialog, { FieldRow } from "./ui/EditFormDialog";
 
 export default function TransactionEditModal({
   open,
@@ -18,6 +21,8 @@ export default function TransactionEditModal({
     Credit_id: "",
     Debit_id: "",
   }));
+
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open && initialData) {
@@ -59,8 +64,9 @@ export default function TransactionEditModal({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleSave = async () => {
-    if (!canSave) return;
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (!canSave || saving) return;
 
     const payload = {
       Transaction_id: form.Transaction_id,
@@ -72,104 +78,44 @@ export default function TransactionEditModal({
       Debit_id: form.Debit_id,
     };
 
-    await onSave?.(payload);
+    setSaving(true);
+    try { await onSave?.(payload); } finally { setSaving(false); }
   };
 
+  const account = (key, label) => (
+    <Autocomplete
+      size="small"
+      options={dropdownOptions}
+      value={dropdownOptions.find((opt) => opt.uuid === form[key]) || null}
+      onChange={(_event, opt) => handleChange(key, opt?.uuid || "")}
+      getOptionLabel={(opt) => opt?.name || ""}
+      isOptionEqualToValue={(opt, value) => opt.uuid === value.uuid}
+      renderOption={(props, opt) => <li {...props} key={opt.uuid}>{opt.name}</li>}
+      renderInput={(params) => <TextField {...params} label={label} />}
+    />
+  );
+
   return (
-    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] z-[1250] flex items-center justify-center p-2">
-      <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-xl max-h-[95vh] overflow-y-auto">
-        <h3 className="text-lg font-semibold mb-4">Edit Transaction</h3>
-
-        <div className="space-y-4">
-          <div className="text-xs text-gray-500">
-            Txn ID: {form.Transaction_id}
-          </div>
-
-          <label className="block text-sm">
-            Date:
-            <input
-              type="date"
-              value={form.Transaction_date}
-              onChange={(e) =>
-                handleChange("Transaction_date", e.target.value)
-              }
-              className="w-full mt-1 border p-2 rounded"
-            />
-          </label>
-
-          <label className="block text-sm">
-            Amount:
-            <input
-              type="number"
-              value={form.Amount}
-              onChange={(e) => handleChange("Amount", e.target.value)}
-              className="w-full mt-1 border p-2 rounded"
-            />
-          </label>
-
-          <label className="block text-sm">
-            Description:
-            <input
-              type="text"
-              value={form.Description}
-              onChange={(e) => handleChange("Description", e.target.value)}
-              className="w-full mt-1 border p-2 rounded"
-            />
-          </label>
-
-          <label className="block text-sm">
-            Credit Name:
-            <select
-              value={form.Credit_id}
-              onChange={(e) => handleChange("Credit_id", e.target.value)}
-              className="w-full mt-1 border p-2 rounded"
-            >
-              <option value="">Select Account</option>
-              {dropdownOptions.map((opt) => (
-                <option key={opt.uuid} value={opt.uuid}>
-                  {opt.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block text-sm">
-            Debit Name:
-            <select
-              value={form.Debit_id}
-              onChange={(e) => handleChange("Debit_id", e.target.value)}
-              className="w-full mt-1 border p-2 rounded"
-            >
-              <option value="">Select Account</option>
-              {dropdownOptions.map((opt) => (
-                <option key={opt.uuid} value={opt.uuid}>
-                  {opt.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-
-        <div className="mt-6 flex justify-end gap-3">
-          <button className="px-4 py-2 bg-gray-300 rounded" onClick={onClose}>
-            Cancel
-          </button>
-          <button
-            className={`px-4 py-2 rounded ${
-              !canSave
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-blue-600 text-white hover:bg-blue-700"
-            }`}
-            disabled={!canSave}
-            onClick={handleSave}
-          >
-            Save
-          </button>
-        </div>
-      </div>
-    </div>
+    <EditFormDialog title="Edit Transaction" subtitle={`Transaction ${form.Transaction_id}`} onClose={onClose} onSubmit={handleSave} submitLabel="Save" busy={saving} disabled={!canSave}>
+      <FieldRow>
+        <TextField size="small" label="Date" type="date" InputLabelProps={{ shrink: true }} value={form.Transaction_date} onChange={(e) => handleChange("Transaction_date", e.target.value)} />
+        <TextField size="small" label="Amount (₹)" type="number" inputProps={{ step: "any" }} value={form.Amount} onChange={(e) => handleChange("Amount", e.target.value)} />
+      </FieldRow>
+      <TextField size="small" label="Description" value={form.Description} onChange={(e) => handleChange("Description", e.target.value)} />
+      {account("Credit_id", "Credit account")}
+      {account("Debit_id", "Debit account")}
+    </EditFormDialog>
   );
 }
+
+TransactionEditModal.propTypes = {
+  open: PropTypes.bool,
+  onClose: PropTypes.func,
+  onSave: PropTypes.func,
+  initialData: PropTypes.object,
+  customers: PropTypes.array,
+  accountOptions: PropTypes.array,
+};
 
 function normalizeDateInput(date) {
   if (!date) return "";

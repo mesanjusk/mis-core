@@ -1,4 +1,5 @@
 // src/Pages/OrderUpdate.jsx
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import { useState, useEffect, useMemo, useRef } from "react";
 import axios from "../apiClient.js";
 import toast from "react-hot-toast";
@@ -524,15 +525,15 @@ export default function OrderUpdate({
   return (
     <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] z-[1250] flex items-center justify-center overflow-auto p-2">
       {/* Modal container: bounded height + internal scroll */}
-      <div className="bg-white w-full max-w-3xl rounded-xl shadow-xl relative max-h-[90vh] overflow-hidden">
+      <div className="bg-white w-full max-w-3xl rounded-xl shadow-xl relative max-h-[90vh] overflow-hidden flex flex-col">
         {/* ✅ Top-right Close button */}
         <button
           type="button"
           aria-label="Close"
           onClick={onClose}
-          className="absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:text-red-600 hover:bg-red-50 shadow-sm"
+          className="absolute top-3 right-3 z-20 inline-flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:bg-gray-50"
         >
-          <span className="text-lg leading-none">×</span>
+          <CloseRoundedIcon fontSize="small" />
         </button>
 
         {/* Sticky Header */}
@@ -553,7 +554,7 @@ export default function OrderUpdate({
         </div>
 
         {/* Scrollable Body */}
-        <div className="overflow-y-auto px-6 pb-6 pt-4 max-h-[calc(90vh-140px)]">
+        <div className="overflow-y-auto px-6 py-4 min-h-0">
           {order?.website && <div className="mb-4"><WebsiteOrderInfo website={order.website} /></div>}
           <OrderNumbers order={values} onChanged={(updated) => { takeNumbers(updated); onOrderReplaced(updated); }} />
           <StatusTable status={values.Status} />
@@ -664,7 +665,7 @@ export default function OrderUpdate({
               </div>
             )}
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <div className="md:col-span-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
               <p className="text-sm font-medium text-slate-700 mb-2">Linked Tasks</p>
               <ul className="space-y-1 text-xs text-slate-600">
                 {(values?.Steps || []).length ? (
@@ -696,7 +697,7 @@ export default function OrderUpdate({
             </div>
           </div>
 
-          <form onSubmit={handleSaveChanges} className="space-y-4 mt-4">
+          <form id="order-status-form" onSubmit={handleSaveChanges} className="space-y-4 mt-4">
             <div>
               <label className="block font-medium text-gray-700 mb-1">
                 Update Job Status
@@ -780,44 +781,45 @@ export default function OrderUpdate({
                 to the database immediately.
               </p>
             </div>
-
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={!canSubmit || saving}
-                className={`flex-1 text-white font-medium py-2 rounded-lg transition ${
-                  canSubmit && !saving
-                    ? "bg-blue-600 hover:bg-blue-700"
-                    : "bg-gray-300 cursor-not-allowed"
-                }`}
-              >
-                {saving ? "Updating..." : "Update Status"}
-              </button>
-
-              {/* ✅ UpdateDelivery button (disabled if enquiry) */}
-              <button
-                type="button"
-                onClick={() => setShowUpdateDelivery(true)}
-                disabled={isEnquiry}
-                className={`flex-1 font-medium py-2 rounded-lg transition border ${
-                  isEnquiry
-                    ? "border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed"
-                    : "border-blue-300 text-blue-700 hover:bg-blue-50"
-                }`}
-                title={isEnquiry ? "Update Delivery is disabled for enquiries" : "Update Delivery"}
-              >
-                Update Billing
-              </button>
-
-              <button
-                type="button"
-                onClick={openInvoice}
-                className="flex-1 border border-gray-300 hover:border-blue-600 text-gray-700 hover:text-blue-700 font-medium py-2 rounded-lg transition"
-              >
-                Preview Invoice
-              </button>
-            </div>
           </form>
+        </div>
+
+        <div className="flex shrink-0 gap-2 border-t border-gray-200 px-6 py-4">
+          <button
+            type="submit"
+            form="order-status-form"
+            disabled={!canSubmit || saving}
+            className={`flex-1 px-2 text-sm text-white font-semibold py-2.5 rounded-lg transition ${
+              canSubmit && !saving
+                ? "bg-blue-600 hover:bg-blue-700"
+                : "bg-gray-300 cursor-not-allowed"
+            }`}
+          >
+            {saving ? "Updating..." : "Update Status"}
+          </button>
+
+          {/* ✅ UpdateDelivery button (disabled if enquiry) */}
+          <button
+            type="button"
+            onClick={() => setShowUpdateDelivery(true)}
+            disabled={isEnquiry}
+            className={`flex-1 px-2 text-sm font-semibold py-2.5 rounded-lg transition border ${
+              isEnquiry
+                ? "border-gray-200 text-gray-400 bg-gray-50 cursor-not-allowed"
+                : "border-blue-300 text-blue-700 hover:bg-blue-50"
+            }`}
+            title={isEnquiry ? "Update Delivery is disabled for enquiries" : "Update Delivery"}
+          >
+            Update Billing
+          </button>
+
+          <button
+            type="button"
+            onClick={openInvoice}
+            className="flex-1 px-2 text-sm border border-gray-300 hover:border-blue-600 text-gray-700 hover:text-blue-700 font-semibold py-2.5 rounded-lg transition"
+          >
+            Preview Invoice
+          </button>
         </div>
 
         {/* Invoice Modal — it renders the preview itself and owns

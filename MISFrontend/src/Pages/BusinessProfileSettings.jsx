@@ -86,7 +86,7 @@ export default function BusinessProfileSettings() {
               <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 3 }}>
                 <Typography variant="subtitle1" fontWeight={800} gutterBottom>Business Details</Typography>
                 {profileMsg && <Alert severity={profileMsg.severity} sx={{ mb: 2, borderRadius: 2 }}>{profileMsg.text}</Alert>}
-                <Stack spacing={2}>
+                <Stack useFlexGap spacing={2}>
                   <TextField label="Business Name" value={profileForm.name} onChange={(e) => setProfileForm((p) => ({ ...p, name: e.target.value }))} fullWidth size="small" />
                   <TextField label="Address Line 1" value={profileForm.addressLine1} onChange={(e) => setProfileForm((p) => ({ ...p, addressLine1: e.target.value }))} fullWidth size="small" />
                   <TextField label="Address Line 2" value={profileForm.addressLine2} onChange={(e) => setProfileForm((p) => ({ ...p, addressLine2: e.target.value }))} fullWidth size="small" />

@@ -294,11 +294,7 @@ export default function CustomerReport() {
         </ReportCardGrid>
       ) : null}
 
-      <Dialog open={showEditModal} onClose={() => setShowEditModal(false)} fullWidth maxWidth="md">
-        <DialogContent sx={{ p: 1 }}>
-          <EditCustomer customerId={selectedCustomerId} closeModal={() => { setShowEditModal(false); loadCustomers(); }} />
-        </DialogContent>
-      </Dialog>
+      {showEditModal && <EditCustomer customerId={selectedCustomerId} closeModal={() => { setShowEditModal(false); loadCustomers(); }} />}
 
       <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} fullWidth maxWidth="md">
         <DialogContent sx={{ p: 1 }}>

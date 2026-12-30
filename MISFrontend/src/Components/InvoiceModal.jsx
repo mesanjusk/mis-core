@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "../apiClient.js";
 import { toast } from "./Toast";
 import InvoicePreview from "./InvoicePreview";
+import { IconButton } from "@mui/material";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import DocumentButton from "./ui/DocumentButton";
 
 const CLOUDINARY_UPLOAD_URL = "https://api.cloudinary.com/v1_1/dadcprflr/raw/upload";
 const CLOUDINARY_UPLOAD_PRESET = "missk_invoice";
@@ -279,7 +282,7 @@ export default function InvoiceModal({
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 rounded-t-xl">
           <span className="text-gray-900 font-bold text-base">{documentTitle} #{orderNumber}</span>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none">✕</button>
+          <IconButton size="small" onClick={onClose} aria-label="Close"><CloseRoundedIcon /></IconButton>
         </div>
 
         {/* Preview */}
@@ -310,57 +313,52 @@ export default function InvoiceModal({
           <div className="mx-4 mb-1 flex items-center gap-2 bg-gray-100 rounded-lg px-3 py-2">
             <span className="text-xs text-gray-500 truncate flex-1">{shareUrl}</span>
             <button onClick={handleCopyLink} className="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">
-              {copied ? "✓ Copied" : "Copy"}
+              {copied ? "Copied" : "Copy"}
             </button>
           </div>
         )}
 
         {uploading && (
-          <p className="text-center text-xs text-gray-400 py-1">⏳ Preparing invoice…</p>
+          <p className="text-center text-xs text-gray-400 py-1">Preparing invoice…</p>
         )}
 
         {/* Action buttons — kept in view so download / share are never scrolled off */}
         <div className="sticky bottom-0 px-4 pb-4 pt-2 grid grid-cols-2 gap-2 bg-white border-t">
           {/* Row 1 */}
-          <button
+          <DocumentButton kind="whatsapp" primary
             onClick={handleWhatsAppPDF}
             disabled={uploading}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${uploading ? "bg-gray-400" : "bg-green-600 hover:bg-green-700"}`}
           >
-            📎 WhatsApp PDF
-          </button>
+            WhatsApp PDF
+          </DocumentButton>
 
-          <button
+          <DocumentButton kind="share"
             onClick={handleShareLink}
             disabled={!shareUrl}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}
           >
-            🔗 Share Link
-          </button>
+            Share Link
+          </DocumentButton>
 
           {/* Row 2 */}
-          <button
+          <DocumentButton kind="copy"
             onClick={handleCopyLink}
             disabled={!shareUrl}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-indigo-600 hover:bg-indigo-700"}`}
           >
-            {copied ? "✓ Copied!" : "📋 Copy Link"}
-          </button>
+            {copied ? "Copied!" : "Copy Link"}
+          </DocumentButton>
 
           {/* Row 3 */}
-          <button
+          <DocumentButton kind="print"
             onClick={handlePrint}
-            className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700"
           >
-            🖨 Print
-          </button>
+            Print
+          </DocumentButton>
 
-          <button
+          <DocumentButton kind="download"
             onClick={handleDownloadPDF}
-            className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700"
           >
-            ⬇ Download PDF
-          </button>
+            Download PDF
+          </DocumentButton>
         </div>
       </div>
     </div>

@@ -390,7 +390,7 @@ export default function PostPrintingControl({ canAddJobs = false }) {
       <Dialog open={dialog === 'vendor'} onClose={() => setDialog(null)} fullWidth maxWidth="sm">
         <DialogTitle>Assign Contractor</DialogTitle>
         <DialogContent>
-          <Stack spacing={1.5} sx={{ mt: 1 }}>
+          <Stack useFlexGap spacing={1.5} sx={{ mt: 1 }}>
             <TextField label="Contractor" select value={vendorForm.vendorId} onChange={(e) => {
               const vendor = vendors.find((v) => v.Vendor_uuid === e.target.value);
               setVendorForm((p) => ({ ...p, vendorId: e.target.value, vendorName: vendor?.Vendor_name || '' }));

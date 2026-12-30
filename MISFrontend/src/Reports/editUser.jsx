@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
-import { Autocomplete, TextField } from '@mui/material';
+import PropTypes from 'prop-types';
+import toast from 'react-hot-toast';
+import { Autocomplete, MenuItem, TextField } from '@mui/material';
 import axios from '../apiClient.js';
-import { toast, ToastContainer } from '../Components';
+import EditFormDialog, { FieldRow } from '../Components/ui/EditFormDialog';
+import MultiPick from '../Components/ui/MultiPick';
 import { CAPABILITY_LABELS } from '../constants/orderStages';
 
 const CAPABILITY_OPTIONS = Object.keys(CAPABILITY_LABELS);
@@ -10,6 +13,7 @@ export default function EditUser({ userId, closeModal }) {
     const [groupOptions, setGroupOptions] = useState([]);
     const [taskGroupOptions, setTaskGroupOptions] = useState([]);
     const [accounts, setAccounts] = useState([]);
+    const [saving, setSaving] = useState(false);
     const [values, setValues] = useState({
         User_name: '',
         Mobile_number: '',
@@ -74,15 +78,7 @@ export default function EditUser({ userId, closeModal }) {
         }
     }, [userId]);
 
-    const handleTaskGroupChange = (e) => {
-        const selected = Array.from(e.target.selectedOptions, option => option.value);
-        setValues(prev => ({ ...prev, Allowed_Task_Groups: selected }));
-    };
-
-    const handleCapabilitiesChange = (e) => {
-        const selected = Array.from(e.target.selectedOptions, option => option.value);
-        setValues(prev => ({ ...prev, Capabilities: selected }));
-    };
+    const set = (patch) => setValues((prev) => ({ ...prev, ...patch }));
 
     const handleSaveChanges = async (e) => {
         e.preventDefault();
@@ -90,15 +86,16 @@ export default function EditUser({ userId, closeModal }) {
         const phonePattern = /^[6-9]\d{9}$/;
 
         if (!values.User_name || !values.Mobile_number || !values.User_group) {
-            toast.warning("All fields are required");
+            toast.error("Enter the name, mobile number and user group");
             return;
         }
 
         if (!phonePattern.test(values.Mobile_number)) {
-            toast.warning("Enter valid 10-digit mobile number");
+            toast.error("Enter valid 10-digit mobile number");
             return;
         }
 
+        setSaving(true);
         try {
             const res = await axios.put(`/api/users/update/${userId}`, {
                 User_name: values.User_name,
@@ -111,103 +108,52 @@ export default function EditUser({ userId, closeModal }) {
 
             if (res.data.success) {
                 toast.success("User updated successfully!");
-                setTimeout(() => closeModal(), 1500);
+                closeModal();
             } else {
                 toast.error("Update failed");
             }
         } catch (err) {
             console.error(err);
             toast.error("Error updating user");
+        } finally {
+            setSaving(false);
         }
     };
 
+    const groups = [...new Set([values.User_group, ...groupOptions])].filter(Boolean);
+
     return (
-        <div className="bg-white-100">
-            <ToastContainer position="top-center" />
-            <h2 className="text-xl font-bold mb-4">Edit User</h2>
-            <form onSubmit={handleSaveChanges}>
-                <div className="bg-white p-2 w-100 mb-2 rounded-lg">
-                    <label>User Name</label>
-                    <input
-                        type="text"
-                        value={values.User_name}
-                        onChange={(e) => setValues({ ...values, User_name: e.target.value })}
-                        className="form-control"
-                        required
-                    />
-                    <label className="mt-2">Mobile Number</label>
-                    <input
-                        type="text"
-                        value={values.Mobile_number}
-                        onChange={(e) => setValues({ ...values, Mobile_number: e.target.value })}
-                        className="form-control"
-                        required
-                    />
-                    <label className="mt-2">User Group</label>
-                    <select
-                        value={values.User_group}
-                        onChange={(e) => setValues({ ...values, User_group: e.target.value })}
-                        className="form-control"
-                        required
-                    >
-                        <option value="">Select Group</option>
-                        {groupOptions.map((group, index) => (
-                            <option key={index} value={group}>{group}</option>
-                        ))}
-                    </select>
-                    <label className="mt-2">Linked Ledger Account</label>
-                    <Autocomplete
-                        options={accounts}
-                        value={accounts.find((account) => account.Account_uuid === values.AccountID) || null}
-                        onChange={(_event, account) => setValues((prev) => ({ ...prev, AccountID: account?.Account_uuid || '' }))}
-                        getOptionLabel={(account) =>
-                            [account?.Account_name, account?.Account_group].filter(Boolean).join(' — ')
-                        }
-                        isOptionEqualToValue={(option, value) => option.Account_uuid === value.Account_uuid}
-                        renderInput={(params) => (
-                            <TextField
-                                {...params}
-                                size="small"
-                                placeholder="Search account name"
-                                helperText={
-                                    values.AccountID
-                                        ? 'Linked automatically by account UUID.'
-                                        : 'No account mapped yet.'
-                                }
-                            />
-                        )}
-                    />
-
-                    <label className="mt-2">Allowed Task Groups</label>
-                    <select
-                        multiple
-                        value={values.Allowed_Task_Groups}
-                        onChange={handleTaskGroupChange}
-                        className="form-control"
-                    >
-                        {taskGroupOptions.map((task, i) => (
-                            <option key={i} value={task}>{task}</option>
-                        ))}
-                    </select>
-                    <small className="text-muted">Hold Ctrl (Cmd on Mac) to select multiple</small>
-
-                    <label className="mt-2">Works On (Stages)</label>
-                    <select
-                        multiple
-                        value={values.Capabilities}
-                        onChange={handleCapabilitiesChange}
-                        className="form-control"
-                    >
-                        {CAPABILITY_OPTIONS.map((key) => (
-                            <option key={key} value={key}>{CAPABILITY_LABELS[key]}</option>
-                        ))}
-                    </select>
-                    <small className="text-muted">Filters this person into the stage-wise assign menu. Leave empty to show them on every stage.</small>
-
-                    <button type="submit" className="btn btn-primary mt-3 w-100">Save Changes</button>
-                    <button type="button" className="btn btn-secondary mt-2 w-100" onClick={closeModal}>Cancel</button>
-                </div>
-            </form>
-        </div>
+        <EditFormDialog title="Edit User" subtitle={values.User_name} onClose={closeModal} onSubmit={handleSaveChanges} busy={saving}>
+            <FieldRow>
+                <TextField size="small" label="User Name" required value={values.User_name} onChange={(e) => set({ User_name: e.target.value })} />
+                <TextField size="small" label="Mobile Number" required inputProps={{ inputMode: 'numeric' }} value={values.Mobile_number} onChange={(e) => set({ Mobile_number: e.target.value })} />
+            </FieldRow>
+            <TextField select size="small" label="User Group" required value={values.User_group} onChange={(e) => set({ User_group: e.target.value })}>
+                {groups.map((group) => <MenuItem key={group} value={group}>{group}</MenuItem>)}
+            </TextField>
+            <Autocomplete
+                size="small"
+                options={accounts}
+                value={accounts.find((account) => account.Account_uuid === values.AccountID) || null}
+                onChange={(_event, account) => set({ AccountID: account?.Account_uuid || '' })}
+                getOptionLabel={(account) => [account?.Account_name, account?.Account_group].filter(Boolean).join(' — ')}
+                isOptionEqualToValue={(option, value) => option.Account_uuid === value.Account_uuid}
+                renderOption={(props, account) => <li {...props} key={account.Account_uuid}>{[account.Account_name, account.Account_group].filter(Boolean).join(' — ')}</li>}
+                renderInput={(params) => (
+                    <TextField {...params} label="Linked Ledger Account" helperText={values.AccountID ? 'Linked to this staff member.' : 'No account linked yet.'} />
+                )}
+            />
+            <MultiPick label="Allowed Task Groups" options={taskGroupOptions} value={values.Allowed_Task_Groups} onChange={(next) => set({ Allowed_Task_Groups: next })} />
+            <MultiPick
+                label="Works On (Stages)"
+                options={CAPABILITY_OPTIONS}
+                labels={CAPABILITY_LABELS}
+                value={values.Capabilities}
+                onChange={(next) => set({ Capabilities: next })}
+                helperText="Shows this person in the assign menu for these stages. Leave empty to show them on every stage."
+            />
+        </EditFormDialog>
     );
 }
+
+EditUser.propTypes = { userId: PropTypes.string, closeModal: PropTypes.func.isRequired };

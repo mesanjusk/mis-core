@@ -277,7 +277,7 @@ export default function AllTransaction5() {
   };
 
   return (
-    <div className="pt-16 pb-24 px-4">
+    <div className="pt-4 pb-24 px-4">
 
       {/* ── Header ── */}
       <div className="flex justify-between items-center mb-4 flex-wrap gap-2">

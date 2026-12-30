@@ -3,6 +3,9 @@ import axios from "../apiClient.js";
 import { toast } from "./Toast";
 import AccountStatement from "./AccountStatement";
 import { buildStatementPdf, statementFileName, svgToPngDataUrl } from "../utils/statementPdf";
+import { IconButton } from "@mui/material";
+import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
+import DocumentButton from "./ui/DocumentButton";
 
 const fmt = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2 });
 
@@ -161,7 +164,7 @@ export default function StatementModal({ open, onClose, statement, partyMobile =
               {statement.periodFrom || "Beginning"} to {statement.periodTo || "Till date"} · {statement.rows?.length || 0} entries
             </div>
           </div>
-          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none" aria-label="Close">✕</button>
+          <IconButton size="small" onClick={onClose} aria-label="Close"><CloseRoundedIcon /></IconButton>
         </div>
 
         {/* A4 preview */}
@@ -182,13 +185,13 @@ export default function StatementModal({ open, onClose, statement, partyMobile =
 
         {/* Share link */}
         <div className="mx-4 mt-2 flex items-center gap-2 bg-gray-100 rounded-lg px-3 py-2 min-h-[38px]">
-          {saving && <span className="text-xs text-gray-500">⏳ Preparing the share link…</span>}
+          {saving && <span className="text-xs text-gray-500">Preparing the share link…</span>}
           {!saving && error && <span className="text-xs text-red-600 flex-1">{error}</span>}
           {!saving && !error && shareUrl && (
             <>
               <span className="text-xs text-gray-500 truncate flex-1">{shareUrl}</span>
               <button onClick={handleCopyLink} className="text-xs font-semibold text-blue-600 hover:text-blue-800 whitespace-nowrap">
-                {copied ? "✓ Copied" : "Copy"}
+                {copied ? "Copied" : "Copy"}
               </button>
             </>
           )}
@@ -196,33 +199,29 @@ export default function StatementModal({ open, onClose, statement, partyMobile =
 
         {/* Actions */}
         <div className="px-4 pb-4 pt-2 grid grid-cols-2 gap-2">
-          <button
+          <DocumentButton kind="whatsapp" primary
             onClick={handleWhatsApp}
             disabled={!shareUrl}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-green-600 hover:bg-green-700"}`}
           >
-            🔗 Share on WhatsApp
-          </button>
-          <button
+            Share on WhatsApp
+          </DocumentButton>
+          <DocumentButton kind="copy"
             onClick={handleCopyLink}
             disabled={!shareUrl}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-indigo-600 hover:bg-indigo-700"}`}
           >
-            {copied ? "✓ Copied!" : "📋 Copy Link"}
-          </button>
-          <button
+            {copied ? "Copied!" : "Copy Link"}
+          </DocumentButton>
+          <DocumentButton kind="print"
             onClick={handlePrint}
-            className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700"
           >
-            🖨 Print
-          </button>
-          <button
+            Print
+          </DocumentButton>
+          <DocumentButton kind="download"
             onClick={handleDownloadPDF}
             disabled={building}
-            className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 disabled:opacity-60"
           >
-            {building ? "⏳ Building PDF…" : "⬇ Download PDF"}
-          </button>
+            {building ? "Building PDF…" : "Download PDF"}
+          </DocumentButton>
         </div>
       </div>
     </div>

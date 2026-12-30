@@ -802,14 +802,14 @@ export default function BankReconciliation() {
 
       {/* ---- RIGHT panel ---- */}
       <Box sx={{ flex: 1, minWidth: 0 }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
-          <Box>
+        <Stack direction={{ xs: 'column', lg: 'row' }} spacing={1.5} justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
+          <Box sx={{ flex: 1 }}>
             <Typography variant="h5" fontWeight={900}>Bank Reconciliation</Typography>
             <Typography variant="body2" color="text.secondary">
               Upload SBI bank statement (PDF, CSV, or notepad TXT) — auto-matched against diary bank entries
             </Typography>
           </Box>
-          <Stack alignItems="flex-end" spacing={0.5}>
+          <Stack alignItems={{ xs: 'flex-start', lg: 'flex-end' }} spacing={0.5}>
             <Button
               variant="outlined"
               size="small"
@@ -831,6 +831,7 @@ export default function BankReconciliation() {
             variant="outlined"
             size="small"
             onClick={() => navigate(ROUTES.DAY_BOOK)}
+            sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}
           >
             View Day Book
           </Button>
