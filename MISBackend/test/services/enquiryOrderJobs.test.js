@@ -179,3 +179,26 @@ test("the dashboard follows enquiry to payment and says who did the work", async
   expect(s.team.map((t) => t.name)).toEqual(["Asha"]);
   expect((await flowSummary({ accounts: false })).collect).toBeNull();
 });
+
+test("every vendor bill is posted, not only the first", async () => {
+  const VendorLedger = require("../../src/repositories/vendorLedger");
+  await VendorLedger.init();
+  const Items = await lamination();
+  for (let i = 0; i < 2; i += 1) {
+    const { data } = await make({ Items });
+    const [job] = (await ordersJobs(data.result.Order_uuid)).filter((j) => /Lamination/.test(j.work_name));
+    await updateJob(job.job_uuid, { done: true });
+    await confirmJobCost(job.job_uuid, { amount: 100 });
+  }
+  expect(await VendorLedger.countDocuments({ amount: 100 })).toBe(2);
+});
+
+test("an order moves to the step of its next job, also when that is an add-on with a choice", async () => {
+  const { data } = await make({ Items: await lamination() });
+  const jobs = await ordersJobs(data.result.Order_uuid);
+  await updateJob(jobs.find((j) => !/Lamination/.test(j.work_name)).job_uuid, { done: true, vendorUuid: "Shine" });
+  const stage = async () => (await Orders.findOne({ Order_uuid: data.result.Order_uuid }).lean()).stage;
+  expect(await stage()).toBe("bind_packing");
+  await updateJob(jobs.find((j) => /Lamination/.test(j.work_name)).job_uuid, { done: true });
+  expect(await stage()).toBe("ready");
+});

@@ -3,7 +3,9 @@ const { v4: uuidv4 } = require('uuid');
 
 const vendorLedgerSchema = new mongoose.Schema(
   {
-    entry_uuid: { type: String, unique: true, index: true },
+    // A default, not only the hook below: an upsert runs no hook, and two rows
+    // without a number are refused.
+    entry_uuid: { type: String, unique: true, index: true, default: uuidv4 },
     vendor_uuid: { type: String, required: true, index: true },
     vendor_name: { type: String, default: '' },
     date: { type: Date, default: Date.now, index: true },

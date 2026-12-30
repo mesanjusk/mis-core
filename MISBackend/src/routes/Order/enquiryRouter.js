@@ -19,7 +19,7 @@ const route = (what, run) => async (req, res) => {
   try {
     return res.json({ success: true, ...await run(req) });
   } catch (error) {
-    if (!error.statusCode) logger.error(`${what} error:`, error);
+    if (!error.statusCode) logger.error({ err: error }, `${what} error`);
     return res.status(error.statusCode || 500).json({ success: false, message: error.statusCode ? error.message : `${what} did not work. Please try again.` });
   }
 };
