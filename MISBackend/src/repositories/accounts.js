@@ -13,6 +13,7 @@ const AccountsSchema = new mongoose.Schema(
     // until the safe migration proves the normalized name is unambiguous.
     // New rows get it automatically and are protected by a partial unique index.
     Account_name_key:    { type: String, default: undefined, select: false },
+    Alias:               { type: String, default: '' },
     Account_type:        { type: String, required: true },
     Account_code:        { type: Number, required: true },
 

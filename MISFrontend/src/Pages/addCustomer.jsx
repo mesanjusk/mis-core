@@ -1,394 +1,178 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useLocation, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import {
-  Button,
-  Checkbox,
-  Dialog,
-  DialogContent,
-  FormControl,
-  FormControlLabel,
-  InputLabel,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
-import axios from '../apiClient.js';
+import { Alert, Button, Checkbox, FormControlLabel, LinearProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { FullscreenAddFormLayout } from '../Components/ui';
-import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
-import { purposeOf } from '../utils/masterLists';
+import { compactCardSx } from '../Components/ui/addFormStyles';
+import { FieldRow } from '../Components/ui/EditFormDialog';
+import MultiPick from '../Components/ui/MultiPick';
+import GroupForm, { Classification } from '../Components/ledgerGroups/GroupForm';
+import { BankFields, GroupPicker, TaxAndAddress } from '../Components/ledgerGroups/ledgerFields';
+import { EMPTY_DETAILS } from '../Components/ledgerGroups/partyDetails';
+import { flatten } from '../Components/ledgerGroups/groupModel';
 import { CAPABILITY_LABELS } from '../constants/orderStages';
+import { useGrantedPermissions } from '../hooks/usePermission';
+import { fetchGroupTree } from '../services/ledgerGroupService';
+import { createLedger, fetchLedgerForm } from '../services/ledgerService';
+import { errorText } from '../utils/orderNo';
 
-const CAPABILITY_OPTIONS = Object.keys(CAPABILITY_LABELS);
+const DEBTORS = '2060';
+const ABOUT = {
+  customer: 'A customer. Offered in orders, bills and receipts.',
+  supplier: 'Someone you pay. Offered in payments, and for jobs of the stages you choose.',
+  bank: 'Your own bank account. Offered as Received Via and Pay From.',
+  cash: 'Your own cash. Offered as Received Via and Pay From.',
+  account: 'Offered in receipts, payments and the Day Book.',
+};
 
+const fyStart = () => {
+  const now = new Date();
+  return `${now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1}-04-01`;
+};
+const blank = () => ({ Ledger_name: '', Ledger_group_uuid: '', Customer_group: '', Mobile_number: '', Email: '', both: false, Capabilities: [], tags: '', ...EMPTY_DETAILS, amount: '', side: '', date: fyStart() });
+
+/** Create Ledger: a name and the group it is under. The group decides which fields there are. */
 export default function AddCustomer({ onClose, onCreated, embedded = false }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const granted = useGrantedPermissions();
   const returnTo = location.state?.returnTo || location.state?.from || '/home';
+  const wanted = embedded ? '' : location.state?.groupId || '';
 
-  const getFyStartDate = () => {
-    const now = new Date();
-    const year = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-    return `${year}-04-01`;
-  };
+  const [form, setForm] = useState(null);
+  const [error, setError] = useState('');
+  const [values, setValues] = useState(blank);
+  const [nameError, setNameError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [groupRows, setGroupRows] = useState(null); // open "New group"
+  const set = (more) => setValues((v) => ({ ...v, ...more }));
 
-  const [form, setForm] = useState({
-    Customer_name: '',
-    Mobile_number: '',
-    Customer_group: '',
-    Status: 'active',
-    Tags: [],
-    PartyRoles: ['customer'],
-    LastInteraction: '',
-    Capabilities: [],
-  });
-
-  const [hasOpeningBalance, setHasOpeningBalance] = useState(false);
-  const [openingBalance, setOpeningBalance] = useState('');
-  const [openingBalanceType, setOpeningBalanceType] = useState('debit');
-  const [openingBalanceDate, setOpeningBalanceDate] = useState(getFyStartDate());
-
-  const [groupOptions, setGroupOptions] = useState([]);
-  const [groups, setGroups] = useState([]);
-  const [duplicateNameError, setDuplicateNameError] = useState('');
-  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
-  const [newGroupName, setNewGroupName] = useState('');
-  const [groupLoading, setGroupLoading] = useState(false);
-
-  const canSubmit = Boolean(form.Customer_name.trim()) && Boolean(form.Customer_group.trim());
-
-  const fetchCustomerGroups = async () => {
+  const load = useCallback(async (pick) => {
+    setError('');
     try {
-      const res = await axios.get('/api/customergroup/GetCustomergroupList');
-      if (res.data.success) {
-        const options = (res.data.result || []).map((item) => item.Customer_group).filter(Boolean);
-        setGroupOptions([...new Set(options)]);
-        setGroups(res.data.result || []);
-      }
-    } catch (err) {
-      console.error('Error fetching customer group options:', err);
-    }
-  };
+      const { result } = (await fetchLedgerForm()).data;
+      setForm(result);
+      setValues((v) => {
+        const has = (id) => result.groups.some((g) => g.id === id);
+        const id = [pick, v.Ledger_group_uuid, wanted].find((i) => i && has(i)) || result.groups.find((g) => g.group_code === DEBTORS)?.id || '';
+        return id === v.Ledger_group_uuid ? v : { ...v, Ledger_group_uuid: id, side: '', Customer_group: '' };
+      });
+    } catch (e) { setError(errorText(e, 'The ledger groups could not be loaded.')); }
+  }, [wanted]);
+  // The page stays open behind others, so again on each visit.
+  useEffect(() => { load(wanted); }, [load, wanted, location.key]);
 
-  useEffect(() => {
-    fetchCustomerGroups();
-  }, []);
+  const group = form?.groups.find((g) => g.id === values.Ledger_group_uuid) || null;
+  const kind = group?.kind || '';
+  const isParty = kind === 'customer' || kind === 'supplier';
+  const side = values.side || group?.normal_balance.toLowerCase() || 'debit';
+  // Groups of our own accounts and of people we pay are not kinds of customers.
+  const categories = useMemo(() => (form?.categories || []).filter((c) => c.purpose !== 'bank' && (kind === 'supplier' ? c.purpose !== 'regular' : c.purpose !== 'payable')).map((c) => c.name), [form, kind]);
+  const mobileWrong = Boolean(values.Mobile_number) && values.Mobile_number.length !== 10;
 
-  const handleChange = (field, value) => {
-    setForm((prev) => ({
-      ...prev,
-      [field]: field === 'Tags' ? value.split(',').map((tag) => tag.trim()).filter(Boolean) : value,
-    }));
-  };
+  const leave = (state) => { if (onClose) onClose(); else navigate(returnTo, { replace: true, state }); };
 
-  const handleRoleToggle = (role) => {
-    setForm((prev) => {
-      const exists = prev.PartyRoles.includes(role);
-      const nextRoles = exists ? prev.PartyRoles.filter((item) => item !== role) : [...prev.PartyRoles, role];
-      return {
-        ...prev,
-        PartyRoles: nextRoles.length ? nextRoles : ['customer'],
-      };
-    });
-  };
-
-  const handleSubmit = async (e) => {
+  async function save(e) {
     e.preventDefault();
-    setDuplicateNameError('');
-
-    if (!form.Customer_name.trim()) {
-      toast.error('Customer name is required.');
-      return;
-    }
-
-    if (!form.Customer_group.trim()) {
-      toast.error('Customer group is required.');
-      return;
-    }
-
-    if (form.Mobile_number && !/^\d{10}$/.test(form.Mobile_number)) {
-      toast.error('Please enter a valid 10-digit mobile number.');
-      return;
-    }
-
+    if (busy || !group || values.Ledger_name.trim().length < 2 || mobileWrong) return;
+    setBusy(true); setNameError('');
+    const amount = Number(values.amount) || 0;
+    const body = {
+      Ledger_name: values.Ledger_name.trim(), Ledger_group_uuid: group.id, Alias: values.Alias,
+      ...(isParty ? {
+        Mobile_number: values.Mobile_number, Email: values.Email.trim(), PartyRoles: values.both ? ['customer', 'vendor'] : [kind === 'supplier' ? 'vendor' : 'customer'],
+        Address: values.Address, State: values.State, Pincode: values.Pincode, GSTIN: values.GSTIN, PAN: values.PAN,
+        Tags: values.tags.split(',').map((t) => t.trim()).filter(Boolean), ...(values.Customer_group ? { Customer_group: values.Customer_group } : {}),
+      } : {}),
+      ...(kind === 'supplier' ? { Capabilities: values.Capabilities } : {}),
+      ...(kind === 'supplier' || kind === 'bank' ? { Bank: values.Bank } : {}),
+      ...(amount > 0 ? { Opening_balance: amount, Opening_balance_type: side, Opening_balance_date: values.date } : {}),
+    };
     try {
-      const duplicateRes = await axios.get(`/api/customers/checkDuplicateName?name=${encodeURIComponent(form.Customer_name.trim())}`);
-      if (duplicateRes.data?.exists) {
-        setDuplicateNameError('Customer name already exists.');
-        return;
-      }
-    } catch (error) {
-      console.error('Error checking for duplicate name:', error);
-      toast.error('Error checking for duplicate name');
-      return;
+      const { result } = (await createLedger(body)).data;
+      if (amount > 0 && !result.opening_balance_posted) toast.error(`${result.name} is saved, but not its opening balance. Enter it again by editing the ledger or on the Opening Balance page.`, { duration: 9000 });
+      else toast.success(`${result.name} is created under ${group.group_name}`);
+      setValues({ ...blank(), Ledger_group_uuid: group.id });
+      setBusy(false);
+      onCreated?.({ Customer_name: result.name, Customer_uuid: result.id, kind: result.kind });
+      leave({ ...location.state, refreshCustomers: true, createdLedger: result.id });
+    } catch (err) {
+      const message = errorText(err, 'The ledger could not be created.');
+      if (err?.response?.status === 409 && !/mobile/i.test(message)) setNameError(message); else toast.error(message);
+      setBusy(false);
     }
+  }
 
-    try {
-      const payload = {
-        ...form,
-        Customer_name: form.Customer_name.trim(),
-        Customer_group: form.Customer_group.trim(),
-        Tags: [...new Set([...(form.Tags || []), ...(form.PartyRoles || [])])],
-      };
-
-      if (!payload.Mobile_number || !payload.Mobile_number.trim()) delete payload.Mobile_number;
-      if (!form.LastInteraction) delete payload.LastInteraction;
-
-      if (hasOpeningBalance && openingBalance && Number(openingBalance) > 0) {
-        payload.Opening_balance = Number(openingBalance);
-        payload.Opening_balance_type = openingBalanceType;
-        payload.Opening_balance_date = openingBalanceDate || null;
-      }
-
-      const res = await axios.post('/api/customers/addCustomer', payload);
-
-      if (res.data.success) {
-        toast.success('Customer added successfully');
-        onCreated?.({ Customer_name: payload.Customer_name });
-        if (onClose) onClose();
-        else {
-          navigate(returnTo, {
-            replace: true,
-            state: {
-              ...location.state,
-              refreshCustomers: true,
-            },
-          });
-        }
-      } else {
-        toast.error('Failed to add Customer.');
-      }
-    } catch (error) {
-      console.error('Error adding customer:', error);
-      toast.error(error?.response?.data?.message || 'Error adding customer');
-    }
-  };
-
-  const handleAddGroup = async () => {
-    const groupName = newGroupName.trim();
-    if (!groupName) {
-      toast.error('Please enter customer group name.');
-      return;
-    }
-
-    if (groupOptions.some((item) => item.toLowerCase() === groupName.toLowerCase())) {
-      handleChange('Customer_group', groupName);
-      setGroupDialogOpen(false);
-      setNewGroupName('');
-      return;
-    }
-
-    try {
-      setGroupLoading(true);
-      const res = await axios.post('/api/customergroup/addCustomergroup', { Customer_group: groupName });
-      if (res.data.success) {
-        setGroupOptions((prev) => [...new Set([...prev, groupName])]);
-        handleChange('Customer_group', groupName);
-        setGroupDialogOpen(false);
-        setNewGroupName('');
-        toast.success('Customer group added successfully');
-      } else {
-        toast.error(res.data.message || 'Failed to add customer group.');
-      }
-    } catch (error) {
-      console.error('Error adding customer group:', error);
-      toast.error('Error adding customer group');
-    } finally {
-      setGroupLoading(false);
-    }
-  };
-
-  const handleCancel = () => {
-    if (onClose) onClose();
-    else navigate(returnTo, { replace: true, state: location.state || {} });
-  };
+  async function newGroup() {
+    try { setGroupRows(flatten((await fetchGroupTree()).data.result)); } catch (e) { toast.error(errorText(e, 'The ledger groups could not be loaded.')); }
+  }
 
   return (
     <>
-      <FullscreenAddFormLayout
-        onSubmit={handleSubmit}
-        onClose={handleCancel}
-        submitLabel="Save Party"
-        cancelLabel="Close"
-        disableSubmit={!canSubmit}
-        embedded={embedded}
-      >
-        <Paper sx={compactCardSx}>
-          <Stack spacing={1.2}>
-            <Typography variant="h6" fontWeight={700}>Add Customer / Party</Typography>
-            <Typography variant="caption" color="text.secondary">One record can work as customer, vendor, or both.</Typography>
-
-            <TextField
-              label="Customer / Party Name"
-              value={form.Customer_name}
-              onChange={(e) => handleChange('Customer_name', e.target.value)}
-              required
-              error={Boolean(duplicateNameError)}
-              helperText={duplicateNameError || ' '}
-              size="small"
-              sx={compactFieldSx}
-            />
-
-            <TextField
-              label="Mobile Number"
-              value={form.Mobile_number}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (/^\d{0,10}$/.test(value)) handleChange('Mobile_number', value);
-              }}
-              placeholder="Optional 10-digit number"
-              helperText="Optional field. Leave blank for office, bank, or expense accounts."
-              size="small"
-              sx={compactFieldSx}
-            />
-
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems="stretch">
-              <FormControl fullWidth required size="small" sx={compactFieldSx}>
-                <InputLabel id="customer-group-label">Customer Group</InputLabel>
-                <Select
-                  labelId="customer-group-label"
-                  value={form.Customer_group}
-                  label="Customer Group"
-                  onChange={(e) => handleChange('Customer_group', e.target.value)}
-                >
-                  {groupOptions.map((option) => (
-                    <MenuItem key={option} value={option}>{option}</MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-
-              <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setGroupDialogOpen(true)} sx={{ minWidth: { xs: '100%', sm: 150 } }}>
-                Add Group
-              </Button>
+      <FullscreenAddFormLayout onSubmit={save} onClose={() => leave(location.state || {})} submitLabel={busy ? 'Saving…' : 'Create ledger'} cancelLabel="Close" embedded={embedded}
+        busy={busy} disableSubmit={!group || values.Ledger_name.trim().length < 2 || mobileWrong}>
+        <Paper sx={{ ...compactCardSx, p: 2 }}>
+          <Stack spacing={1.75}>
+            {!embedded && <Typography variant="h6" component="h1">Create Ledger</Typography>}
+            {error && <Alert severity="error" action={<Button size="small" onClick={() => load()}>Try again</Button>}>{error}</Alert>}
+            {!form && !error && <LinearProgress />}
+            {form && !form.groups.length && <Alert severity="warning">The ledger groups are being set up. Open this page again in a minute.</Alert>}
+            <FieldRow>
+              <TextField size="small" autoFocus required label="Name" value={values.Ledger_name} inputProps={{ maxLength: 80 }} error={Boolean(nameError)} helperText={nameError || undefined} onChange={(e) => { set({ Ledger_name: e.target.value }); setNameError(''); }} />
+              <TextField size="small" label="Alias" value={values.Alias} inputProps={{ maxLength: 80 }} onChange={(e) => set({ Alias: e.target.value })} />
+            </FieldRow>
+            <Stack direction="row" gap={1}>
+              <GroupPicker groups={form?.groups || []} value={values.Ledger_group_uuid} onChange={(id) => set({ Ledger_group_uuid: id, side: '', Customer_group: '' })} fullWidth />
+              {granted('canCreateLedgerGroups') && <Button variant="outlined" sx={{ flexShrink: 0 }} onClick={newGroup} disabled={!form}>New group</Button>}
             </Stack>
-
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <FormControlLabel
-                control={<Checkbox checked={form.PartyRoles.includes('customer')} onChange={() => handleRoleToggle('customer')} size="small" />}
-                label="Use as Customer"
-              />
-              <FormControlLabel
-                control={<Checkbox checked={form.PartyRoles.includes('vendor')} onChange={() => handleRoleToggle('vendor')} size="small" />}
-                label="Use as Vendor"
-              />
-            </Stack>
-
-            {purposeOf(groups, form.Customer_group) === 'payable' && (
-              <TextField
-                label="Works On (Stages)"
-                select
-                fullWidth
-                SelectProps={{ multiple: true, value: form.Capabilities, onChange: (e) => handleChange('Capabilities', typeof e.target.value === 'string' ? e.target.value.split(',') : e.target.value) }}
-                helperText="Required to appear in the task-assign menu — tags this Account Payable party as a real assignable person for these stages."
-                size="small"
-                sx={compactFieldSx}
-              >
-                {CAPABILITY_OPTIONS.map((key) => (
-                  <MenuItem key={key} value={key}>{CAPABILITY_LABELS[key]}</MenuItem>
-                ))}
-              </TextField>
-            )}
-
-            <TextField
-              label="Tags"
-              value={form.Tags.join(', ')}
-              onChange={(e) => handleChange('Tags', e.target.value)}
-              placeholder="optional, comma separated"
-              size="small"
-              sx={compactFieldSx}
-            />
-
-            <FormControl fullWidth size="small" sx={compactFieldSx}>
-              <InputLabel id="status-label">Status</InputLabel>
-              <Select
-                labelId="status-label"
-                value={form.Status}
-                label="Status"
-                onChange={(e) => handleChange('Status', e.target.value)}
-              >
-                <MenuItem value="active">Active</MenuItem>
-                <MenuItem value="inactive">Inactive</MenuItem>
-              </Select>
-            </FormControl>
-
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={hasOpeningBalance}
-                  onChange={(e) => setHasOpeningBalance(e.target.checked)}
-                  size="small"
-                />
-              }
-              label="Has Opening Balance"
-            />
-
-            {hasOpeningBalance && (
-              <Stack spacing={1.2}>
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-                  <TextField
-                    label="Opening Balance Amount"
-                    type="number"
-                    value={openingBalance}
-                    onChange={(e) => setOpeningBalance(e.target.value)}
-                    inputProps={{ min: 0, step: 0.01 }}
-                    size="small"
-                    sx={{ ...compactFieldSx, flex: 1 }}
-                    placeholder="0.00"
-                  />
-                  <FormControl size="small" sx={{ minWidth: 120 }}>
-                    <InputLabel id="ob-type-label">Dr / Cr</InputLabel>
-                    <Select
-                      labelId="ob-type-label"
-                      value={openingBalanceType}
-                      label="Dr / Cr"
-                      onChange={(e) => setOpeningBalanceType(e.target.value)}
-                    >
-                      <MenuItem value="debit">Debit (Dr)</MenuItem>
-                      <MenuItem value="credit">Credit (Cr)</MenuItem>
-                    </Select>
-                  </FormControl>
-                </Stack>
-                <TextField
-                  label="Opening Balance Date"
-                  type="date"
-                  value={openingBalanceDate}
-                  onChange={(e) => setOpeningBalanceDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  size="small"
-                  sx={compactFieldSx}
-                  helperText="Defaults to 1 April of current financial year if left blank"
-                />
-              </Stack>
-            )}
-
-            <TextField
-              label="Last Interaction"
-              type="datetime-local"
-              value={form.LastInteraction}
-              onChange={(e) => handleChange('LastInteraction', e.target.value)}
-              InputLabelProps={{ shrink: true }}
-              size="small"
-              sx={compactFieldSx}
-            />
+            {group && <Typography variant="body2" color="text.secondary">{ABOUT[kind]}</Typography>}
+            <Classification of={group} />
           </Stack>
         </Paper>
-      </FullscreenAddFormLayout>
 
-      <Dialog open={groupDialogOpen} onClose={() => setGroupDialogOpen(false)} fullWidth maxWidth="xs">
-        <DialogContent>
-          <Stack spacing={1.5} sx={{ pt: 1 }}>
-            <TextField label="New Customer Group" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} autoFocus size="small" sx={compactFieldSx} />
-            <Stack direction="row" spacing={1}>
-              <Button variant="outlined" fullWidth onClick={() => setGroupDialogOpen(false)}>Cancel</Button>
-              <Button variant="contained" fullWidth onClick={handleAddGroup} disabled={groupLoading}>{groupLoading ? 'Saving...' : 'Save Group'}</Button>
-            </Stack>
-          </Stack>
-        </DialogContent>
-      </Dialog>
+        {isParty && (
+          <Section title={kind === 'supplier' ? 'Supplier details' : 'Customer details'}>
+            <FieldRow>
+              <TextField size="small" label="Mobile Number" value={values.Mobile_number} error={mobileWrong} helperText={mobileWrong ? 'The mobile number has 10 digits.' : undefined} inputProps={{ maxLength: 10, inputMode: 'numeric' }} onChange={(e) => set({ Mobile_number: e.target.value.replace(/\D/g, '') })} />
+              <TextField size="small" label="Email" type="email" value={values.Email} onChange={(e) => set({ Email: e.target.value })} />
+            </FieldRow>
+            <TaxAndAddress values={values} set={set} />
+            <FieldRow>
+              <TextField size="small" select label="Customer Group" value={values.Customer_group} onChange={(e) => set({ Customer_group: e.target.value })} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }}>
+                <MenuItem value="">Usual group</MenuItem>
+                {categories.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+              </TextField>
+              <TextField size="small" label="Tags" helperText="Separate with commas" value={values.tags} onChange={(e) => set({ tags: e.target.value })} />
+            </FieldRow>
+            {kind === 'supplier' && <MultiPick label="Works On (Stages)" options={Object.keys(CAPABILITY_LABELS)} labels={CAPABILITY_LABELS} value={values.Capabilities} onChange={(Capabilities) => set({ Capabilities })} helperText="Needed to give this party jobs of these stages." />}
+            <FormControlLabel label={kind === 'supplier' ? 'Also a customer' : 'Also a supplier'} control={<Checkbox size="small" checked={values.both} onChange={(e) => set({ both: e.target.checked })} />} />
+          </Section>
+        )}
+
+        {(kind === 'bank' || kind === 'supplier') && <Section title="Bank details"><BankFields value={values.Bank} onChange={(Bank) => set({ Bank })} /></Section>}
+
+        {form?.may_post_opening_balance && group && (
+          <Section title="Opening balance">
+            <FieldRow>
+              <TextField size="small" label="Amount (₹)" type="number" value={values.amount} inputProps={{ min: 0, step: '0.01' }} onChange={(e) => set({ amount: e.target.value })} />
+              <TextField size="small" select label="Dr / Cr" value={side} onChange={(e) => set({ side: e.target.value })}>
+                <MenuItem value="debit">Dr (Debit)</MenuItem>
+                <MenuItem value="credit">Cr (Credit)</MenuItem>
+              </TextField>
+            </FieldRow>
+            {Number(values.amount) > 0 && <TextField size="small" label="As on" type="date" value={values.date} InputLabelProps={{ shrink: true }} onChange={(e) => set({ date: e.target.value })} />}
+          </Section>
+        )}
+      </FullscreenAddFormLayout>
+      {/* Beside the form, not in it: saving a group must not save the ledger. */}
+      {groupRows && <GroupForm rows={groupRows} parentId={values.Ledger_group_uuid} onClose={() => setGroupRows(null)} onDone={(_, made) => load(made?.id)} />}
     </>
   );
 }
+AddCustomer.propTypes = { onClose: PropTypes.func, onCreated: PropTypes.func, embedded: PropTypes.bool };
+
+function Section({ title, children }) {
+  return <Paper sx={{ ...compactCardSx, p: 2 }}><Stack spacing={1.75}><Typography variant="subtitle2" component="h2">{title}</Typography>{children}</Stack></Paper>;
+}
+Section.propTypes = { title: PropTypes.string.isRequired, children: PropTypes.node };

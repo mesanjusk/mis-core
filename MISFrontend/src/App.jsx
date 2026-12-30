@@ -148,7 +148,7 @@ export default function App() {
 
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
-            <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly(OFFICE_ROLES, <AddCustomer />)} />
+            <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly([...new Set([...OFFICE_ROLES, ...ACCOUNT_ROLES])], <AddCustomer />)} />
             <Route path={ROUTES.ADD_USER} element={adminOnly(<AddUser />)} />
             <Route path={ROUTES.ADD_ITEM} element={adminOnly(<AddItem />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />

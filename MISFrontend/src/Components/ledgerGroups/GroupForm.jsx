@@ -46,10 +46,10 @@ export default function GroupForm({ rows, group = null, parentId = '', onClose, 
     if (group && reclassify && !system && ('classification_mode' in body || 'account_nature' in body || 'reporting_section' in body)) Object.assign(body, { classification_mode: 'RECLASSIFY', account_nature: values.account_nature, reporting_section: values.reporting_section });
     setBusy(true);
     try {
-      if (group) await updateGroup(group.id, body);
-      else await createGroup({ ...body, is_active: values.is_active, ...(values.group_code.trim() ? { group_code: values.group_code.trim() } : {}) });
+      const res = group ? await updateGroup(group.id, body)
+        : await createGroup({ ...body, is_active: values.is_active, ...(values.group_code.trim() ? { group_code: values.group_code.trim() } : {}) });
       toast.success(group ? 'Group saved' : 'Group added');
-      onDone(values.parent_group_id); onClose();
+      onDone(values.parent_group_id, res?.data?.result); onClose();
     } catch (err) {
       if (waits(err)) { onClose(); return; }
       toast.error(errorText(err, 'The group could not be saved.'));

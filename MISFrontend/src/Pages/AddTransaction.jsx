@@ -25,6 +25,8 @@ import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import { isSuperAdminRole } from '../constants/roles';
 import { isBankAccount } from '../utils/masterLists';
+import { ROUTES } from '../constants/routes';
+import { fetchLedgers } from '../services/ledgerService.js';
 
 export default function AddTransaction({ editMode, existingData, onClose, onSuccess, linkedBill }) {
   const navigate = useNavigate();
@@ -51,6 +53,7 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
   const [sendWhatsAppAfterSave, setSendWhatsAppAfterSave] = useState(false);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [isTransactionSaved, setIsTransactionSaved] = useState(false);
+  const createdLedger = location.state?.createdLedger || '';
   const inputLabelProps = { shrink: true };
 
   useEffect(() => {
@@ -62,18 +65,18 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
 
   useEffect(() => {
     setOptionsLoading(true);
-    axios.get('/api/customers/GetCustomersList')
-      .then((res) => {
-        if (res.data.success) {
-          setAllCustomerOptions(res.data.result);
-          setAccountCustomerOptions(
-            res.data.result.filter((item) => isBankAccount(item))
-          );
-        }
+    fetchLedgers()
+      .then((ledgers) => {
+        setAllCustomerOptions(ledgers);
+        setAccountCustomerOptions(ledgers.filter((item) => isBankAccount(item)));
+        // Back from Create Ledger: the new one is chosen.
+        const made = ledgers.find((l) => l.Customer_uuid === createdLedger);
+        if (made && isBankAccount(made)) setGroup(made.Customer_uuid);
+        else if (made) { setCustomers(made.Customer_uuid); setCustomer_Name(made.Customer_name); }
       })
       .catch(() => toast.error('Error fetching customers'))
       .finally(() => setOptionsLoading(false));
-  }, []);
+  }, [createdLedger, location.key]); // the page stays open behind others, so again on each visit
 
   useEffect(() => {
     if (!editMode || !existingData || allCustomerOptions.length === 0) return;
@@ -249,11 +252,11 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
               }}
               getOptionLabel={(option) => option?.Customer_name || ''}
               isOptionEqualToValue={(option, value) => option?.Customer_uuid === value?.Customer_uuid}
-              renderInput={(params) => <TextField {...params} label="Customer" placeholder="Search by customer name" size="small" sx={compactFieldSx} />}
+              renderInput={(params) => <TextField {...params} label="Received From" placeholder="Search a customer or ledger" size="small" sx={compactFieldSx} />}
             />
 
-            {!linkedBill && <Button type="button" variant="outlined" size="small" startIcon={<PersonAddAlt1RoundedIcon />} onClick={() => navigate('/addCustomer')} sx={{ borderRadius: 2 }}>
-              Add Customer
+            {!linkedBill && <Button type="button" variant="outlined" size="small" startIcon={<PersonAddAlt1RoundedIcon />} onClick={() => navigate('/addCustomer', { state: { returnTo: ROUTES.RECEIPT } })} sx={{ borderRadius: 2 }}>
+              Create ledger
             </Button>}
 
             <TextField label="Description" value={Description} onChange={(e) => setDescription(e.target.value)} placeholder="Receipt description" size="small" sx={compactFieldSx} />

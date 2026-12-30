@@ -40,6 +40,7 @@ import { getVoucherInfo } from '../utils/voucher';
 import { ROUTES } from '../constants/routes';
 import DeliveryDateSidebar from '../Components/reports/DeliveryDateSidebar';
 import AddCustomer from './addCustomer';
+import { accountsAsParties } from '../services/ledgerService';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -276,7 +277,7 @@ function EntryRow({ entry, diaryStatus, onUpdate, ledgerAccounts = [], onCustome
       </TableCell>
 
       <Dialog open={createCustomerOpen} onClose={() => setCreateCustomerOpen(false)} maxWidth="sm" fullWidth scroll="paper">
-        <DialogTitle fontWeight={700}>Add Customer / Account</DialogTitle>
+        <DialogTitle fontWeight={700}>Create Ledger</DialogTitle>
         <DialogContent dividers sx={{ p: { xs: 1, sm: 2 } }}>
           <AddCustomer
             embedded
@@ -592,7 +593,7 @@ function BankStmtEntryRow({ entry, onAssign, onConfirm, onReject, ledgerAccounts
         )}
       </TableCell>
       <Dialog open={createCustomerOpen} onClose={() => setCreateCustomerOpen(false)} maxWidth="sm" fullWidth scroll="paper">
-        <DialogTitle fontWeight={700}>Add Customer / Account</DialogTitle>
+        <DialogTitle fontWeight={700}>Create Ledger</DialogTitle>
         <DialogContent dividers sx={{ p: { xs: 1, sm: 2 } }}>
           <AddCustomer
             embedded
@@ -847,8 +848,7 @@ export default function DayBook() {
         const amap = {};
         accts.forEach((a) => { if (a.Account_uuid) amap[a.Account_uuid] = a.Account_name; });
         setAccountsMap(amap);
-        const names = all.map((c) => c.Customer_name).filter(Boolean).sort();
-        setLedgerAccounts(names);
+        setLedgerAccounts([...all, ...accountsAsParties(accts, all)].map((c) => c.Customer_name).filter(Boolean).sort());
       })
       .catch(() => {});
   }, []);
@@ -860,12 +860,12 @@ export default function DayBook() {
         axios.get('/api/accounts'),
       ]);
       const all = Array.isArray(custRes.data?.result) ? custRes.data.result : [];
-      const customerNames = all.map((customer) => customer.Customer_name).filter(Boolean).sort();
       const customerNamesMap = {};
       all.forEach((customer) => {
         if (customer.Customer_uuid) customerNamesMap[customer.Customer_uuid] = customer.Customer_name;
       });
       const accounts = Array.isArray(acctRes.data?.accounts) ? acctRes.data.accounts : [];
+      const customerNames = [...all, ...accountsAsParties(accounts, all)].map((ledger) => ledger.Customer_name).filter(Boolean).sort();
       const accountNamesMap = {};
       accounts.forEach((account) => {
         if (account.Account_uuid) accountNamesMap[account.Account_uuid] = account.Account_name;

@@ -102,3 +102,22 @@ Nature and section are accepted only with `RECLASSIFY`. Unknown fields are refus
   up to parents), `presentation` (the side a bank, branch or suspense balance is shown on).
 
 The present Trial Balance, Profit & Loss and Balance Sheet do not use the groups yet.
+
+## Create Ledger
+
+`/addCustomer` (the old Add Customer / Party page) creates any ledger: a name and the group it is under. The group decides the rest.
+
+| Under | Kept in | Fields |
+| --- | --- | --- |
+| Sundry Debtors | `Customers`, a customer | contact, address, GSTIN, PAN, customer group, tags |
+| Sundry Creditors | `Customers`, a supplier | the same, stages, bank details |
+| Bank Accounts, Bank OD | `Customers`, our own account | bank details |
+| Cash-in-Hand | `Customers`, our own cash | none |
+| any other group | `Accounts` | name and alias |
+
+- `GET /api/ledgers/form` lists the groups the user may use; `POST /api/ledgers` creates the ledger (`services/ledgerService.js`).
+- Whoever may add customers may add parties, cash and bank. Other ledgers need an admin, or the right to edit ledger groups together with the right to see accounts.
+- A name is used once, over parties and accounts, whatever its capitals and spaces.
+- An opening balance is posted against Opening Balance Equity. If only that fails, the ledger stays and the screen says so.
+- PAN and bank details are left out of the customer lists; they are only on the party itself (`GET /api/customers/:id`).
+- Receipt, Payment and Day Book offer these accounts beside the parties, for users who may see accounts. Accounts MIS posts to by itself are not offered.

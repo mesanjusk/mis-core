@@ -71,6 +71,7 @@ const LISTS = {
       { key: "Ledger_group_uuid", label: "Under group", type: "ledgerGroup", required: true },
       // The group decides it. Only an older account without a group can still be given a type.
       { key: "Account_type", label: "Type", type: "select", options: TYPES, derivedFrom: "Ledger_group_uuid" },
+      { key: "Alias", label: "Alias", type: "text" },
       { key: "Account_code", label: "Code", type: "number", help: "Leave empty for the next number." },
     ],
     refs: [{ model: "transaction", path: "Journal_entry.Account_id", inside: "Journal_entry", what: "entries" }, { model: "users", path: "AccountID", what: "users" }],

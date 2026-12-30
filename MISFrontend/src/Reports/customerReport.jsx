@@ -110,7 +110,7 @@ export default function CustomerReport() {
     const term = searchTerm.toLowerCase();
     return customers
       .filter((c) =>
-        [c.Customer_name, c.Mobile_number, c.Customer_group, c.Status]
+        [c.Customer_name, c.Mobile_number, c.Customer_group, c.Ledger_group_path, c.Status]
           .filter(Boolean)
           .some((value) => String(value).toLowerCase().includes(term)),
       )
@@ -144,7 +144,7 @@ export default function CustomerReport() {
             Print
           </Button>
           <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => setShowAddModal(true)}>
-            Add Customer
+            Create ledger
           </Button>
         </Stack>
       }
@@ -182,7 +182,8 @@ export default function CustomerReport() {
           >
             <option value="Customer_name">Customer Name</option>
             {showMobileColumn ? <option value="Mobile_number">Mobile</option> : null}
-            <option value="Customer_group">Group</option>
+            <option value="Customer_group">Customer Group</option>
+            <option value="Ledger_group_name">Ledger Group</option>
             <option value="Status">Status</option>
             <option value="LastInteraction">Last Interaction</option>
           </TextField>
@@ -213,7 +214,7 @@ export default function CustomerReport() {
           <Table size="small">
             <TableHead>
               <TableRow>
-                {['Customer_name', 'Mobile_number', 'Email', 'Customer_group', 'Status', 'LastInteraction', 'Tags']
+                {['Customer_name', 'Mobile_number', 'Email', 'Customer_group', 'Ledger_group_name', 'Status', 'LastInteraction', 'Tags']
                   .filter((header) => header !== 'Mobile_number' || showMobileColumn)
                   .map((header) => (
                   <TableCell key={header} onClick={() => handleSort(header)} sx={{ fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
@@ -234,6 +235,7 @@ export default function CustomerReport() {
                   {showMobileColumn ? <TableCell>{customer.Mobile_number || '-'}</TableCell> : null}
                   <TableCell>{customer.Email || '-'}</TableCell>
                   <TableCell>{customer.Customer_group || '-'}</TableCell>
+                  <TableCell title={customer.Ledger_group_path}>{customer.Ledger_group_name || '-'}</TableCell>
                   <TableCell>{customer.Status || '-'}</TableCell>
                   <TableCell>{formatDate(customer.LastInteraction)}</TableCell>
                   <TableCell>{Array.isArray(customer.Tags) ? customer.Tags.join(', ') : '-'}</TableCell>
@@ -271,7 +273,8 @@ export default function CustomerReport() {
                     {showMobileColumn ? (
                       <Typography variant="body2" color="text.secondary">{customer.Mobile_number || '-'}</Typography>
                     ) : null}
-                    <InfoRow label="Group" value={customer.Customer_group || '-'} />
+                    <InfoRow label="Customer Group" value={customer.Customer_group || '-'} />
+                    <InfoRow label="Ledger Group" value={customer.Ledger_group_name || '-'} />
                     <InfoRow label="Status" value={customer.Status || '-'} />
                     <InfoRow label="Last Interaction" value={formatDate(customer.LastInteraction)} />
                     <InfoRow label="Tags" value={Array.isArray(customer.Tags) ? customer.Tags.join(', ') : '-'} />
@@ -296,9 +299,10 @@ export default function CustomerReport() {
 
       {showEditModal && <EditCustomer customerId={selectedCustomerId} closeModal={() => { setShowEditModal(false); loadCustomers(); }} />}
 
-      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} fullWidth maxWidth="md">
-        <DialogContent sx={{ p: 1 }}>
-          <AddCustomer closeModal={() => { setShowAddModal(false); loadCustomers(); }} />
+      <Dialog open={showAddModal} onClose={() => setShowAddModal(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Create Ledger</DialogTitle>
+        <DialogContent sx={{ p: { xs: 1, sm: 2 } }}>
+          <AddCustomer embedded onClose={() => { setShowAddModal(false); loadCustomers(); }} />
         </DialogContent>
       </Dialog>
 

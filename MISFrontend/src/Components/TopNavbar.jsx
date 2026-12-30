@@ -171,7 +171,7 @@ const OTHER_PAGES = [
   { path: ROUTES.RECEIPT, label: 'Receipt' },
   { path: ROUTES.PAYMENT, label: 'Payment' },
   { path: ROUTES.TASKS_NEW, label: 'New Task' },
-  { path: ROUTES.ADD_CUSTOMER, label: 'Add Customer' },
+  { path: ROUTES.ADD_CUSTOMER, label: 'Create Ledger' },
   { path: ROUTES.ADD_ITEM, label: 'Add Item' },
   { path: ROUTES.ADD_USER, label: 'Add User' },
   { path: ROUTES.DIARY_UPLOAD, label: 'Diary Upload' },
