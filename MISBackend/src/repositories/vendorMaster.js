@@ -17,6 +17,9 @@ const vendorMasterSchema = new mongoose.Schema(
     Notes: { type: String, default: '' },
     Raw_material_capable: { type: Boolean, default: false },
     Jobwork_capable: { type: Boolean, default: true },
+    // Services this vendor does (Lamination, Printing, Framing…). An add-on is
+    // mapped to a group, and the order offers the vendors of that group.
+    Vendor_groups: { type: [String], default: [] },
     // Work done in our own workshop is still mapped to a vendor account so
     // every order carries a cost side; this flag keeps it out of the
     // outsourcing spend when reports separate the two.

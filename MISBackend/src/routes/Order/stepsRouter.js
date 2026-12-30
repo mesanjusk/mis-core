@@ -5,6 +5,7 @@ const Orders = require("../../repositories/order");
 const VendorLedger = require("../../repositories/vendorLedger");
 const logger = require("../../utils/logger");
 const { norm, normLower, escapeRegex } = require("../../utils/orderHelpers");
+const { updateServiceWork } = require("../../services/addonWorkService");
 const { consumeWorkRow } = require("../../services/inventoryService");
 const {
   upsertVendorBill,
@@ -247,6 +248,18 @@ router.post("/steps/toggle", async (req, res) => {
   } catch (e) {
     logger.error("/order/steps/toggle error", e);
     res.status(500).json({ success: false, message: "Server error" });
+  }
+});
+
+/* ------------------ WHO DOES AN ADD-ON SERVICE, AND IS IT DONE ------------------ */
+router.patch("/orders/:orderId/workrows/:workRowId/service", async (req, res) => {
+  try {
+    const { vendorUuid, done } = req.body || {};
+    const order = await updateServiceWork({ orderId: req.params.orderId, workRowId: req.params.workRowId, vendorUuid, done });
+    return res.json({ success: true, result: order });
+  } catch (error) {
+    if (!error.statusCode) logger.error("[order.workrows.service] error:", error);
+    return res.status(error.statusCode || 500).json({ success: false, message: error.statusCode ? error.message : "The service could not be saved" });
   }
 });
 

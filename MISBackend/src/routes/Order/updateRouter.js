@@ -1,4 +1,5 @@
 "use strict";
+const { buildAddonWorkRows } = require("../../services/addonWorkService");
 const express = require("express");
 const router = express.Router();
 const mongoose = require("mongoose");
@@ -113,6 +114,7 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
     if (Items) {
       const incomingItems = await checkLinePrices(normalizeItems(Items), priceCtx(req, order.Items));
       const { enrichedItems, workRows } = await enrichOrderItemsAndBuildWorkRows(incomingItems, order.dueDate || null);
+      workRows.push(...await buildAddonWorkRows(enrichedItems, { previous: order.workRows, dueDate: order.dueDate || null }));
       order.Items = enrichedItems;
       order.workRows = workRows;
       order.orderMode = String(orderMode || (incomingItems.length ? "items" : "note")).toLowerCase() === "items" ? "items" : "note";

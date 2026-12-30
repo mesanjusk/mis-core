@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS, emptyOption, fromView, optionProblems, priceText, toPayload } from './optionModel';
+import { PRESETS, emptyOption, fromView, groupNames, optionProblems, priceText, toPayload, vendorsIn, workerMissing } from './optionModel';
 
 describe('option model', () => {
   it('a preset is ready to save once it has products', () => {
@@ -10,9 +10,21 @@ describe('option model', () => {
 
   it('round-trips staff-only production details', () => {
     const v = { optionUuid: 'o', name: 'Frame', scope: 'all', choices: [{ choiceUuid: 'c', label: 'Wooden', priceType: 'per_running_ft', amount: 20,
-      production: { executionMode: 'vendor', vendorUuid: 'v1', costType: 'per_running_ft', costAmount: 12 } }] };
+      production: { executionMode: 'vendor', vendorGroup: 'Framing ', vendorUuid: 'v1', costType: 'per_running_ft', costAmount: 12 } }] };
     const p = toPayload(fromView(v));
-    expect(p.choices[0].production).toEqual({ executionMode: 'vendor', serviceItemUuid: '', vendorUuid: 'v1', costType: 'per_running_ft', costAmount: 12 });
+    expect(p.choices[0].production).toEqual({ executionMode: 'vendor', serviceItemUuid: '', vendorGroup: 'Framing', vendorUuid: 'v1', costType: 'per_running_ft', costAmount: 12 });
+  });
+
+  it('lists each vendor group once and finds its vendors', () => {
+    const vendors = [{ name: 'Ravi', groups: ['lamination', 'Foiling'] }, { name: 'Asha', groups: [] }];
+    expect(groupNames(vendors).filter((g) => /lamination|foiling/i.test(g))).toEqual(['Foiling', 'Lamination']);
+    expect(vendorsIn(vendors, 'Lamination').map((v) => v.name)).toEqual(['Ravi']);
+    expect(vendorsIn(vendors, '')).toHaveLength(2);
+  });
+
+  it('says when nobody is mapped to a paid add-on', () => {
+    const o = (executionMode, priceType) => ({ choices: [{ priceType, production: { executionMode } }] });
+    expect([workerMissing(o('none', 'flat')), workerMissing(o('in_house', 'flat')), workerMissing(o('none', 'none'))]).toEqual([true, false, false]);
   });
 
   it('flags duplicate choice names and two defaults', () => {

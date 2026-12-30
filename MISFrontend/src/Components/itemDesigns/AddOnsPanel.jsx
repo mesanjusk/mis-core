@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
-import { COST_TYPES, PRESETS, priceMissing, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
+import { COST_TYPES, PRESETS, groupNames, priceMissing, vendorsIn, workerMissing, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
 
 // Add-ons of one item or card number: printing sides, lamination, doori, frame…
 // priced on top of the item. One add-on can serve every product, whole item
@@ -107,6 +107,7 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
       <div className={card}>
         <h3 className="mb-1 text-lg font-bold text-gray-900">Choices and prices</h3>
         <p className="mb-3 text-sm text-gray-500">Prices are added on top of the product price. Sq ft and running ft prices only show on products sold by size (flex, acrylic, wallpaper…), using the size the customer enters.</p>
+        <datalist id="vendor-groups">{groupNames(scopes.vendors).map((g) => <option key={g} value={g} />)}</datalist>
         <div className="space-y-2">
           {o.choices.map((c, i) => (
             <div key={c.choiceUuid || i} className={'flex flex-wrap items-center gap-2 rounded-lg border p-2 ' + (c.active ? 'border-gray-200' : 'border-dashed border-gray-300 opacity-60')}>
@@ -119,10 +120,10 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
               <label className="text-sm"><input type="checkbox" className="mr-1" checked={c.active} onChange={(e) => setChoice(i, { active: e.target.checked, isDefault: e.target.checked ? c.isDefault : false })} />In use</label>
               <button type="button" className={danger} onClick={() => set({ choices: o.choices.filter((_, j) => j !== i) })}>Remove</button>
               <details className="w-full border-t border-dashed pt-2 text-sm" open={c.production.executionMode !== 'none'}>
-                <summary className="cursor-pointer text-xs font-semibold text-gray-500">Staff only (optional): who does it and our cost{c.production.executionMode === 'in_house' ? ' · in house' : c.production.executionMode === 'vendor' ? ' · vendor' : ''}</summary>
+                <summary className="cursor-pointer text-xs font-semibold text-gray-500">Staff only: who does it and our cost{c.production.executionMode === 'in_house' ? ' · in house' : c.production.executionMode === 'vendor' ? ' · vendor' : ''}</summary>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                 <select aria-label="Who does this work" className={small} value={c.production.executionMode} onChange={(e) => setProd(i, { executionMode: e.target.value })}>
-                  <option value="none">No work to track</option><option value="in_house">Done in house</option><option value="vendor">Done by a vendor</option>
+                  <option value="none">No work to track</option><option value="in_house">{`In house${scopes.inHouse ? ` (${scopes.inHouse})` : ''}`}</option><option value="vendor">Done by a vendor</option>
                 </select>
                 {c.production.executionMode !== 'none' && (
                   <select aria-label="MIS service item" className={small + ' max-w-[200px]'} value={c.production.serviceItemUuid} onChange={(e) => setProd(i, { serviceItemUuid: e.target.value })}>
@@ -131,9 +132,12 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
                   </select>
                 )}
                 {c.production.executionMode === 'vendor' && (
+                  <input aria-label="Vendor group" list="vendor-groups" className={small + ' w-40'} maxLength={60} placeholder="Vendor group" value={c.production.vendorGroup} onChange={(e) => setProd(i, { vendorGroup: e.target.value, vendorUuid: '' })} />
+                )}
+                {c.production.executionMode === 'vendor' && (
                   <select aria-label="Usual vendor" className={small + ' max-w-[200px]'} value={c.production.vendorUuid} onChange={(e) => setProd(i, { vendorUuid: e.target.value })}>
                     <option value="">Usual vendor (optional)</option>
-                    {(scopes.vendors || []).map((v) => <option key={v.vendorUuid} value={v.vendorUuid}>{v.name}</option>)}
+                    {vendorsIn(scopes.vendors, c.production.vendorGroup).map((v) => <option key={v.vendorUuid} value={v.vendorUuid}>{v.name}</option>)}
                   </select>
                 )}
                 {c.production.executionMode !== 'none' && (
@@ -150,7 +154,7 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
           ))}
         </div>
         <button type="button" className={btn + ' mt-3'} disabled={o.choices.length >= 20} onClick={() => set({ choices: [...o.choices, emptyChoice()] })}>+ Add choice</button>
-        <p className="mt-2 text-xs text-gray-500">A removed choice that was saved before is kept switched off, so older orders still show it. &quot;Staff only&quot; details (in house or vendor, usual vendor, our cost) never reach the website; they are used to plan the work and vendor accounts when the order comes into MIS.</p>
+        <p className="mt-2 text-xs text-gray-500">A removed choice that was saved before is kept switched off, so older orders still show it. &quot;Staff only&quot; details (in house or vendor, usual vendor, our cost) never reach the website; each order with this choice then lists the work under that vendor. A vendor&apos;s groups are set in Vendors.</p>
       </div>
 
       <div className={card}>
@@ -183,6 +187,7 @@ function AddOnCard({ row, productName, onOpen }) {
       <span className="flex items-center justify-between gap-2">
         <span className="font-semibold text-gray-900">{row.name}</span>
         {row.status !== 'hidden' && priceMissing(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Price missing: not on the website</span>}
+        {row.status !== 'hidden' && !priceMissing(row) && workerMissing(row) && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Choose who does it</span>}
         {row.status === 'hidden' && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-800">Switched off</span>}
       </span>
       <span className="mt-1 block text-xs text-gray-500">{scopeText(row, productName)} · {row.selection === 'many' ? 'tick any' : 'pick one'}</span>

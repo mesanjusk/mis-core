@@ -89,6 +89,14 @@ its log.
 **From the first new entry, do not run `recopy` again: it would erase it.** The
 workflow asks for the word `REPLACE` for this reason.
 
+## If the old MIS is kept for old entries
+
+The old MIS (`dash.sanjusk.in`, repository `MIS-Both-`, its own server and database) can
+stay as it is, for old records only. The new MIS never talks to it: in this repository only
+the address `dash.sanjusk.in` uses the old server, every other address uses the new one. In
+that case skip steps 2, 3 and 5 above, and from the first day of new entries turn off in the
+old MIS whatever sends messages by itself, so customers do not get the same message twice.
+
 ## Indexes
 
 The server builds missing indexes by itself each time it starts, and never removes one.
