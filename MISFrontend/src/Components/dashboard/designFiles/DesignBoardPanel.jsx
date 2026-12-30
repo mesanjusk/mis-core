@@ -20,7 +20,7 @@ export function DesignBoardPanel({ files, onRename, onAssign, onRelink, onDelive
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: 'repeat(5, minmax(132px, 1fr))', sm: 'repeat(5, minmax(100px, 1fr))' },
+        gridTemplateColumns: { xs: 'repeat(5, minmax(132px, 1fr))', sm: 'repeat(5, minmax(100px, 1fr))', md: 'repeat(5, minmax(86px, 1fr))' },
         gap: 0.75,
         p: 0.75,
         overflowX: 'auto',
@@ -48,9 +48,9 @@ export function DesignBoardPanel({ files, onRename, onAssign, onRelink, onDelive
               direction="row"
               alignItems="center"
               spacing={1}
-              sx={{ px: 1, py: 0.65, bgcolor: STAGE_COLORS[col.key] || 'transparent', flexShrink: 0 }}
+              sx={{ px: 1, py: 0.4, minHeight: 40, bgcolor: STAGE_COLORS[col.key] || 'transparent', flexShrink: 0 }}
             >
-              <Typography variant="caption" fontWeight={800} sx={{ flex: 1, whiteSpace: 'normal' }}>{col.label}</Typography>
+              <Typography variant="caption" fontWeight={800} sx={{ flex: 1, whiteSpace: 'normal', lineHeight: 1.25 }}>{col.label}</Typography>
               <Typography
                 variant="caption"
                 fontWeight={800}

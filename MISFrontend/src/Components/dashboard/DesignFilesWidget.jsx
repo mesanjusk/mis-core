@@ -62,7 +62,7 @@ export { ConfirmFinalDialog } from './designFiles/ConfirmFinalDialog';
 // old dismiss-and-forget stale-draft alert with a persistent tab instead.
 const TABS = [
   {
-    key: 'board', label: 'Design Board', icon: ViewKanbanRoundedIcon,
+    key: 'board', label: 'Design', icon: ViewKanbanRoundedIcon,
     stageFilter: null, viewOnly: false, color: 'primary',
   },
   {
@@ -289,8 +289,8 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
 
       {/* ── Toolbar: tabs + actions + refresh, single row ── */}
       {!archiveOnly && <Stack
-        direction="row" alignItems="center" spacing={0.75}
-        sx={{ px: 1.5, py: 0.65, flexShrink: 0, flexWrap: 'wrap', rowGap: 0.5, bgcolor: 'grey.50' }}
+        direction="row" alignItems="center" spacing={0.25}
+        sx={{ px: 0.75, py: 0.65, flexShrink: 0, flexWrap: { xs: 'wrap', md: 'nowrap' }, rowGap: 0.5, bgcolor: 'grey.50', overflowX: 'auto', scrollbarWidth: 'thin', '& > *': { flexShrink: 0 } }}
       >
         {visibleTabs.map((tab) => {
           const Icon = tab.icon;
@@ -300,10 +300,10 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           return (
             <Stack
               key={tab.key}
-              direction="row" alignItems="center" spacing={0.75}
+              direction="row" alignItems="center" spacing={0.5}
               onClick={() => { setActiveTab(tab.key); setSelectedIds(new Set()); }}
               sx={{
-                px: 1, py: 0.4, cursor: 'pointer',
+                px: 0.75, py: 0.4, cursor: 'pointer',
                 flexShrink: 0,
                 whiteSpace: 'nowrap',
                 borderRadius: 1.5,
@@ -312,7 +312,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
                 transition: 'background 0.1s',
               }}
             >
-              <Icon sx={{ fontSize: 15, color: isActive ? (colorKey ? `${colorKey}.main` : 'text.primary') : 'text.secondary', flexShrink: 0 }} />
+              <Icon sx={{ display: { md: 'none', xl: 'block' }, fontSize: 15, color: isActive ? (colorKey ? `${colorKey}.main` : 'text.primary') : 'text.secondary', flexShrink: 0 }} />
               <Typography variant="body2" sx={{ fontSize: 12, fontWeight: isActive ? 700 : 400, color: isActive ? (colorKey ? `${colorKey}.main` : 'text.primary') : 'text.primary' }}>
                 {tab.label}
               </Typography>

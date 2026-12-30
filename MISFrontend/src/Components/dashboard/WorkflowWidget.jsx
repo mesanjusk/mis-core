@@ -395,6 +395,17 @@ export default function WorkflowWidget({ standalone = false }) {
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
+          {(tab === 'board' || tab === 'byUser') && (
+            <Button size="small" variant={selectionMode ? 'contained' : 'outlined'}
+              disabled={bulkMoving}
+              onClick={() => {
+                setSelectionMode((value) => !value);
+                setSelectedIds(new Set());
+                setBulkFeedback(null);
+              }}>
+              {selectionMode ? 'Done selecting' : 'Select orders'}
+            </Button>
+          )}
           <ToggleButtonGroup
             size="small"
             exclusive
@@ -457,42 +468,29 @@ export default function WorkflowWidget({ standalone = false }) {
         </Stack>
       </Stack>
 
-      {(tab === 'board' || tab === 'byUser') && (
+      {selectionMode && (tab === 'board' || tab === 'byUser') && (
         <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
-          <Button size="small" variant={selectionMode ? 'contained' : 'outlined'}
-            disabled={bulkMoving}
+          <FormControlLabel
+            sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 12 } }}
+            control={<Checkbox size="small" checked={allVisibleSelected}
+              indeterminate={visibleSelectedCount > 0 && !allVisibleSelected}
+              disabled={bulkMoving || visibleOrderIds.length === 0}
+              onChange={handleSelectVisible} />}
+            label="Select visible"
+          />
+          <Chip size="small" color={selectedTasks.length ? 'primary' : 'default'}
+            label={`${selectedTasks.length} selected · max ${MAX_WORKFLOW_BULK_ORDERS}`} />
+          <Button size="small" disabled={!selectedIds.size || bulkMoving}
+            onClick={() => setSelectedIds(new Set())}>Clear</Button>
+          <Button size="small" variant="contained"
+            disabled={!selectedTasks.length || bulkMoving}
             onClick={() => {
-              setSelectionMode((value) => !value);
-              setSelectedIds(new Set());
-              setBulkFeedback(null);
+              setBulkTargetStage('');
+              setBulkError('');
+              setBulkDialogOpen(true);
             }}>
-            {selectionMode ? 'Done selecting' : 'Select orders'}
+            Move Stage
           </Button>
-          {selectionMode && (
-            <>
-              <FormControlLabel
-                sx={{ m: 0, '& .MuiFormControlLabel-label': { fontSize: 12 } }}
-                control={<Checkbox size="small" checked={allVisibleSelected}
-                  indeterminate={visibleSelectedCount > 0 && !allVisibleSelected}
-                  disabled={bulkMoving || visibleOrderIds.length === 0}
-                  onChange={handleSelectVisible} />}
-                label="Select visible"
-              />
-              <Chip size="small" color={selectedTasks.length ? 'primary' : 'default'}
-                label={`${selectedTasks.length} selected · max ${MAX_WORKFLOW_BULK_ORDERS}`} />
-              <Button size="small" disabled={!selectedIds.size || bulkMoving}
-                onClick={() => setSelectedIds(new Set())}>Clear</Button>
-              <Button size="small" variant="contained"
-                disabled={!selectedTasks.length || bulkMoving}
-                onClick={() => {
-                  setBulkTargetStage('');
-                  setBulkError('');
-                  setBulkDialogOpen(true);
-                }}>
-                Move Stage
-              </Button>
-            </>
-          )}
         </Stack>
       )}
       {!isApp && bulkFeedback && (
@@ -607,7 +605,7 @@ export default function WorkflowWidget({ standalone = false }) {
         <>
           {/* Desktop (md+): 4 parent pipeline columns (Design/Print/Post
               Print/Ready) in a single row that never wraps — each holds a
-              fixed % of the row width (WORKFLOW_GROUPS.widthPercent).
+              fixed share of the row width (WORKFLOW_GROUPS.widthPercent).
               Mobile (xs/sm): the same 4 sections stack full-width instead —
               percentage-of-row widths plus nested min-width grids/columns
               don't have anywhere to shrink to on a phone screen, so rather
@@ -633,8 +631,7 @@ export default function WorkflowWidget({ standalone = false }) {
               <Box
                 key={group.key}
                 sx={{
-                  flex: { xs: '1 1 auto', md: `0 0 ${group.widthPercent}%` },
-                  maxWidth: { xs: '100%', md: `${group.widthPercent}%` },
+                  flex: { xs: '1 1 auto', md: `${group.widthPercent} 1 0` },
                   minWidth: 0,
                   display: 'flex',
                   flexDirection: 'column',

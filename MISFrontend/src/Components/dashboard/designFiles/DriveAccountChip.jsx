@@ -47,7 +47,7 @@ export function DriveAccountChip() {
           variant="outlined"
           data-testid="drive-account"
           onClick={isAdmin ? () => setOpen(true) : (email ? copy : undefined)}
-          sx={{ fontSize: 11, height: 22, maxWidth: 260, '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' } }}
+          sx={{ fontSize: 11, height: 22, maxWidth: 260, minWidth: 64, flexShrink: '1 !important', '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' } }}
         />
       </Tooltip>
       {isAdmin && (
