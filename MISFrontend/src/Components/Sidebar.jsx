@@ -84,11 +84,10 @@ PageLink.propTypes = {
   onClick: PropTypes.func.isRequired,
 };
 
-/** Under Home: Workflow and Dashboard, then the other home tabs, Approvals and the chats. */
+/** Under Home: Workflow, then the other home tabs, Approvals and the chats. */
 function HomeLinks({ homeTabs, items, currentPath, onNavigate }) {
-  const first = ['workflow', 'dashboard'];
-  const top = first.map((id) => homeTabs.tabs.find((tab) => tab.id === id)).filter(Boolean);
-  const rest = homeTabs.tabs.filter((tab) => !first.includes(tab.id));
+  const top = homeTabs.tabs.filter((tab) => tab.id === 'workflow');
+  const rest = homeTabs.tabs.filter((tab) => tab.id !== 'workflow');
   const pages = items.filter((item) => item.path !== ROUTES.HOME);
   const tabLink = ({ id, label, icon: Icon }) => (
     <PageLink

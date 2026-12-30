@@ -91,7 +91,7 @@ describe('ordinary staff keep their own work', () => {
 
   test('their attendance, tasks, orders and rates are home tabs', () => {
     const tabs = getVisibleHomeTabs({}).map((tab) => tab.id);
-    expect(tabs).toEqual(expect.arrayContaining(['attendance', 'teamFollowup', 'orders', 'rateCalculator']));
+    expect(tabs).toEqual(expect.arrayContaining(['workflow', 'attendance', 'orders', 'rateCalculator']));
   });
 
   test('orders pages stay open to them, under Reports', () => {

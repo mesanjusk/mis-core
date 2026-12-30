@@ -38,6 +38,9 @@ import { homeTabPath, MY_TASKS_PATH } from './homeTabPath';
 import { useAuth } from '../context/AuthContext';
 import { usePermission } from '../hooks/usePermission';
 import { HOME_TABS_HEIGHT, useHomeTabsBar } from '../hooks/useHomeTabsBar';
+import { useTeamFollowup } from '../hooks/useTeamFollowup';
+import Popup from '../Components/Popup';
+import TeamFollowupHome from './TeamFollowupHome';
 
 
 const SIDEBAR_KEY = 'sidebar_mini';
@@ -64,6 +67,7 @@ export default function Layout() {
   const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
 
   const homeTabs = useHomeTabsBar();
+  const team = useTeamFollowup();
 
   const [mini, setMini] = useState(initialMini);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -135,26 +139,25 @@ export default function Layout() {
     // The first of these pages this user may open.
     const page = (...paths) => visibleSectionItems(paths.map(itemForPath), context)[0]?.path;
     return [
-      // A named tab: plain /home reopens the last one, which may be another button's.
       { id: 'home', label: 'Home', icon: <HomeRoundedIcon />, path: homeTabPath(homeTabs.tabs[0]?.id) },
-      { id: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: homeTab('teamFollowup') && MY_TASKS_PATH },
+      { id: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: team.allowed && MY_TASKS_PATH },
       { id: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: homeTab('orders') ? homeTabPath('orders') : page(ROUTES.REPORTS_DELIVERY, ROUTES.INVOICES_LIST, ROUTES.REPORTS_CUSTOMERS) },
       { id: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: page(ROUTES.LEDGER, ROUTES.DAY_BOOK, ROUTES.AGING_REPORT, ROUTES.REPORTS_BILLS) },
       { id: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: page(ROUTES.WHATSAPP) },
     ].filter((tab) => tab.path);
-  }, [roleKey, permissions, homeTabs.tabs]);
+  }, [roleKey, permissions, homeTabs.tabs, team.allowed]);
 
   const bottomNavValue = useMemo(() => {
     const { pathname } = location;
     if (homeTabs.isHome) {
-      const id = { teamFollowup: 'my-work', orders: 'orders' }[homeTabs.activeTab];
+      const id = team.open ? 'my-work' : homeTabs.activeTab === 'orders' ? 'orders' : 'home';
       return mobileTabs.some((tab) => tab.id === id) ? id : 'home';
     }
     const match = mobileTabs.find((tab) => pathMatches(pathname, tab.path));
     if (match) return match.id;
     // `false` leaves every button unselected rather than lighting up the wrong one.
     return pathname.startsWith('/accounts') && mobileTabs.some((tab) => tab.id === 'money') ? 'money' : false;
-  }, [location, mobileTabs, homeTabs.isHome, homeTabs.activeTab]);
+  }, [location, mobileTabs, homeTabs.isHome, homeTabs.activeTab, team.open]);
 
   return (
     <DashboardCustomizeCtx.Provider
@@ -224,6 +227,12 @@ export default function Layout() {
           {/* Floating speed-dial */}
           <FloatingButtons buttonsList={buttonsList} />
         </Box>
+
+        {/* Here and not in Home, which stays mounted behind other pages. */}
+        <Popup open={team.open} title="Team Follow-up" subtitle="Pending orders, print emails, attendance and tasks" maxWidth="lg"
+          onClose={() => navigate(homeTabPath('workflow'), { replace: true })}>
+          <TeamFollowupHome showTitle={false} gmailConnectionResult={team.gmailResult} openView={team.view} />
+        </Popup>
 
         {/* ── Customize navigation dialog ── */}
         <CustomizeDialog open={customizeOpen} onClose={closeCustomize} />
