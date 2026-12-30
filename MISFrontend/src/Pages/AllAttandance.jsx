@@ -775,7 +775,7 @@ export default function AllAttandance() {
                             <>
                               <Typography variant="body2" fontWeight={700}>{row.account.Account_name}</Typography>
                               <Typography variant="caption" color="text.secondary">
-                                {row.account.Account_group || row.account.Account_type || "Account"}
+                                {row.account.Ledger_group_name || row.account.Account_group || row.account.Account_type || "Account"}
                               </Typography>
                             </>
                           ) : row.accountId ? (
@@ -1061,7 +1061,7 @@ export default function AllAttandance() {
               value={accounts.find((account) => account.Account_uuid === mapAccountId) || null}
               onChange={(_event, account) => setMapAccountId(account?.Account_uuid || "")}
               getOptionLabel={(account) =>
-                [account?.Account_name, account?.Account_group].filter(Boolean).join(" — ")
+                [account?.Account_name, account?.Ledger_group_name || account?.Account_group].filter(Boolean).join(" — ")
               }
               isOptionEqualToValue={(option, value) => option.Account_uuid === value.Account_uuid}
               getOptionDisabled={(account) => {
@@ -1076,7 +1076,7 @@ export default function AllAttandance() {
                       <Typography variant="body2">{account.Account_name}</Typography>
                       <Typography variant="caption" color="text.secondary">
                         {[
-                          account.Account_group,
+                          account.Ledger_group_name || account.Account_group,
                           account.Account_code ? `Code ${account.Account_code}` : "",
                           owner && owner.uuid !== mapTarget?.uuid ? `Linked to ${owner.name}` : "",
                         ].filter(Boolean).join(" · ")}

@@ -28,6 +28,15 @@ export function usePermissions() {
   };
 }
 
+/**
+ * For flags that have to be granted: only an explicit `true` allows, as
+ * requirePermission(flag, { denyByDefault: true }) on the server.
+ */
+export function useGrantedPermissions() {
+  const { permissions, isSuperAdmin } = useAuth();
+  return (flag) => Boolean(isSuperAdmin) || permissions?.[flag] === true;
+}
+
 export function usePermission(flag) {
   return usePermissions()(flag);
 }

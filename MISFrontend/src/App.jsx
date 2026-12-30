@@ -79,6 +79,7 @@ const Ledger = lazy(() => import('./Pages/Ledger'));
 const DayBook = lazy(() => import('./Pages/DayBook'));
 const BankReconciliation = lazy(() => import('./Pages/BankReconciliation'));
 const GmailAccounts = lazy(() => import('./Pages/GmailAccounts'));
+const LedgerGroups = lazy(() => import('./Pages/LedgerGroups'));
 const OpeningBalance = lazy(() => import('./Pages/OpeningBalance'));
 const ExcelUpload = lazy(() => import('./Pages/ExcelUpload'));
 const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
@@ -163,6 +164,7 @@ export default function App() {
             <Route path={ROUTES.RECEIPT} element={accountsOnly(<AddTransaction />)} />
             <Route path={ROUTES.PAYMENT} element={accountsOnly(<AddTransaction1 />)} />
             <Route path={ROUTES.TRIAL_BALANCE} element={accountsOnly(<TrialBalance />)} />
+            <Route path={ROUTES.LEDGER_GROUPS} element={accountsOnly(<LedgerGroups />)} />
             <Route path={ROUTES.OPENING_BALANCE} element={accountsOnly(<OpeningBalance />)} />
             <Route path={ROUTES.OPENING_BALANCE_UPLOAD} element={accountsOnly(<OpeningBalanceUpload />)} />
             <Route path={ROUTES.DIARY_UPLOAD} element={accountsOnly(<DiaryUpload />)} />

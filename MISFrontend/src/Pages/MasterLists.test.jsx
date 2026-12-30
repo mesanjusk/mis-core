@@ -14,7 +14,7 @@ const list = {
     { id: 'b', name: 'Our Banks', values: { purpose: 'bank' }, used: 0, usedText: '', subs: 0, locked: {} },
   ],
 };
-const open = () => render(<MemoryRouter initialEntries={['/admin/lists/customer-groups']}><Routes><Route path="/admin/lists/:kind" element={<MasterLists />} /></Routes></MemoryRouter>);
+const open = (kind = 'customer-groups') => render(<MemoryRouter initialEntries={[`/admin/lists/${kind}`]}><Routes><Route path="/admin/lists/:kind" element={<MasterLists />} /></Routes></MemoryRouter>);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,4 +47,35 @@ it('deletes an unused entry straight away', async () => {
   fireEvent.click((await screen.findAllByLabelText('Delete Our Banks'))[0]);
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/api/masters/customer-groups/b'));
+});
+
+it('takes the type of a ledger from its group', async () => {
+  api.post.mockResolvedValue({ data: { success: true } });
+  api.get.mockResolvedValue({ data: { result: {
+    kind: 'ledger-accounts', title: 'Ledger Accounts', one: 'ledger account', help: '',
+    fields: [
+      { key: 'group', label: 'Under group', type: 'select', required: true, options: [['g1', 'Current Assets > Bank Accounts', 'Asset'], ['g2', 'Sales Accounts', 'Income']] },
+      { key: 'type', label: 'Type', type: 'select', required: true, derivedFrom: 'group', options: [['Asset', 'Asset'], ['Income', 'Income']] },
+    ],
+    rows: [{ id: 'old', name: 'Old Ledger', values: { group: '', type: 'Asset' }, used: 0, usedText: '', subs: 0, locked: {} }],
+  } } });
+  open('ledger-accounts');
+  fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
+  const dialog = screen.getByRole('dialog');
+  fireEvent.change(within(dialog).getByRole('textbox', { name: /Name/ }), { target: { value: 'Web sales' } });
+  fireEvent.mouseDown(within(dialog).getByRole('combobox', { name: /Under group/ }));
+  fireEvent.click(await screen.findByRole('option', { name: 'Sales Accounts' }));
+  expect(within(dialog).getByLabelText('Type')).toHaveValue('Income');
+  expect(within(dialog).getByLabelText('Type')).toBeDisabled();
+  fireEvent.click(within(dialog).getByRole('button', { name: /^(Add|Save)$/ }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/masters/ledger-accounts', { name: 'Web sales', group: 'g2' }));
+});
+
+it('lets an older entry without a group be renamed', async () => {
+  api.get.mockResolvedValue({ data: { result: { ...list, fields: [{ ...list.fields[0] }], rows: [{ ...list.rows[0], values: { purpose: '' } }] } } });
+  open();
+  fireEvent.click((await screen.findAllByLabelText('Edit Schools'))[0]);
+  fireEvent.change(within(screen.getByRole('dialog')).getByRole('textbox', { name: /Name/ }), { target: { value: 'Colleges' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/masters/customer-groups/a', { name: 'Colleges' }));
 });

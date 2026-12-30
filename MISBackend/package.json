@@ -8,6 +8,7 @@
     "dev": "node --watch src/index.js",
     "test": "jest",
     "test:coverage": "jest --coverage",
+    "ledger-groups": "node scripts/ledger-groups.js",
     "backup:db": "bash scripts/backup-mongo.sh",
     "lint:syntax": "bash scripts/check-syntax.sh"
   },

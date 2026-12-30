@@ -54,6 +54,11 @@ const RULES = [
   ["DELETE", "/transaction/:id", "Delete account entry", { model: "transaction", filter: byId("Transaction_uuid"), name: (t) => `No. ${t.Transaction_id || ""} ${t.Description}, ₹${t.Total_Debit}` }],
   ["DELETE", "/accounts/opening-balance/:id", "Delete opening balance", card],
   ["DELETE", "/accounts/:id", "Delete account", card],
+  ["PUT", "/ledger-groups/ledger-mapping", "Match older ledgers to ledger groups", card],
+  ["PATCH", "/ledger-groups/ledgers/:id", "Ledger group of a ledger", card],
+  ["PATCH", "/ledger-groups/:id/status", "Ledger group on or off", { model: "ledgerGroup", filter: byId("group_uuid"), name: (d) => d.group_name }],
+  ["PUT", "/ledger-groups/:id", "Ledger group", { model: "ledgerGroup", filter: byId("group_uuid"), name: (d) => d.group_name }],
+  ["DELETE", "/ledger-groups/:id", "Delete ledger group", { model: "ledgerGroup", filter: byId("group_uuid"), name: (d) => d.group_name }],
   ["PUT", "/payment_mode/update/:id", "Payment mode", card],
   ["DELETE", "/payment_mode/DeletePayment/:id", "Delete payment mode", card],
   ["PUT", "/vendors/masters/:id", "Vendor", { model: "vendorMaster", filter: byId("Vendor_uuid"), name: (d) => d.Vendor_name }],
@@ -126,6 +131,18 @@ function changesOf(rule, doc, body) {
   }).filter((c) => c.from !== c.to && (c.known || c.to)).slice(0, 40);
 }
 
+// Fields that hold the id of a ledger group -> where the record keeps it. The super admin reads the group's name.
+const GROUP_FIELDS = { parent_group_id: "parent_group_uuid", ledger_group_id: "Ledger_group_uuid", Ledger_group_uuid: "Ledger_group_uuid" };
+async function groupChanges(doc, body) {
+  const fields = Object.keys(GROUP_FIELDS).filter((f) => typeof body?.[f] === "string");
+  if (!fields.length) return [];
+  const name = async (id) => (id ? (await m("ledgerGroup").findOne({ group_uuid: id }).select("group_name").lean())?.group_name || "" : "");
+  const rows = [];
+  for (const f of fields) rows.push({ field: "Under group", from: plain(await name(String(doc?.[GROUP_FIELDS[f]] || ""))), to: plain(await name(body[f])), known: true });
+  return rows.filter((c) => c.from !== c.to);
+}
+const withoutGroups = (body) => Object.fromEntries(Object.entries(body || {}).filter(([f]) => !(f in GROUP_FIELDS)));
+
 /** Decides one request: null = go on; otherwise what to answer. */
 async function checkEdit({ method, path, url, body, isJson = true, user, group = "" }) {
   const found = ruleFor(method, path);
@@ -142,7 +159,7 @@ async function checkEdit({ method, path, url, body, isJson = true, user, group =
   if (!isJson) return { status: 400, message: "An edit with a file cannot wait for approval. Send it without the file, or ask the super admin." };
   const request = await ChangeRequest.create({
     method, url, body: body && Object.keys(body).length ? body : null, group: String(group || "").slice(0, 60),
-    what: rule.what, name: String((doc && rule.name?.(doc)) || "").trim().slice(0, 200), changes: changesOf(rule, doc, body), askedBy: user.userName, askedById: user.id,
+    what: rule.what, name: String((doc && rule.name?.(doc)) || "").trim().slice(0, 200), changes: [...await groupChanges(doc, body), ...changesOf(rule, doc, withoutGroups(body))], askedBy: user.userName, askedById: user.id,
   });
   return { status: 202, pendingApproval: true, requestId: String(request._id), message: "Sent to the super admin. It changes after they approve it." };
 }

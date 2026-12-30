@@ -24,7 +24,11 @@ const AccountsSchema = new mongoose.Schema(
       default: 'debit',
     },
 
-    // Logical grouping, e.g. "Cash & Bank", "Trade Receivables"
+    // The group of the chart of accounts this ledger is in (repositories/ledgerGroup).
+    // Empty on older ledgers until they are matched; it decides type and side.
+    Ledger_group_uuid: { type: String, default: '' },
+
+    // The free-text group from before ledger groups; kept as it was.
     Account_group: { type: String, default: '' },
 
     // true = created by the system; false = created by a user
@@ -72,6 +76,7 @@ AccountsSchema.index(
 AccountsSchema.index({ Account_type: 1 });
 AccountsSchema.index({ Account_code: 1 });
 AccountsSchema.index({ Account_group: 1 });
+AccountsSchema.index({ Ledger_group_uuid: 1 });
 AccountsSchema.index({ Is_system: 1 });
 AccountsSchema.index({ Is_archived: 1, Replaced_by_customer_uuid: 1 });
 

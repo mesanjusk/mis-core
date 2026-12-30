@@ -61,6 +61,7 @@ export const ROUTES = {
 
   PAYMENT_MODES: listPath('payment-modes'),
   LEDGER_ACCOUNTS: listPath('ledger-accounts'),
+  LEDGER_GROUPS: '/accounts/ledger-groups',
   MASTER_LISTS: listPath(),
 
   ADMIN_BUSINESS_PROFILE: '/admin/business-profile',

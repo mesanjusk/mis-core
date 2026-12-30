@@ -10,6 +10,7 @@ import AnalyticsRoundedIcon from '@mui/icons-material/AnalyticsRounded';
 import ChatRoundedIcon from '@mui/icons-material/ChatRounded';
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import QrCodeScannerRoundedIcon from '@mui/icons-material/QrCodeScannerRounded';
+import AccountTreeRoundedIcon from '@mui/icons-material/AccountTreeRounded';
 import MenuBookRoundedIcon from '@mui/icons-material/MenuBookRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
 import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded';
@@ -64,6 +65,7 @@ export const SIDEBAR_GROUPS = [
   {
     label: 'Accounts & UPI',
     items: [
+      { label: 'Ledger Groups', path: ROUTES.LEDGER_GROUPS, icon: <AccountTreeRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
       { label: 'Opening Balance', path: ROUTES.OPENING_BALANCE, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
       { label: 'OB Upload (CSV)', path: ROUTES.OPENING_BALANCE_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
       { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
@@ -152,7 +154,7 @@ export const PRIMARY_NAV = [
   {
     label: 'Master',
     section: 'master',
-    pages: [ROUTES.MASTER_LISTS, ROUTES.RATE_CARD_MASTER, ROUTES.VENDORS, ROUTES.OPENING_BALANCE, ROUTES.OPENING_BALANCE_UPLOAD],
+    pages: [ROUTES.MASTER_LISTS, ROUTES.RATE_CARD_MASTER, ROUTES.VENDORS, ROUTES.LEDGER_GROUPS, ROUTES.OPENING_BALANCE, ROUTES.OPENING_BALANCE_UPLOAD],
   },
   {
     label: 'Advance',

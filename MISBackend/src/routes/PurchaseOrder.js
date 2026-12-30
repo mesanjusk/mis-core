@@ -18,6 +18,8 @@ const {
   BUSINESS_SOURCES,
 } = require('../services/accountingPostingService');
 const { invalidateCache } = require('../services/accountRegistry');
+const { systemGroupId } = require('../services/ledgerGroupHierarchy');
+const { CODES } = require('../constants/ledgerGroups');
 const { validateProductionChain } = require('../services/workflowReconciliationService');
 
 /**
@@ -40,6 +42,7 @@ async function resolveVendorAccount(vendorName) {
     Account_code:        code,
     Normal_balance_side: 'credit',
     Account_group:       nameNow('account-groups', 'Trade Payables'),
+    Ledger_group_uuid:   await systemGroupId(CODES.SUNDRY_CREDITORS),
     Is_system:           false,
     Balance:             0,
     Currency:            'INR',

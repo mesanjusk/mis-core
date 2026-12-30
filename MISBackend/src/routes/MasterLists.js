@@ -27,8 +27,8 @@ router.get("/names/:kind", route(async (req) => {
 router.use(requireAdminOrOwner);
 router.get("/", route(() => lists.overview()));
 router.get("/:kind", route((req) => lists.read(req.params.kind)));
-router.post("/:kind", route((req) => lists.add(req.params.kind, req.body || {})));
-router.put("/:kind/:id", route((req) => lists.change(req.params.kind, req.params.id, req.body || {})));
+router.post("/:kind", route((req) => lists.add(req.params.kind, req.body || {}, req.user)));
+router.put("/:kind/:id", route((req) => lists.change(req.params.kind, req.params.id, req.body || {}, req.user)));
 router.delete("/:kind/:id", route((req) => lists.remove(req.params.kind, req.params.id, typeof req.query.moveTo === "string" ? req.query.moveTo : "")));
 
 module.exports = router;

@@ -9,6 +9,8 @@ const { tierFor } = require("../../src/utils/roleHierarchy");
 const { LISTS } = require("../../src/constants/masterLists");
 const { ruleFor } = require("../../src/services/editApprovalService");
 const posting = require("../../src/services/accountingPostingService");
+const { prepareLedgerGroups } = require("../../src/services/ledgerGroupSeedService");
+const { systemGroupId } = require("../../src/services/ledgerGroupHierarchy");
 const m = (n) => require(`../../src/repositories/${n}`);
 const row = async (kind, name) => (await lists.read(kind)).rows.find((r) => r.name === name);
 const user = (User_name, User_group, n, more) => m("users").create({ User_name, User_group, Password: "x", Amount: 0, Mobile_number: `900000000${n}`, ...more });
@@ -17,7 +19,7 @@ beforeEach(() => { meanings.reset(); registry.invalidateCache(); });
 
 test.each(Object.keys(LISTS))("%s: add, rename, delete, and a change waits for approval", async (kind) => {
   const first = { "user-groups": { accessAs: "Worker" }, "customer-groups": { purpose: "none" }, "payment-modes": { postsTo: "Bank" } }[kind] || {};
-  if (kind === "ledger-accounts") { await lists.add("account-groups", { name: "Office" }); Object.assign(first, { Account_type: "Expense", Account_group: "Office" }); }
+  if (kind === "ledger-accounts") { await prepareLedgerGroups(); first.Ledger_group_uuid = await systemGroupId("14000"); }
   const { id } = await lists.add(kind, { name: " My  Entry ", ...first });
   await expect(lists.add(kind, { name: "my entry", ...first })).rejects.toMatchObject({ statusCode: 409 });
   await lists.change(kind, id, { name: "Other Entry" });
@@ -89,8 +91,8 @@ test("item groups: items, rates, add-ons and sub groups follow a rename and a mo
 });
 
 test("ledger accounts: entries and balance move with a delete, accounts MIS posts to are kept", async () => {
-  await lists.add("account-groups", { name: "Office" });
-  const extra = { Account_type: "Expense", Account_group: "Office" };
+  await prepareLedgerGroups();
+  const extra = { Ledger_group_uuid: await systemGroupId("14000") };
   const [rent, shop] = [await lists.add("ledger-accounts", { name: "Rent", ...extra }), await lists.add("ledger-accounts", { name: "Shop Rent", ...extra })];
   const cashAccount = await registry.resolve("Cash");
   const Journal_entry = [{ Account_id: rent.id, Account_name: "Rent", Type: "Debit", Amount: 500 }, { Account_id: cashAccount.uuid, Account_name: "Cash", Type: "Credit", Amount: 500 }];
@@ -105,9 +107,10 @@ test("ledger accounts: entries and balance move with a delete, accounts MIS post
   const cash = await row("ledger-accounts", "Cash");
   await expect(lists.remove("ledger-accounts", cash.id, shop.id)).rejects.toMatchObject({ statusCode: 409 });
   await expect(lists.change("ledger-accounts", cash.id, { name: "Till" })).rejects.toMatchObject({ statusCode: 409 });
-  await lists.change("ledger-accounts", cash.id, { Account_group: "Office" });
-  await lists.change("ledger-accounts", shop.id, { Account_type: "Income" });
-  expect((await m("accounts").findOne({ Account_uuid: shop.id }))).toMatchObject({ Balance: -500, Normal_balance_side: "credit" });
+  await expect(lists.change("ledger-accounts", cash.id, { Ledger_group_uuid: await systemGroupId("2010") })).rejects.toMatchObject({ statusCode: 409 });
+  await expect(lists.change("ledger-accounts", shop.id, { Account_type: "Income" })).rejects.toMatchObject({ statusCode: 400 });
+  await lists.change("ledger-accounts", shop.id, { Ledger_group_uuid: await systemGroupId("15000") });
+  expect((await m("accounts").findOne({ Account_uuid: shop.id }))).toMatchObject({ Balance: -500, Account_type: "Income", Normal_balance_side: "credit" });
 });
 
 test("one group of each use MIS needs stays", async () => {

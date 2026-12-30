@@ -40,7 +40,7 @@ const OLD_NAMES = { taskgroups: ' taskgroups' };
 
 const WEBSITE = 'web_';
 // What the MIS writes by itself when it starts on an empty database.
-const START_UP = new Set(['app_settings', 'counters', 'itemgroups', 'items', 'ratecards']);
+const START_UP = new Set(['app_settings', 'counters', 'itemgroups', 'items', 'ledger_group_audits', 'ledger_groups', 'ratecards']);
 
 // Amounts and counts are for the owner's eyes: not in a log others may read.
 const shown = (value) => (process.env.GITHUB_ACTIONS === 'true' ? '(hidden)' : value);

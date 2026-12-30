@@ -9,6 +9,8 @@ const { atomically } = require('../utils/atomically');
 const { validate } = require('../middleware/validate');
 const schemas = require('../validation/writeSchemas');
 const { requirePermission } = require('../middleware/requirePermission');
+const { loadHierarchy } = require('../services/ledgerGroupHierarchy');
+const { knownCompany } = require('../services/companyContextService');
 const transactionNumber = require('../services/transactionNumberService');
 const {
   resolve: resolveAccount,
@@ -34,7 +36,12 @@ router.use(requirePermission('canViewAccounts'));
 router.get('/', async (_req, res) => {
   try {
     const accounts = await Accounts.find({}).sort({ Account_code: 1 }).lean();
-    res.json({ accounts });
+    const groups = await loadHierarchy(await knownCompany());
+    res.json({ accounts: accounts.map((a) => ({
+      ...a,
+      Ledger_group_name: groups.get(a.Ledger_group_uuid)?.group_name || '',
+      Ledger_group_path: groups.path(a.Ledger_group_uuid),
+    })) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
