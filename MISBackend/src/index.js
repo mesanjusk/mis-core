@@ -251,6 +251,9 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
     return;
   }
 
+  require('./services/starterItemGroups').addStarterItemGroups()
+    .then((added) => { if (added) logger.info({ added }, "Item groups added"); })
+    .catch((err) => logger.warn({ err }, "Item groups could not be added"));
   initPrintSentSync();
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
