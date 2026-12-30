@@ -5,12 +5,12 @@ import {
 import { ADMIN_ROLES, isRoleAllowed } from '../../constants/roles';
 import { useRoleKey } from '../../hooks/useRouteAccess';
 import { fetchAttendanceForDay } from '../../services/attendanceService';
+import { indiaToday } from '../../utils/indiaToday';
 import { addUsertask, fetchUsertasks, isOpenTask, isOverdueTask } from '../../services/taskService';
 import { fetchUsers } from '../../services/userService';
 import UserTask from '../../Pages/userTask';
 import AttendanceStatus from './AttendanceStatus';
 
-const indiaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 const dateTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
 function deadlineLabel(value) {

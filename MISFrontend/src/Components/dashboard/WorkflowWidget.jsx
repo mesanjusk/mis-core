@@ -151,7 +151,7 @@ function groupByStageLabel(tasks) {
 // design file behind it are all in one place instead of split across two
 // widgets that didn't reference each other. Attendance (start/end day) has
 // moved out of here entirely, next to the user's name in the top nav.
-export default function WorkflowWidget({ standalone = false }) {
+export default function WorkflowWidget({ standalone = false, actionsRef }) {
   const { userName, userGroup, clearAuth } = useAuth();
   // The action queues receive customer payments and pay vendors, so they use
   // the same strict Admin/Owner decision as the route guards — not
@@ -394,7 +394,9 @@ export default function WorkflowWidget({ standalone = false }) {
           {isApp ? 'Mobile workflow' : `${stageBreakdown.reduce((sum, item) => sum + item.count, 0)} active jobs`}
         </Typography>
         <Box sx={{ flex: 1 }} />
-        <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0 }}>
+        <Stack direction="row" gap={0.75} alignItems="center" flexWrap="wrap" sx={{ minWidth: 0, '& .MuiButton-root': { px: 1, py: 0.35, minHeight: 0, fontSize: '0.76rem', whiteSpace: 'nowrap' } }}>
+          {/* Home puts its own buttons here */}
+          {actionsRef && <Box ref={actionsRef} sx={{ display: 'contents' }} />}
           {(tab === 'board' || tab === 'byUser') && (
             <Button size="small" variant={selectionMode ? 'contained' : 'outlined'}
               disabled={bulkMoving}

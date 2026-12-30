@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Alert, Box, Button, Chip, LinearProgress, MenuItem, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
@@ -34,8 +35,11 @@ function Rows({ rows, render, empty }) {
 }
 Rows.propTypes = { rows: PropTypes.array.isRequired, render: PropTypes.func.isRequired, empty: PropTypes.string.isRequired };
 
-/** Enquiry to payment in five cards, from what is already in MIS. A card opens its list. */
-export default function DashboardHome({ active = true, onTeam }) {
+/**
+ * Enquiry to payment in five cards, from what is already in MIS. A card opens
+ * its list. On Home its buttons go into the board's toolbar (`actionsSlot`).
+ */
+export default function DashboardHome({ active = true, onTeam, onHome = false, actionsSlot = null }) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useAuth();
   const [days, setDays] = useState(30);
@@ -198,20 +202,27 @@ export default function DashboardHome({ active = true, onTeam }) {
     ) },
   };
   const list = lists[shown];
+  const actions = (
+    <>
+      {(isSuperAdmin || data.approvals > 0) && <Button size="small" variant={data.approvals ? 'contained' : 'outlined'} color={data.approvals ? 'warning' : 'primary'} onClick={() => navigate(ROUTES.APPROVALS)}>{data.approvals ? `${data.approvals} edits to approve` : 'Approvals'}</Button>}
+      <Button size="small" variant="outlined" onClick={() => setShown('performance')}>{data.team.length > 1 ? 'Team performance' : 'Your work'}</Button>
+      {onTeam && <Button size="small" variant="outlined" onClick={onTeam}>Team Follow-up</Button>}
+    </>
+  );
 
   return (
     <Stack spacing={1} ref={root}>
-      <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center" justifyContent="space-between">
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label="Period">
-          {[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([v, label]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none', px: 1.5, py: 0.35 }}>{label}</ToggleButton>)}
-        </ToggleButtonGroup>
-        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
-          {(isSuperAdmin || data.approvals > 0) && <Button size="small" variant={data.approvals ? 'contained' : 'outlined'} color={data.approvals ? 'warning' : 'inherit'} onClick={() => navigate(ROUTES.APPROVALS)}>{data.approvals ? `${data.approvals} edits to approve` : 'Approvals'}</Button>}
-          <Button size="small" variant="outlined" onClick={() => setShown('performance')}>{data.team.length > 1 ? 'Team performance' : 'Your work'}</Button>
-          {onTeam && <Button size="small" variant="outlined" onClick={onTeam}>Team Follow-up</Button>}
-          <Button size="small" variant="contained" onClick={() => navigate(ROUTES.ORDERS_NEW)}>New order or enquiry</Button>
+      {actionsSlot ? createPortal(actions, actionsSlot) : (
+        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center" justifyContent={onHome ? 'flex-end' : 'space-between'}>
+          {!onHome && <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label="Period">
+            {[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([v, label]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none', px: 1.5, py: 0.35 }}>{label}</ToggleButton>)}
+          </ToggleButtonGroup>}
+          <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+            {actions}
+            {!onHome && <Button size="small" variant="contained" onClick={() => navigate(ROUTES.ORDERS_NEW)}>New order or enquiry</Button>}
+          </Stack>
         </Stack>
-      </Stack>
+      )}
       {error && <Alert severity="warning">{error}</Alert>}
 
       <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${collect ? 5 : 4}, minmax(0, 1fr))` } }}>
@@ -226,4 +237,4 @@ export default function DashboardHome({ active = true, onTeam }) {
     </Stack>
   );
 }
-DashboardHome.propTypes = { active: PropTypes.bool, onTeam: PropTypes.func };
+DashboardHome.propTypes = { active: PropTypes.bool, onTeam: PropTypes.func, onHome: PropTypes.bool, actionsSlot: PropTypes.object };
