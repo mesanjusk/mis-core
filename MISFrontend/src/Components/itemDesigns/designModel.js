@@ -2,7 +2,6 @@
 // again (MISBackend/src/utils/itemDesignForm.js).
 
 export const STATUSES = [['draft', 'Draft (not on the website)'], ['published', 'Published (visible to customers)'], ['hidden', 'Hidden (kept, not shown)']];
-export const PHOTO_KINDS = [['original', 'Original artwork'], ['mockup', 'Mock-up'], ['closeup', 'Close-up'], ['photo', 'Real photo']];
 export const SIDES = [['single', 'Single side'], ['front', 'Front'], ['back', 'Back'], ['inside', 'Inside'], ['page', 'Page'], ['other', 'Other']];
 export const FIELD_TYPES = [['text', 'Short text'], ['multiline', 'Several lines'], ['date', 'Date'], ['photo', 'Customer photo']];
 export const SIZE_UNITS = ['in', 'mm', 'cm'];
@@ -83,3 +82,11 @@ export function move(list, index, by) {
 }
 
 export const fieldKey = (label) => String(label || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40);
+
+/** Names nobody uses yet for new designs: "Design 3", "Design 4"… Customers see them. */
+export function nextNames(taken, count) {
+  const used = new Set(taken.map((n) => String(n || '').trim().toLowerCase()));
+  const names = [];
+  for (let n = taken.length + 1; names.length < count; n += 1) if (!used.has(`design ${n}`)) names.push(`Design ${n}`);
+  return names;
+}

@@ -61,6 +61,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [designing, setDesigning] = useState(false);
+  const [addingDesigns, setAddingDesigns] = useState(false);
   const [allFields, setAllFields] = useState(false);
 
   const isNew = !id;
@@ -136,7 +137,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
 
   const close = () => {
     if (saving) return;
-    if ((dirty || uploading || designing) && !window.confirm('Close this window? Changes you have not saved are lost.')) return;
+    if ((dirty || uploading || designing || addingDesigns) && !window.confirm('Close this window? Changes you have not saved are lost.')) return;
     onClose();
   };
 
@@ -206,7 +207,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
     }
     if (stopped) { go(stopped); return; }
     if (saved) toast.success('Item saved');
-    if (!designing) onClose();
+    if (!designing && !addingDesigns) onClose();
   }
 
   async function save(andDesigns = false) {
@@ -222,6 +223,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
     ...(!isNew && onWebsite ? [['photos', phone ? 'Photos' : 'Photos and designs'], ['addons', 'Add-ons']] : []),
   ];
   const shownTab = tabs.some(([k]) => k === tab) ? tab : 'details';
+  const ownBar = designing && shownTab === 'photos'; // an open design has its own Close and Save
   const ready = isNew || Boolean(item);
   const groupNames = groups.map((g) => g.Item_group);
   const waitLabel = saving ? 'Saving…' : uploading ? 'Uploading photos…' : '';
@@ -239,7 +241,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
       <Tabs value={shownTab} onChange={(_, v) => go(v)} variant={phone ? 'fullWidth' : 'standard'} aria-label="Parts of the item" sx={{ px: 2, borderBottom: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
         {tabs.map(([k, label]) => <Tab key={k} value={k} label={label} id={`item-tab-${k}`} aria-controls={`item-panel-${k}`} sx={{ textTransform: 'none', minWidth: 0, px: { xs: 1, sm: 2 } }} />)}
       </Tabs>
-      <DialogContent sx={{ pt: '20px !important' }}>
+      <DialogContent sx={{ pt: '20px !important', ...(ownBar ? { pb: 0 } : {}) }}>
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         {!ready && !error && <LinearProgress aria-label="Opening the item" />}
         {ready && <>
@@ -297,7 +299,7 @@ export default function ItemWindow({ itemId = '', onClose }) {
                   <Divider sx={{ mt: 1.5 }} />
                 </Box>
               )}
-              <ItemDesignsPanel itemUuid={item.Item_uuid} section="designs" onEditing={setDesigning} />
+              <ItemDesignsPanel itemUuid={item.Item_uuid} section="designs" onEditing={setDesigning} onBusy={setAddingDesigns} />
             </Panel>
           )}
 
@@ -308,11 +310,11 @@ export default function ItemWindow({ itemId = '', onClose }) {
           )}
         </>}
       </DialogContent>
-      <DialogActions sx={{ borderTop: '1px solid', borderColor: 'divider', px: 3, py: 1.5 }}>
+      {!ownBar && <DialogActions sx={{ borderTop: '1px solid', borderColor: 'divider', px: 3, py: 1.5 }}>
         {!(phone && isNew) && <Button type="button" variant="outlined" onClick={close} disabled={saving}>{dirty ? 'Cancel' : 'Close'}</Button>}
         {isNew && onWebsite && <Button type="button" variant="outlined" disabled={Boolean(waitLabel)} onClick={() => save(true)}>Save and add designs</Button>}
         <Button type="button" variant="contained" disabled={Boolean(waitLabel) || !ready || (!isNew && !dirty)} onClick={() => save()}>{waitLabel || (isNew ? 'Save item' : 'Save changes')}</Button>
-      </DialogActions>
+      </DialogActions>}
 
       <Dialog open={allFields} onClose={() => {}} fullScreen aria-label="More website options">
         <DialogContent sx={{ bgcolor: 'grey.50' }}>

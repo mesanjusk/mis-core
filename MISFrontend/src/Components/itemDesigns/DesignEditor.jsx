@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import DesignUpload from './DesignUpload';
 import {
-  FIELD_PRESETS, FIELD_TYPES, LIMITS, PHOTO_KINDS, SIDES, SIZE_UNITS, STATUSES,
+  FIELD_PRESETS, FIELD_TYPES, LIMITS, SIDES, SIZE_UNITS, STATUSES,
   designProblems, emptyDesign, emptyTemplate, fieldKey, fromView, move, toPayload,
 } from './designModel';
 
@@ -159,23 +159,53 @@ export default function DesignEditor({ itemUuid, designUuid, cardRef = '', weddi
       {notice && <div role={notice.tone === 'error' ? 'alert' : 'status'} className={'rounded-xl border p-3 text-sm ' + (notice.tone === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-green-200 bg-green-50 text-green-800')}>{notice.text}</div>}
       {showProblems && problems.length > 0 && <ul className="list-disc rounded-xl bg-amber-50 py-2 pl-8 pr-3 text-sm text-amber-900">{problems.map(p => <li key={p}>{p}</li>)}</ul>}
 
-      <Section title="Details">
-        <div className="grid gap-4 md:grid-cols-2">
-          <label className={label}>Design name
-            <input className={input} value={d.name} disabled={isWedding} maxLength={120} onChange={e => set({ name: e.target.value })} placeholder="e.g. Doctor Blue 12" />
-          </label>
-          <label className={label}>Design code (optional)
-            <input className={input} value={d.code} disabled={isWedding} maxLength={40} onChange={e => set({ code: e.target.value })} placeholder="e.g. VC-012" />
-          </label>
-          <label className={label}>Show on sanjusk.in
+      <Section title="Photos" hint="The first photo is the one customers see in the shop.">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {d.photos.map((p, i) => (
+            <div key={p.publicId || p.url} className="rounded-xl border border-gray-200 p-2">
+              <img src={thumb(p.url)} alt={p.alt || ''} className="mb-2 aspect-square w-full rounded-lg bg-gray-50 object-contain" />
+              {i === 0 && <span className="mb-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">Cover</span>}
+              <div className="flex justify-between">
+                <span className="space-x-2">
+                  <button type="button" className={link} disabled={i === 0} onClick={() => set({ photos: move(d.photos, i, -1) })} aria-label="Move photo earlier">←</button>
+                  <button type="button" className={link} disabled={i === d.photos.length - 1} onClick={() => set({ photos: move(d.photos, i, 1) })} aria-label="Move photo later">→</button>
+                </span>
+                <button type="button" className={danger} onClick={() => set({ photos: d.photos.filter((_, j) => j !== i) })}>Remove</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3">
+          <DesignUpload purpose="photo" label="+ Upload photos" max={LIMITS.photos - d.photos.length} onError={uploadError}
+            onUploaded={files => setD(prev => ({ ...prev, photos: [...prev.photos, ...files.map(f => ({ url: f.url, publicId: f.publicId, kind: prev.photos.length ? 'mockup' : 'original', alt: '' }))].slice(0, LIMITS.photos) }))} />
+          <span className="ml-2 text-xs text-gray-500">JPEG, PNG or WebP.</span>
+        </div>
+        <div className="mt-4 grid items-end gap-4 border-t pt-4 md:grid-cols-2">
+          {!isWedding && <label className={label}>Design name
+            <input className={input} value={d.name} maxLength={120} onChange={e => set({ name: e.target.value })} />
+          </label>}
+          {isWedding ? <label className={label}>Show on sanjusk.in
             <select className={input} value={d.status} onChange={e => set({ status: e.target.value })}>
               {STATUSES.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
             </select>
-          </label>
+          </label> : <label className="flex items-center gap-2 pb-2 text-sm font-medium text-gray-800">
+            <input type="checkbox" checked={d.status === 'published'} onChange={e => set({ status: e.target.checked ? 'published' : 'hidden' })} />Show on sanjusk.in
+          </label>}
+        </div>
+      </Section>
+
+      <details className="rounded-2xl border border-gray-200 bg-white" open={showProblems && problems.length > 0 ? true : undefined}>
+        <summary className="cursor-pointer px-5 py-4 text-sm font-semibold text-gray-800">More options (not needed): code, text, add-ons, templates, print files</summary>
+        <div className="space-y-4 px-3 pb-3">
+      <Section title="Code and text">
+        <div className="grid gap-4 md:grid-cols-2">
+          {!isWedding && <label className={label}>Design code
+            <input className={input} value={d.code} maxLength={40} onChange={e => set({ code: e.target.value })} placeholder="e.g. VC-012" />
+          </label>}
           <label className={label}>Tags (comma separated)
             <input className={input} value={Array.isArray(d.tags) ? d.tags.join(', ') : d.tags} onChange={e => set({ tags: e.target.value })} placeholder="e.g. red, floral, royal" />
           </label>
-          <label className={label + ' md:col-span-2'}>Description (optional)
+          <label className={label + ' md:col-span-2'}>Description
             <textarea className={input} rows={3} maxLength={2000} value={d.description} onChange={e => set({ description: e.target.value })} />
           </label>
         </div>
@@ -191,33 +221,6 @@ export default function DesignEditor({ itemUuid, designUuid, cardRef = '', weddi
           ))}
         </div>
       </Section>}
-
-      <Section title={`Display photos (${d.photos.length})`} hint="Original artwork, mock-ups and close-ups. The first photo is the cover on the website.">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {d.photos.map((p, i) => (
-            <div key={p.publicId || p.url} className="rounded-xl border border-gray-200 p-2">
-              <img src={thumb(p.url)} alt={p.alt || ''} className="mb-2 aspect-square w-full rounded-lg bg-gray-50 object-contain" />
-              {i === 0 && <span className="mb-1 inline-block rounded-full bg-violet-100 px-2 py-0.5 text-xs font-bold text-violet-800">Cover</span>}
-              <select aria-label="Photo type" className={small + ' mb-1 w-full'} value={p.kind} onChange={e => set({ photos: d.photos.map((x, j) => (j === i ? { ...x, kind: e.target.value } : x)) })}>
-                {PHOTO_KINDS.map(([v, t]) => <option key={v} value={v}>{t}</option>)}
-              </select>
-              <input aria-label="Photo description" className={small + ' mb-1 w-full'} placeholder="Short description" maxLength={160} value={p.alt || ''} onChange={e => set({ photos: d.photos.map((x, j) => (j === i ? { ...x, alt: e.target.value } : x)) })} />
-              <div className="flex justify-between">
-                <span className="space-x-2">
-                  <button type="button" className={link} disabled={i === 0} onClick={() => set({ photos: move(d.photos, i, -1) })} aria-label="Move photo earlier">←</button>
-                  <button type="button" className={link} disabled={i === d.photos.length - 1} onClick={() => set({ photos: move(d.photos, i, 1) })} aria-label="Move photo later">→</button>
-                </span>
-                <button type="button" className={danger} onClick={() => set({ photos: d.photos.filter((_, j) => j !== i) })}>Remove</button>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3">
-          <DesignUpload purpose="photo" label="+ Upload photos" max={LIMITS.photos - d.photos.length} onError={uploadError}
-            onUploaded={files => setD(prev => ({ ...prev, photos: [...prev.photos, ...files.map(f => ({ url: f.url, publicId: f.publicId, kind: prev.photos.length ? 'mockup' : 'original', alt: '' }))].slice(0, LIMITS.photos) }))} />
-          <span className="ml-2 text-xs text-gray-500">JPEG, PNG or WebP, up to 8 MB each.</span>
-        </div>
-      </Section>
 
       <Section title={`Editable templates (${d.templates.length})`} hint="One template per layout the customer can edit in the print studio: front, back, inside, or another wording layout. Each has a background picture and the boxes the customer fills in.">
         <div className="space-y-4">
@@ -309,11 +312,13 @@ export default function DesignEditor({ itemUuid, designUuid, cardRef = '', weddi
             onUploaded={files => setD(prev => ({ ...prev, originals: [...prev.originals, ...files.map(f => ({ publicId: f.publicId, name: f.name, format: f.format, url: '' }))].slice(0, LIMITS.originals) }))} />
         </div>
       </Section>
+        </div>
+      </details>
 
       <div className="sticky bottom-0 z-10 border-t bg-white py-3">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <span className="text-sm text-gray-600">{dirty ? 'Unsaved changes' : 'All changes saved'}</span>
-          <span className="space-x-2">
+          <span className="flex flex-none gap-2">
             <button type="button" className={btn} onClick={leave}>Close</button>
             <button type="button" disabled={busy || (!dirty && Boolean(d.designUuid))} onClick={save} className="rounded-xl bg-violet-700 px-5 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:opacity-40">{busy ? 'Saving…' : 'Save design'}</button>
           </span>
