@@ -246,14 +246,16 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
   await require('./utils/copyOnStart').copyOnStart();
   await connectDB();
 
+  // In test mode too: it only fills this database.
+  require('./services/starterItemGroups').addStarterItemGroups()
+    .then((added) => { if (added) logger.info({ added }, "Item groups added"); })
+    .catch((err) => logger.warn({ err }, "Item groups could not be added"));
+
   if (isTestMode()) {
     logger.warn("TEST_MODE is on: no automatic jobs, no WhatsApp or email, no Drive changes.");
     return;
   }
 
-  require('./services/starterItemGroups').addStarterItemGroups()
-    .then((added) => { if (added) logger.info({ added }, "Item groups added"); })
-    .catch((err) => logger.warn({ err }, "Item groups could not be added"));
   initPrintSentSync();
   initPrintSentWhatsAppSync();
   require('./services/designIntakeService').initDesignIntake();
