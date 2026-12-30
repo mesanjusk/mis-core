@@ -1,7 +1,5 @@
 import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
-import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
-import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded';
 import Inventory2RoundedIcon from '@mui/icons-material/Inventory2Rounded';
 import GroupRoundedIcon from '@mui/icons-material/GroupRounded';
 import RequestQuoteRoundedIcon from '@mui/icons-material/RequestQuoteRounded';
@@ -27,6 +25,11 @@ import { ROUTES } from './routes';
 // address bar now reach the same decision.
 import { ACCOUNT_ROLES, ADMIN_ROLES, OFFICE_ROLES } from './roles';
 
+/**
+ * Each page has one entry. The home tabs are listed under Home by the sidebar;
+ * add forms open from their report, and the groups, ledger accounts and
+ * payment modes from Master Lists.
+ */
 export const SIDEBAR_GROUPS = [
   {
     label: 'Overview',
@@ -37,21 +40,16 @@ export const SIDEBAR_GROUPS = [
   {
     label: 'Attendance Report',
     items: [
-      { label: 'Attendance', path: ROUTES.ATTENDANCE, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'my-work' },
       { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'My Day', path: ROUTES.MY_TASKS, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ['all'], section: 'my-work' },
       { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Add User', path: ROUTES.ADD_USER, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'User Groups', path: ROUTES.USER_GROUPS, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
     ],
   },
   {
     label: 'Orders Reports',
     items: [
-      { label: 'All Orders', path: ROUTES.REPORTS_ORDERS_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Purchase Orders', path: ROUTES.PURCHASE_ORDERS, icon: <RequestQuoteRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Post-Print Jobs', path: ROUTES.POST_PRINTING_JOBS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
+      { label: 'Post-Print Jobs', path: ROUTES.POST_PRINTING_JOBS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Vendors / Freelancers', path: ROUTES.VENDORS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Deliveries', path: ROUTES.REPORTS_DELIVERY, icon: <LocalShippingRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff'], section: 'orders' },
       { label: 'Invoices', path: ROUTES.INVOICES_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff', 'Accounts'], section: 'orders' },
@@ -63,7 +61,6 @@ export const SIDEBAR_GROUPS = [
     items: [
       { label: 'Opening Balance', path: ROUTES.OPENING_BALANCE, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'OB Upload (CSV)', path: ROUTES.OPENING_BALANCE_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Diary Upload', path: ROUTES.DIARY_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Bank Reconciliation', path: ROUTES.BANK_RECONCILIATION, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
     ],
@@ -74,18 +71,14 @@ export const SIDEBAR_GROUPS = [
       { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <QrCodeScannerRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Record Expense', path: ROUTES.ADD_PAYABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Record Income', path: ROUTES.ADD_RECEIVABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Payment Reminders', path: ROUTES.FOLLOWUPS, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Trial Balance', path: ROUTES.TRIAL_BALANCE, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
       { label: 'Ledger', path: ROUTES.LEDGER, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Ledger Accounts', path: ROUTES.LEDGER_ACCOUNTS, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'money' },
-      { label: 'Payment Modes', path: ROUTES.PAYMENT_MODES, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'money' },
     ],
   },
   {
     label: 'Collection Reports',
     items: [
       { label: 'Aging Report', path: ROUTES.AGING_REPORT, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Outstanding Report', path: ROUTES.OUTSTANDING_REPORT, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
     ],
   },
   {
@@ -96,16 +89,10 @@ export const SIDEBAR_GROUPS = [
       // the page checks again for itself and the API enforces it regardless.
       { label: 'Business Reports', path: ROUTES.REPORTS_BUSINESS, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
       { label: 'Customers Report', path: ROUTES.REPORTS_CUSTOMERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
-      { label: 'Add Customer', path: ROUTES.ADD_CUSTOMER, icon: <PersonAddRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
-      { label: 'Customer Groups', path: ROUTES.CUSTOMER_GROUPS, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
       { label: 'Items Report', path: ROUTES.REPORTS_ITEMS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Add Item', path: ROUTES.ADD_ITEM, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Item Groups', path: ROUTES.ITEM_GROUPS, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       // Photos, designs, add-ons and website details are part of the item (Add Item, Items Report).
-      { label: 'Rate Calculator', path: ROUTES.RATE_CALCULATOR, icon: <CalculateRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
       { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
       { label: 'Excel Upload', path: ROUTES.EXCEL_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Task Groups', path: ROUTES.TASK_GROUPS, icon: <AssignmentRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
     ],
   },
   {
@@ -132,7 +119,7 @@ export const SIDEBAR_GROUPS = [
 ];
 
 /**
- * The primary navigation: seven headings, over the same groups and routes.
+ * The primary navigation: six headings, over the same groups and routes.
  *
  * This is a regrouping of menu entries, not a change to what any of them does.
  * Every `section` above points at one of these; no route moved, no component
@@ -156,11 +143,6 @@ export const PRIMARY_NAV = [
     // A direct link, not a dropdown: there is one destination behind it.
     directPath: ROUTES.HOME,
     legacy: [],
-  },
-  {
-    label: 'My Work',
-    section: 'my-work',
-    legacy: ['Attendance', 'SOP'],
   },
   {
     label: 'Orders',

@@ -13,7 +13,7 @@ import TransactionDocumentModal from '../Components/TransactionDocumentModal';
 import StatementModal from '../Components/StatementModal';
 import ExportGuard from '../Components/ExportGuard';
 import { getCustomerLedgerLegs, getVoucherInfo, isSalesInvoiceTransaction } from '../utils/voucher';
-import { ROUTES } from '../constants/routes';
+import { homeTabPath } from '../Pages/homeTabPath';
 import { isSuperAdminRole } from '../constants/roles';
 import { isBankAccount } from '../utils/masterLists';
 
@@ -253,7 +253,7 @@ const AllTransaction3 = () => {
     try { const res = await axios.delete(`/api/transaction/${transaction.Transaction_uuid}`); if (res.data?.success) setTransactions(prev => prev.filter(t => t.Transaction_uuid !== transaction.Transaction_uuid)); else toast.error('Delete failed'); } catch (e) { console.error(e); toast.error('Error deleting transaction'); }
   };
 
-  if (!customerUuid || !customerName) return <div className="pt-16 pb-24 px-4 text-center text-gray-600"><p className="text-lg font-medium mb-2">No account selected</p><p className="mb-4">Open a customer or account from the Outstanding report or Party Balances tab.</p><button onClick={() => navigate(ROUTES.OUTSTANDING_REPORT)} className="px-4 py-2 bg-blue-600 text-white rounded">Go to Outstanding report</button></div>;
+  if (!customerUuid || !customerName) return <div className="pt-16 pb-24 px-4 text-center text-gray-600"><p className="text-lg font-medium mb-2">No account selected</p><p className="mb-4">Open a customer or account from the Outstanding report or Party Balances tab.</p><button onClick={() => navigate(homeTabPath('outstanding'))} className="px-4 py-2 bg-blue-600 text-white rounded">Go to Outstanding report</button></div>;
 
   return <>
     <div className="no-print" />

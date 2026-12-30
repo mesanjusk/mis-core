@@ -1,5 +1,4 @@
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
-import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import PrecisionManufacturingRoundedIcon from '@mui/icons-material/PrecisionManufacturingRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
@@ -11,7 +10,6 @@ export const NAVBAR_HEIGHT = 56;
 
 export const SECTION_ICONS = {
   home: <HomeRoundedIcon fontSize="small" />,
-  'my-work': <AssignmentRoundedIcon fontSize="small" />,
   orders: <ReceiptLongRoundedIcon fontSize="small" />,
   production: <PrecisionManufacturingRoundedIcon fontSize="small" />,
   money: <PaymentsRoundedIcon fontSize="small" />,

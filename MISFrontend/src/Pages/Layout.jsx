@@ -33,6 +33,8 @@ import { ROUTES } from '../constants/routes';
 import { itemsForSection } from '../constants/sidebarMenu';
 import { visibleSectionItems } from '../constants/navVisibility';
 import { normalizeRoleKey } from '../constants/roles';
+import { pathMatches } from '../hooks/useNavMenu';
+import { homeTabPath, MY_TASKS_PATH } from './homeTabPath';
 import { useAuth } from '../context/AuthContext';
 import { usePermission } from '../hooks/usePermission';
 import { HOME_TABS_HEIGHT, useHomeTabsBar } from '../hooks/useHomeTabsBar';
@@ -113,69 +115,48 @@ export default function Layout() {
         : []),
       { onClick: () => navigate(ROUTES.RECEIPT), label: 'Receipt' },
       { onClick: () => navigate(ROUTES.PAYMENT), label: 'Payment' },
-      { onClick: () => navigate(ROUTES.FOLLOWUPS), label: 'Followup' },
       { onClick: () => navigate(ROUTES.TASKS_NEW), label: 'Task' },
-      { onClick: () => navigate(ROUTES.UPI_PAYMENT), label: 'Add UPI' },
     ],
     [navigate, driveChecking, handleNewOrderClick, canCreateOrders],
   );
 
   // ── Mobile bottom navigation ────────────────────────────────────────────
   //
-  // Built from the same PRIMARY_NAV sections as the desktop headings, and
-  // filtered through the same visibility rule. It previously hard-coded five
-  // destinations with no role check at all, so a member of staff saw a
-  // "Business" tab leading to a screen they were not allowed to open.
-  //
-  // Five slots is the practical maximum for a bottom bar, so it carries the
-  // five sections a phone user actually works in; the rest stay one tap away
-  // in the menu.
-  const MOBILE_SECTIONS = [
-    { section: 'home', label: 'Home', icon: <HomeRoundedIcon />, path: ROUTES.HOME },
-    { section: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: ROUTES.MY_TASKS },
-    { section: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: ROUTES.REPORTS_ORDERS_LIST },
-    { section: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: ROUTES.LEDGER },
-    { section: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: ROUTES.WHATSAPP },
-  ];
-
+  // Five slots is the practical maximum for a bottom bar, so it carries what a
+  // phone user actually works in; the rest is one tap away in the menu. A home
+  // tab or page this user may not open is left out, or its section's first
+  // page takes its place.
   const { permissions, userGroup } = useAuth();
   const roleKey = normalizeRoleKey(userGroup || localStorage.getItem('User_group') || '');
-  const allowedGroups = useMemo(() => permissions?.sidebarGroups || [], [permissions]);
 
   const mobileTabs = useMemo(() => {
-    const context = { roleKey, allowedGroups };
-    return MOBILE_SECTIONS.map((tab) => {
-      const items = visibleSectionItems(itemsForSection(tab.section), context);
-      if (!items.length) return null;
-      // Land on the section's own default when the user may open it, otherwise
-      // on the first entry they can actually reach.
-      const target = items.some((item) => item.path === tab.path) ? tab.path : items[0].path;
-      return { ...tab, path: target };
-    }).filter(Boolean);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [roleKey, allowedGroups]);
+    const context = { roleKey, allowedGroups: permissions?.sidebarGroups || [] };
+    const homeTab = (id) => homeTabs.tabs.some((tab) => tab.id === id);
+    const page = (section, preferred) => {
+      const items = visibleSectionItems(itemsForSection(section), context);
+      return (items.find((item) => item.path === preferred) || items[0])?.path;
+    };
+    return [
+      // A named tab: plain /home reopens the last one, which may be another button's.
+      { id: 'home', label: 'Home', icon: <HomeRoundedIcon />, path: homeTabPath(homeTabs.tabs[0]?.id) },
+      { id: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: homeTab('teamFollowup') && MY_TASKS_PATH },
+      { id: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: homeTab('orders') ? homeTabPath('orders') : page('orders') },
+      { id: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: page('money', ROUTES.LEDGER) },
+      { id: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: page('communicate', ROUTES.WHATSAPP) },
+    ].filter((tab) => tab.path);
+  }, [roleKey, permissions, homeTabs.tabs]);
 
   const bottomNavValue = useMemo(() => {
     const { pathname } = location;
-    // Longest path first, so /attendance/report does not match a shorter sibling.
-    const match = [...mobileTabs]
-      .sort((a, b) => b.path.length - a.path.length)
-      .find((tab) => pathname === tab.path || pathname.startsWith(`${tab.path}/`));
-    if (match) return match.path;
-
-    // Familiar aliases that do not share a prefix with their section's default.
-    if (pathname.startsWith('/allOrder') || pathname.startsWith('/reports/orders')) {
-      return mobileTabs.find((tab) => tab.section === 'orders')?.path ?? false;
+    if (homeTabs.isHome) {
+      const id = { teamFollowup: 'my-work', orders: 'orders' }[homeTabs.activeTab];
+      return mobileTabs.some((tab) => tab.id === id) ? id : 'home';
     }
-    if (pathname.startsWith('/whatsapp')) {
-      return mobileTabs.find((tab) => tab.section === 'communicate')?.path ?? false;
-    }
-    if (pathname.startsWith('/accounts')) {
-      return mobileTabs.find((tab) => tab.section === 'money')?.path ?? false;
-    }
-    // `false` leaves every tab unselected rather than lighting up the wrong one.
-    return mobileTabs.find((tab) => tab.section === 'home')?.path ?? false;
-  }, [location, mobileTabs]);
+    const match = mobileTabs.find((tab) => pathMatches(pathname, tab.path));
+    if (match) return match.id;
+    // `false` leaves every button unselected rather than lighting up the wrong one.
+    return pathname.startsWith('/accounts') && mobileTabs.some((tab) => tab.id === 'money') ? 'money' : false;
+  }, [location, mobileTabs, homeTabs.isHome, homeTabs.activeTab]);
 
   return (
     <DashboardCustomizeCtx.Provider
@@ -305,7 +286,7 @@ export default function Layout() {
           <BottomNavigation
             showLabels
             value={bottomNavValue}
-            onChange={(_, next) => navigate(next)}
+            onChange={(_, next) => navigate(mobileTabs.find((tab) => tab.id === next).path)}
             sx={(t) => ({
               height: 64,
               bgcolor: 'transparent',
@@ -333,9 +314,9 @@ export default function Layout() {
           >
             {mobileTabs.map((tab) => (
               <BottomNavigationAction
-                key={tab.section}
+                key={tab.id}
                 label={tab.label}
-                value={tab.path}
+                value={tab.id}
                 icon={tab.icon}
               />
             ))}

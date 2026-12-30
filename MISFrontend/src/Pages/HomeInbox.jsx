@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   Box,
@@ -14,13 +15,11 @@ import { LoadingSkeleton } from '../Components/ui';
 const MessagesPanel = lazy(() => import('../Components/whatsappCloud/MessagesPanel'));
 
 /**
- * Home → Inbox tab (fixed-height shell for independent pane scrolling).
- *
- * A WhatsApp Web-style inbox embedded directly on the home page: browse the
- * conversations connected through the WhatsApp account, open a chat and reply
- * with text or media, all without leaving /home.
+ * The SanjuSK account's inbox (fixed-height shell for independent pane
+ * scrolling), in WhatsApp Cloud and in the Workflow app: browse the
+ * conversations, open a chat and reply with text or media.
  */
-export default function HomeInbox() {
+export default function HomeInbox({ search }) {
   const [connectionState, setConnectionState] = useState('loading');
   const [connectionStatus, setConnectionStatus] = useState('Checking…');
 
@@ -112,9 +111,11 @@ export default function HomeInbox() {
         }}
       >
         <Suspense fallback={<LoadingSkeleton lines={8} />}>
-          <MessagesPanel service={sanjuskInboxService} showDetails={false} />
+          <MessagesPanel search={search} service={sanjuskInboxService} showDetails={false} />
         </Suspense>
       </Box>
     </Box>
   );
 }
+
+HomeInbox.propTypes = { search: PropTypes.string };

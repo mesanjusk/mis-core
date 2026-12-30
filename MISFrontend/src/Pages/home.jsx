@@ -22,6 +22,9 @@ export default function Home() {
   if (location.state?.openTab === 'paymentFollowup') {
     followup.current = { customerUuid: location.state.followupCustomerUuid || '', key: location.key };
   }
+  const teamView = useRef({ id: '', key: '' });
+  const wantedView = new URLSearchParams(location.search).get('followup');
+  if (wantedView) teamView.current = teamView.current.key === location.key ? teamView.current : { id: wantedView, key: location.key };
   const gmailResult = useRef('');
   gmailResult.current = new URLSearchParams(location.search).get('printSentGmail') || gmailResult.current;
 
@@ -48,10 +51,9 @@ export default function Home() {
   }, [loggedInUser]);
 
   if (!loggedInUser) return <LinearProgress sx={{ borderRadius: 1, mt: 2 }} />;
-  const isInboxActive = resolvedActiveTab === 'inbox';
 
   return <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden', bgcolor: 'background.default' }}>
-    <Box sx={{ flex: 1, minHeight: 0, overflow: isInboxActive ? 'hidden' : 'auto', px: { xs: 1, md: 1.5 }, py: 1.5 }}>
+    <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto', px: { xs: 1, md: 1.5 }, py: 1.5 }}>
       <Paper
         elevation={0}
         sx={{
@@ -60,16 +62,13 @@ export default function Home() {
           borderColor: 'divider',
           bgcolor: 'background.paper',
           p: 1.5,
-          minHeight: isInboxActive ? 0 : '100%',
-          height: isInboxActive ? '100%' : 'auto',
-          overflow: isInboxActive ? 'hidden' : 'visible',
+          minHeight: '100%',
           boxShadow: '0 1px 6px rgba(0,0,0,0.04)',
         }}
       >
         {visibleTabs.filter((tab) => tab.id === resolvedActiveTab || mountedTabs.has(tab.id)).map((tab) => {
           const TabComponent = tab.id === 'workflow' ? WorkflowWidget : tab.Component;
           const isActive = tab.id === resolvedActiveTab;
-          const isInboxTab = tab.id === 'inbox';
           return (
             <Box
               key={tab.id}
@@ -77,13 +76,11 @@ export default function Home() {
               aria-hidden={!isActive}
               sx={{
                 display: isActive ? 'block' : 'none',
-                minHeight: isInboxTab ? 0 : '100%',
-                height: isInboxTab ? '100%' : 'auto',
-                overflow: isInboxTab ? 'hidden' : 'visible',
+                minHeight: '100%',
               }}
             >
               <Suspense fallback={<LinearProgress sx={{ borderRadius: 1 }} />}>
-                <TabComponent {...(tab.id === 'dashboard' ? { active: isActive } : tab.id === 'teamFollowup' ? { active: isActive, gmailConnectionResult: gmailResult.current } : tab.id === 'paymentFollowup'
+                <TabComponent {...(tab.id === 'dashboard' ? { active: isActive } : tab.id === 'teamFollowup' ? { active: isActive, gmailConnectionResult: gmailResult.current, openView: teamView.current } : tab.id === 'paymentFollowup'
                   ? { initialCustomerUuid: followup.current.customerUuid, prefillKey: followup.current.key }
                   : {})} />
               </Suspense>

@@ -40,3 +40,11 @@ it('hides print settings from an admin without email rights', async () => {
   await screen.findByText('Pending orders content');
   expect(screen.queryByRole('tab', { name: 'Print Settings' })).not.toBeInTheDocument();
 });
+
+it('opens the view a link asks for, again on every visit', async () => {
+  const { rerender } = render(<TeamFollowupHome openView={{ id: 'mine' }} />);
+  expect(await screen.findByText('My tasks content')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('tab', { name: 'Team' }));
+  rerender(<TeamFollowupHome openView={{ id: 'mine' }} />);
+  expect(await screen.findByText('My tasks content')).toBeInTheDocument();
+});

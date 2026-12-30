@@ -11,14 +11,11 @@ import SaveRoundedIcon from '@mui/icons-material/SaveRounded';
 import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import WidgetsRoundedIcon from '@mui/icons-material/WidgetsRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
-import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
-import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient';
 import { PRIMARY_NAV, SIDEBAR_GROUPS } from '../constants/sidebarMenu';
 
 const TOP_NAV_ITEMS = PRIMARY_NAV.map((entry) => entry.label);
-import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGE_LABELS as FOOTER_LABELS } from '../constants/quickActions';
 
 const DEFAULT_PERMISSIONS = {
   sidebarGroups: [],
@@ -39,10 +36,7 @@ const DEFAULT_PERMISSIONS = {
   dashboardCards: [],
   allowedWidgets: [],
   topNavHidden: [],
-  footerHidden: [],
   menuHidden: [],
-  rightActionsHidden: [],
-  rightLinksHidden: [],
 };
 
 const HOME_WIDGETS = [
@@ -144,16 +138,6 @@ function UserPermissionPanel({ user, onSaved }) {
     });
   };
 
-  const toggleFooter = (label) => {
-    setPerms((p) => {
-      const current = Array.isArray(p.footerHidden) ? p.footerHidden : [];
-      const next = current.includes(label)
-        ? current.filter((l) => l !== label)
-        : [...current, label];
-      return { ...p, footerHidden: next };
-    });
-  };
-
   const toggleLeftItem = (path) => {
     setPerms((p) => {
       const current = Array.isArray(p.menuHidden) ? p.menuHidden : [];
@@ -161,26 +145,6 @@ function UserPermissionPanel({ user, onSaved }) {
         ? current.filter((v) => v !== path)
         : [...current, path];
       return { ...p, menuHidden: next };
-    });
-  };
-
-  const toggleRightAction = (label) => {
-    setPerms((p) => {
-      const current = Array.isArray(p.rightActionsHidden) ? p.rightActionsHidden : [];
-      const next = current.includes(label)
-        ? current.filter((l) => l !== label)
-        : [...current, label];
-      return { ...p, rightActionsHidden: next };
-    });
-  };
-
-  const toggleRightLink = (label) => {
-    setPerms((p) => {
-      const current = Array.isArray(p.rightLinksHidden) ? p.rightLinksHidden : [];
-      const next = current.includes(label)
-        ? current.filter((l) => l !== label)
-        : [...current, label];
-      return { ...p, rightLinksHidden: next };
     });
   };
 
@@ -197,9 +161,7 @@ function UserPermissionPanel({ user, onSaved }) {
         <Tab label="Feature Rights" />
         <Tab label="Home Tabs" icon={<WidgetsRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Sidebar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="More Pages" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Menu Items" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="Quick Menu" icon={<BoltRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
       </Tabs>
 
       {tab === 0 && (
@@ -375,50 +337,6 @@ function UserPermissionPanel({ user, onSaved }) {
       {tab === 4 && (
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            Choose which links this user sees under &quot;More pages&quot; in the top bar&apos;s Quick menu.
-          </Typography>
-          <Stack spacing={0.75}>
-            {FOOTER_LABELS.map((label) => {
-              const isHidden = (perms.footerHidden || []).includes(label);
-              return (
-                <Paper
-                  key={label}
-                  variant="outlined"
-                  onClick={() => toggleFooter(label)}
-                  sx={{
-                    px: 1.5, py: 1,
-                    borderRadius: 2,
-                    cursor: 'pointer',
-                    borderColor: isHidden ? 'divider' : 'primary.main',
-                    bgcolor: isHidden ? 'transparent' : (t) => alpha(t.palette.primary.main, 0.04),
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <LinkRoundedIcon sx={{ fontSize: 14, color: isHidden ? 'text.disabled' : 'primary.main' }} />
-                      <Typography variant="body2" fontWeight={600} color={isHidden ? 'text.disabled' : 'text.primary'}>{label}</Typography>
-                    </Stack>
-                    {!isHidden
-                      ? <CheckCircleRoundedIcon color="primary" fontSize="small" />
-                      : <Box sx={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid', borderColor: 'divider' }} />}
-                  </Stack>
-                </Paper>
-              );
-            })}
-          </Stack>
-          {!!(perms.footerHidden || []).length && (
-            <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
-              onClick={() => setPerms((p) => ({ ...p, footerHidden: [] }))}>
-              Show All More Pages Links
-            </Button>
-          )}
-        </Box>
-      )}
-
-      {tab === 5 && (
-        <Box>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
             Choose which pages this user sees under the sidebar headings.
           </Typography>
           <Stack spacing={2}>
@@ -461,81 +379,6 @@ function UserPermissionPanel({ user, onSaved }) {
             <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
               onClick={() => setPerms((p) => ({ ...p, menuHidden: [] }))}>
               Show All Menu Items
-            </Button>
-          )}
-        </Box>
-      )}
-
-      {tab === 6 && (
-        <Box>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            Choose what this user sees in the top bar&apos;s Quick menu.
-          </Typography>
-          <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-            Quick Actions
-          </Typography>
-          <Stack spacing={0.75} sx={{ mt: 0.5, mb: 2.5 }}>
-            {RIGHT_ACTIONS.map((label) => {
-              const isHidden = (perms.rightActionsHidden || []).includes(label);
-              return (
-                <Paper
-                  key={label}
-                  variant="outlined"
-                  onClick={() => toggleRightAction(label)}
-                  sx={{
-                    px: 1.5, py: 0.75,
-                    borderRadius: 2,
-                    cursor: 'pointer',
-                    borderColor: isHidden ? 'divider' : 'primary.main',
-                    bgcolor: isHidden ? 'transparent' : (t) => alpha(t.palette.primary.main, 0.04),
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Typography variant="body2" fontWeight={600} color={isHidden ? 'text.disabled' : 'text.primary'}>{label}</Typography>
-                    {!isHidden
-                      ? <CheckCircleRoundedIcon color="primary" fontSize="small" />
-                      : <Box sx={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid', borderColor: 'divider' }} />}
-                  </Stack>
-                </Paper>
-              );
-            })}
-          </Stack>
-
-          <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-            Shortcuts
-          </Typography>
-          <Stack spacing={0.75} sx={{ mt: 0.5 }}>
-            {RIGHT_LINKS.map((label) => {
-              const isHidden = (perms.rightLinksHidden || []).includes(label);
-              return (
-                <Paper
-                  key={label}
-                  variant="outlined"
-                  onClick={() => toggleRightLink(label)}
-                  sx={{
-                    px: 1.5, py: 0.75,
-                    borderRadius: 2,
-                    cursor: 'pointer',
-                    borderColor: isHidden ? 'divider' : 'primary.main',
-                    bgcolor: isHidden ? 'transparent' : (t) => alpha(t.palette.primary.main, 0.04),
-                    transition: 'all 0.15s',
-                  }}
-                >
-                  <Stack direction="row" alignItems="center" justifyContent="space-between">
-                    <Typography variant="body2" fontWeight={600} color={isHidden ? 'text.disabled' : 'text.primary'}>{label}</Typography>
-                    {!isHidden
-                      ? <CheckCircleRoundedIcon color="primary" fontSize="small" />
-                      : <Box sx={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid', borderColor: 'divider' }} />}
-                  </Stack>
-                </Paper>
-              );
-            })}
-          </Stack>
-          {(!!(perms.rightActionsHidden || []).length || !!(perms.rightLinksHidden || []).length) && (
-            <Button variant="outlined" size="small" sx={{ mt: 1.5 }}
-              onClick={() => setPerms((p) => ({ ...p, rightActionsHidden: [], rightLinksHidden: [] }))}>
-              Show All Quick Menu Items
             </Button>
           )}
         </Box>
@@ -645,10 +488,7 @@ export default function AdminUserPermissions() {
                       user.permissions?.sidebarGroups?.length > 0 ||
                       user.permissions?.allowedWidgets?.length > 0 ||
                       user.permissions?.topNavHidden?.length > 0 ||
-                      user.permissions?.footerHidden?.length > 0 ||
                       user.permissions?.menuHidden?.length > 0 ||
-                      user.permissions?.rightActionsHidden?.length > 0 ||
-                      user.permissions?.rightLinksHidden?.length > 0 ||
                       user.permissions?.canMarkAttendanceWhatsapp === false
                     ) && (
                       <Chip size="small" label="Custom" color="primary" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />

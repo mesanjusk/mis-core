@@ -37,8 +37,12 @@ describe('resolveHomeTab', () => {
   const tabs = getVisibleHomeTabs({});
   test('a link wins over the last used tab, which wins over the default', () => {
     sessionStorage.setItem(HOME_TAB_STORAGE_KEY, 'attendance');
-    expect(resolveHomeTab({ search: '?tab=inbox' }, tabs)).toBe('inbox');
+    expect(resolveHomeTab({ search: '?tab=orders' }, tabs)).toBe('orders');
     expect(resolveHomeTab({ search: '' }, tabs)).toBe('attendance');
+  });
+  test('the inbox is only in the Workflow app', () => {
+    expect(tabs.map((tab) => tab.id)).not.toContain('inbox');
+    expect(getVisibleHomeTabs({}, { app: true }).map((tab) => tab.id)).toContain('inbox');
   });
   test('returning from Gmail opens Team Follow-up', () => {
     expect(resolveHomeTab({ search: '?printSentGmail=connected' }, tabs)).toBe('teamFollowup');

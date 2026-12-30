@@ -9,6 +9,7 @@ import { describe, expect, test } from 'vitest';
 
 import { isNavItemVisible, visibleSectionItems } from './navVisibility';
 import { ACCOUNT_ROLES, ADMIN_ROLES, OFFICE_ROLES, isRoleAllowed, normalizeRoleKey } from './roles';
+import { getVisibleHomeTabs } from '../Pages/homeTabs';
 import { PRIMARY_NAV, SIDEBAR_GROUPS, itemsForSection } from './sidebarMenu';
 
 const ctx = (over = {}) => ({
@@ -54,9 +55,9 @@ describe('the per-user sidebar group allowlist', () => {
 });
 
 describe('the primary navigation', () => {
-  test('is the seven agreed headings, in order', () => {
+  test('is the six agreed headings, in order', () => {
     expect(PRIMARY_NAV.map((entry) => entry.label)).toEqual([
-      'Home', 'My Work', 'Orders', 'Production', 'Money', 'Communicate', 'Admin',
+      'Home', 'Orders', 'Production', 'Money', 'Communicate', 'Admin',
     ]);
   });
 
@@ -81,9 +82,10 @@ describe('the primary navigation', () => {
 
   test('the older dropdown names are recorded, so hidden preferences survive', () => {
     const legacy = PRIMARY_NAV.flatMap((entry) => entry.legacy || []);
-    // Every heading the previous navigation had must map forward to something.
-    for (const old of ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp',
-                       'Social', 'Call Logs', 'Operations', 'SOP', 'Admin']) {
+    // Every heading the previous navigation had must map forward to something;
+    // Attendance and SOP went with My Work, whose pages are home tabs.
+    for (const old of ['Orders', 'Accounts', 'Reports', 'WhatsApp',
+                       'Social', 'Call Logs', 'Operations', 'Admin']) {
       expect(legacy).toContain(old);
     }
   });
@@ -93,12 +95,14 @@ describe('ordinary staff keep their own work', () => {
   // Consolidating the menu must not take away the screens P1-P4 staff use.
   const staff = ctx({ roleKey: 'OfficeStaff' });
 
-  test.each([
-    ['attendance', '/attendance'],
-    ['my day', '/tasks/my'],
-  ])('%s stays visible under My Work', (_label, path) => {
-    const paths = visibleSectionItems(itemsForSection('my-work'), staff).map((i) => i.path);
-    expect(paths).toContain(path);
+  test('their attendance, tasks, orders and rates are home tabs', () => {
+    const tabs = getVisibleHomeTabs({}).map((tab) => tab.id);
+    expect(tabs).toEqual(expect.arrayContaining(['attendance', 'teamFollowup', 'orders', 'rateCalculator']));
+  });
+
+  test('post-printing stays open to them, under Production', () => {
+    const paths = visibleSectionItems(itemsForSection('production'), staff).map((i) => i.path);
+    expect(paths).toEqual(['/post-printing-jobs']);
   });
 
   test('the Admin heading is empty for ordinary staff', () => {

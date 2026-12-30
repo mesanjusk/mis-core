@@ -9,10 +9,8 @@ export const ROUTES = {
   WORKFLOW_APP: '/workflow-app',
   DASHBOARD: '/dashboard',
 
-  ATTENDANCE: '/attendance',
   ATTENDANCE_REPORT: '/attendance/report',
 
-  MY_TASKS: '/tasks/my',
   TASKS_NEW: '/tasks/new',
 
   ADD_CUSTOMER: '/addCustomer',
@@ -24,7 +22,6 @@ export const ROUTES = {
   USER_GROUPS: listPath('user-groups'),
 
   ORDERS_NEW: '/orders/new',
-  POST_PRINTING_CONTROL: '/post-printing',
 
   RECEIPT: '/accounts/receipt',
   PAYMENT: '/accounts/payment',
@@ -33,7 +30,6 @@ export const ROUTES = {
   INVOICES_LIST: '/reports/invoices',
   UPI_PAYMENT: '/upi-payment',
   TRIAL_BALANCE: '/accounts/trial-balance',
-  FOLLOWUPS: '/accounts/followups',
   ADD_PAYABLE: '/addPayable',
   ADD_RECEIVABLE: '/addRecievable',
 
@@ -41,8 +37,6 @@ export const ROUTES = {
 
   WHATSAPP: '/whatsapp',
 
-  REPORTS_ORDERS: '/reports/orders',
-  REPORTS_ORDERS_LIST: '/allOrdersList',
   REPORTS_CUSTOMERS: '/reports/customers',
   REPORTS_ITEMS: '/reports/items',
   REPORTS_USERS: '/reports/users',
@@ -51,15 +45,12 @@ export const ROUTES = {
   REPORTS_BUSINESS: '/reports/business',
   REPORTS_BILLS: '/allBills',
   AGING_REPORT: '/reports/aging',
-  OUTSTANDING_REPORT: '/reports/outstanding',
   PURCHASE_ORDERS: '/purchase-orders',
   POST_PRINTING_JOBS: '/post-printing-jobs',
-  RATE_CALCULATOR: '/rate-calculator',
   RATE_CARD_MASTER: '/rate-cards',
   EXCEL_UPLOAD: '/excel-upload',
 
   LEDGER:                    '/accounts/ledger',
-  CASH_BANK:                 '/accounts/ledger?tab=cashbank',
   DIARY_UPLOAD:              '/accounts/diary-upload',
   DAY_BOOK:                  '/accounts/day-book',
   BANK_RECONCILIATION:       '/accounts/bank-reconciliation',

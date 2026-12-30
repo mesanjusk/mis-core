@@ -11,7 +11,7 @@ import {
 } from '@mui/material';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
-import { ROUTES } from '../constants/routes';
+import { homeTabPath } from './homeTabPath';
 
 export default function VendorDetails({ onClose }) {
   const [vendorOptions, setVendorOptions] = useState([]);
@@ -51,7 +51,7 @@ export default function VendorDetails({ onClose }) {
 
   const taskOptions = [...new Set(tasks.map((t) => t.Task_group.trim()))];
 
-  const closeModal = () => (onClose ? onClose() : navigate(ROUTES.REPORTS_ORDERS));
+  const closeModal = () => (onClose ? onClose() : navigate(homeTabPath('workflow')));
 
   async function submit(e) {
     e.preventDefault();

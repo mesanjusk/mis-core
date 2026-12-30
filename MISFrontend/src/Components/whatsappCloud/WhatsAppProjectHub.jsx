@@ -8,6 +8,7 @@ import AssignmentTurnedInRoundedIcon from '@mui/icons-material/AssignmentTurnedI
 import LocalShippingRoundedIcon from '@mui/icons-material/LocalShippingRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import { ROUTES } from '../../constants/routes';
+import { homeTabPath, MY_TASKS_PATH } from '../../Pages/homeTabPath';
 
 const hubCards = [
   {
@@ -26,7 +27,7 @@ const hubCards = [
     title: 'Attendance',
     description: 'Mark and review staff check-in / check-out.',
     icon: <EventAvailableRoundedIcon color="primary" />,
-    actionPath: ROUTES.ATTENDANCE,
+    actionPath: homeTabPath('attendance'),
   },
   {
     title: 'Attendance Report',
@@ -38,7 +39,7 @@ const hubCards = [
     title: 'Tasks',
     description: 'Your assigned and pending tasks.',
     icon: <AssignmentTurnedInRoundedIcon color="primary" />,
-    actionPath: ROUTES.MY_TASKS,
+    actionPath: MY_TASKS_PATH,
   },
   {
     title: 'Vendors',
@@ -50,7 +51,7 @@ const hubCards = [
     title: 'Payment Follow-ups',
     description: 'Outstanding payment reminders and collection tracking.',
     icon: <PaymentsRoundedIcon color="primary" />,
-    actionPath: ROUTES.FOLLOWUPS,
+    actionPath: homeTabPath('paymentFollowup'),
   },
   {
     title: 'User & Group Permissions',
