@@ -57,6 +57,7 @@ function normalizeOptionForm(body = {}) {
     const production = {
       executionMode,
       serviceItemUuid: executionMode === "none" ? "" : text(pr.serviceItemUuid, 60),
+      vendorGroup: executionMode === "vendor" ? text(pr.vendorGroup, 60) : "",
       vendorUuid: executionMode === "vendor" ? text(pr.vendorUuid, 60) : "",
       costType,
       costAmount: costType === "none" || !Number.isFinite(costAmount) ? 0 : Math.round(costAmount * 100) / 100,

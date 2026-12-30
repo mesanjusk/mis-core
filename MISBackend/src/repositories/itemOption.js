@@ -23,12 +23,14 @@ const choiceSchema = new mongoose.Schema(
     active: { type: Boolean, default: true },
     // INTERNAL, staff only. Who does this service and what it costs us. The
     // website never reads these fields (its query asks only for the selling
-    // fields above). When an order reaches MIS, a chosen service becomes a
-    // work row on the order (existing Orders.workRows), and vendor work then
-    // goes through the existing VendorWork / vendor ledger.
+    // fields above). On an order, a chosen service becomes a work row
+    // (Orders.workRows, services/addonWorkService.js). In-house work belongs to
+    // the in-house vendor, SK Digital.
     production: {
       executionMode: { type: String, enum: ["none", "in_house", "vendor"], default: "none" },
       serviceItemUuid: { type: String, default: "" },
+      // Which kind of vendor can do it; vendorUuid is the usual one, if any.
+      vendorGroup: { type: String, default: "", trim: true, maxlength: 60 },
       vendorUuid: { type: String, default: "" },
       costType: { type: String, enum: ["none", "per_piece", "per_sqft", "per_running_ft", "flat"], default: "none" },
       costAmount: { type: Number, default: 0, min: 0 },

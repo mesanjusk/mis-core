@@ -19,6 +19,8 @@ jest.mock('../../src/repositories/itemOption', () => mockOptions);
 const mockVendors = { find: jest.fn() };
 jest.mock('../../src/repositories/vendorMaster', () => mockVendors);
 
+jest.mock('../../src/services/inHouseVendorService', () => ({ ensureInHouseVendor: async () => ({ Vendor_name: 'SK Digital' }) }));
+
 const router = require('../../src/routes/ItemOptions');
 const { optionsForItem, priceOptions } = require('../../src/utils/optionPricing');
 const app = express();
@@ -82,6 +84,7 @@ describe('routes', () => {
     const res = await request(app).get('/scopes');
     expect(res.body.result.products.map((p) => p.itemUuid)).toEqual(['wedding:M', 'wedding:M:501', 'vc', 'flex']);
     expect(res.body.result.products.slice(0, 2).map((p) => p.title)).toEqual(['All SK (M) cards', 'Wedding Card SK (M) 501']);
+    expect(res.body.result.inHouse).toBe('SK Digital');
     expect(res.body.result.groups).toEqual(['Flex', 'Visiting Cards', 'Wedding Card']);
   });
 
@@ -90,12 +93,12 @@ describe('routes', () => {
     expect(res.status).toBe(400);
     res = await request(app).post('/').send({ name: 'Frame', scope: 'item', itemUuids: ['flex', 'ghost', 'wed'],
       choices: [{ label: 'Wooden', priceType: 'per_running_ft', amount: '20',
-        production: { executionMode: 'vendor', vendorUuid: 'v1', serviceItemUuid: 'ghost-service', costType: 'per_running_ft', costAmount: '12' } }] });
+        production: { executionMode: 'vendor', vendorGroup: ' Framing ', vendorUuid: 'v1', serviceItemUuid: 'ghost-service', costType: 'per_running_ft', costAmount: '12' } }] });
     expect(res.status).toBe(201);
     const saved = mockOptions.create.mock.calls[0][0];
     expect(saved.itemUuids).toEqual(['flex']);
     expect(saved.choices[0]).toMatchObject({ label: 'Wooden', priceType: 'per_running_ft', amount: 20,
-      production: { executionMode: 'vendor', vendorUuid: 'v1', serviceItemUuid: '', costType: 'per_running_ft', costAmount: 12 } });
+      production: { executionMode: 'vendor', vendorGroup: 'Framing', vendorUuid: 'v1', serviceItemUuid: '', costType: 'per_running_ft', costAmount: 12 } });
     expect(mockItems.updateOne).not.toHaveBeenCalled();
     expect(mockCards.updateOne).not.toHaveBeenCalled();
   });

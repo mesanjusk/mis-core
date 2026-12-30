@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
+  Checkbox,
   Chip,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   Grid,
   MenuItem,
   Paper,
@@ -17,6 +20,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { groupNames } from '../Components/itemDesigns/optionModel';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import WhatsAppAttendanceSettings from '../Components/whatsappCloud/WhatsAppAttendanceSettings';
 import {
@@ -39,6 +43,8 @@ const vendorFormInitial = {
   gst: '',
   payment_terms: '',
   vendor_type: 'mixed',
+  vendor_groups: [],
+  in_house: false,
   opening_balance: 0,
   opening_balance_type: 'none',
   notes: '',
@@ -296,6 +302,8 @@ export default function VendorPage() {
                         <Typography variant="body2" color="text.secondary">Terms: {vendor.Payment_terms || 'Not set'}</Typography>
                         <Stack direction="row" spacing={1} flexWrap="wrap">
                           <Chip size="small" label={vendor.Active ? 'Active' : 'Inactive'} color={vendor.Active ? 'success' : 'default'} />
+                          {vendor.In_house && <Chip size="small" color="primary" label="In house" />}
+                          {(vendor.Vendor_groups || []).map((g) => <Chip key={g} size="small" variant="outlined" label={g} />)}
                           <Chip size="small" label={vendor.Raw_material_capable ? 'Raw Material' : 'Jobwork'} />
                         </Stack>
                         <Button
@@ -309,6 +317,8 @@ export default function VendorPage() {
                               gst: vendor.GST || '',
                               payment_terms: vendor.Payment_terms || '',
                               vendor_type: vendor.Vendor_type || 'mixed',
+                              vendor_groups: vendor.Vendor_groups || [],
+                              in_house: Boolean(vendor.In_house),
                               opening_balance: vendor.Opening_balance || 0,
                               opening_balance_type: vendor.Opening_balance_type || 'none',
                               notes: vendor.Notes || '',
@@ -434,6 +444,8 @@ export default function VendorPage() {
             <Grid item xs={12} md={4}><TextField fullWidth select label="Vendor type" value={vendorForm.vendor_type} onChange={(e) => setVendorForm((prev) => ({ ...prev, vendor_type: e.target.value }))}><MenuItem value="material">Material</MenuItem><MenuItem value="jobwork">Jobwork</MenuItem><MenuItem value="mixed">Mixed</MenuItem></TextField></Grid>
             <Grid item xs={12} md={4}><TextField fullWidth label="Opening balance" type="number" value={vendorForm.opening_balance} onChange={(e) => setVendorForm((prev) => ({ ...prev, opening_balance: e.target.value }))} /></Grid>
             <Grid item xs={12} md={4}><TextField fullWidth select label="Opening balance type" value={vendorForm.opening_balance_type} onChange={(e) => setVendorForm((prev) => ({ ...prev, opening_balance_type: e.target.value }))}><MenuItem value="none">None</MenuItem><MenuItem value="payable">Payable</MenuItem><MenuItem value="advance">Advance</MenuItem></TextField></Grid>
+            <Grid item xs={12} md={8}><Autocomplete multiple freeSolo autoSelect options={groupNames(vendors)} value={vendorForm.vendor_groups} onChange={(_e, value) => setVendorForm((prev) => ({ ...prev, vendor_groups: value }))} renderInput={(params) => <TextField {...params} label="Vendor groups (work this vendor does)" helperText="Choose or type, e.g. Lamination" />} /></Grid>
+            <Grid item xs={12} md={4}><FormControlLabel control={<Checkbox checked={vendorForm.in_house} onChange={(e) => setVendorForm((prev) => ({ ...prev, in_house: e.target.checked }))} />} label="Our own shop (in house)" /></Grid>
             <Grid item xs={12} md={6}><TextField fullWidth label="Payment terms" value={vendorForm.payment_terms} onChange={(e) => setVendorForm((prev) => ({ ...prev, payment_terms: e.target.value }))} /></Grid>
             <Grid item xs={12} md={6}><TextField fullWidth label="GST" value={vendorForm.gst} onChange={(e) => setVendorForm((prev) => ({ ...prev, gst: e.target.value }))} /></Grid>
             <Grid item xs={12}><TextField fullWidth label="Address" value={vendorForm.address} onChange={(e) => setVendorForm((prev) => ({ ...prev, address: e.target.value }))} /></Grid>

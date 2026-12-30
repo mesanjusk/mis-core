@@ -3,6 +3,7 @@
 // vendor jobs and the Drive file. Used by the New Order screen
 // (routes/Order/createRouter.js) and for orders placed on sanjusk.in
 // (services/websiteOrderService.js), so both are the same kind of order.
+const { buildAddonWorkRows } = require("./addonWorkService");
 const { v4: uuid } = require("uuid");
 const Orders = require("../repositories/order");
 const Counter = require("../repositories/counter");
@@ -104,6 +105,7 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
   );
   const lineItems = await checkLinePrices(normalizeItems(Items), { admin, user });
   const { enrichedItems, workRows } = await enrichOrderItemsAndBuildWorkRows(lineItems, effectiveDueDate);
+  workRows.push(...await buildAddonWorkRows(enrichedItems, { dueDate: effectiveDueDate }));
 
   const topRemark = normalizedOrderNote;
 

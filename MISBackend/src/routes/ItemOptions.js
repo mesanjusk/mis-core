@@ -30,6 +30,7 @@ const Itemgroup = require("../repositories/itemgroup");
 const RateCard = require("../repositories/rateCard");
 const VendorMaster = require("../repositories/vendorMaster");
 const ItemOption = require("../repositories/itemOption");
+const { ensureInHouseVendor } = require("../services/inHouseVendorService");
 const { normalizeOptionForm } = require("../utils/itemOptionForm");
 const { cardRefs, optionsForItem } = require("../utils/optionPricing");
 const { isWeddingParent, listCards, listSeries, parseCardRef } = require("../utils/weddingCardItems");
@@ -106,15 +107,17 @@ router.get("/", async (req, res) => {
 
 router.get("/scopes", async (_req, res) => {
   try {
+    const inHouse = await ensureInHouseVendor();
     const [{ products, groupNames, services }, vendors] = await Promise.all([
       sellableProducts(),
-      VendorMaster.find({ Active: { $ne: false } }, "Vendor_uuid Vendor_name Vendor_type").sort({ Vendor_name: 1 }).lean(),
+      VendorMaster.find({ Active: { $ne: false } }, "Vendor_uuid Vendor_name Vendor_type Vendor_groups In_house").sort({ Vendor_name: 1 }).lean(),
     ]);
     return res.json({ success: true, result: {
       groups: groupNames,
       products: products.map((p) => ({ itemUuid: p.Item_uuid, title: p.Item_name, group: p.Item_group || "" })),
       services: services.map((p) => ({ itemUuid: p.Item_uuid, title: p.Item_name, executionMode: p.executionMode || "" })),
-      vendors: vendors.filter((v) => v.Vendor_uuid).map((v) => ({ vendorUuid: v.Vendor_uuid, name: v.Vendor_name, type: v.Vendor_type || "" })),
+      vendors: vendors.filter((v) => v.Vendor_uuid).map((v) => ({ vendorUuid: v.Vendor_uuid, name: v.Vendor_name, type: v.Vendor_type || "", groups: v.Vendor_groups || [], inHouse: Boolean(v.In_house) })),
+      inHouse: inHouse?.Vendor_name || "",
     } });
   } catch (err) {
     logger.error({ err }, "Item options: scopes failed");
@@ -201,7 +204,7 @@ router.put("/:optionUuid", async (req, res) => {
     // website orders can still name it.
     const kept = new Set(option.choices.map((c) => c.choiceUuid));
     for (const old of existing.choices || []) {
-      if (!kept.has(old.choiceUuid)) option.choices.push({ ...old, production: { executionMode: "none", serviceItemUuid: "", vendorUuid: "", costType: "none", costAmount: 0, ...(old.production || {}) }, active: false, isDefault: false });
+      if (!kept.has(old.choiceUuid)) option.choices.push({ ...old, production: { executionMode: "none", serviceItemUuid: "", vendorGroup: "", vendorUuid: "", costType: "none", costAmount: 0, ...(old.production || {}) }, active: false, isDefault: false });
     }
     const problem = await keepKnown(option);
     if (problem) return fail(res, 400, problem);

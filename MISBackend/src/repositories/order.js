@@ -167,6 +167,9 @@ const orderWorkRowSchema = new mongoose.Schema(
       enum: ["stock", "purchase", "in_house", "vendor", "hybrid"],
       default: "stock",
     },
+    // Service work from an add-on: "optionUuid:choiceUuid", or "card:printing".
+    addonKey: { type: String, default: "" },
+    vendorGroup: { type: String, default: "" },
     assignedVendorCustomerUuid: { type: String, default: null },
     assignedVendorName: { type: String, default: null },
     assignedUserUuid: { type: String, default: null },

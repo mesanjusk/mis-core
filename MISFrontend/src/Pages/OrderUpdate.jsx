@@ -4,6 +4,7 @@ import axios from "../apiClient.js";
 import toast from "react-hot-toast";
 
 import OrderHeader from "../Components/OrderHeader";
+import ServiceWorkList from "../Components/orders/ServiceWorkList";
 import WebsiteOrderInfo from "../Components/orders/WebsiteOrderInfo";
 import StatusTable from "../Components/StatusTable";
 import InvoiceModal from "../Components/InvoiceModal";
@@ -605,11 +606,22 @@ export default function OrderUpdate({
               </div>
             )}
 
-            {(values.workRows || []).length > 0 && (
+            {(values.workRows || []).some((r) => r.addonKey) && (
+              <ServiceWorkList
+                orderUuid={values.Order_uuid}
+                rows={values.workRows.filter((r) => r.addonKey)}
+                onSaved={(updated) => {
+                  setValues((v) => ({ ...v, workRows: updated.workRows || v.workRows }));
+                  onOrderPatched(updated.Order_uuid, { workRows: updated.workRows });
+                }}
+              />
+            )}
+
+            {(values.workRows || []).some((r) => !r.addonKey) && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
                 <p className="text-sm font-semibold text-amber-800 mb-2">Materials</p>
                 <ul className="space-y-2">
-                  {values.workRows.map((row) => {
+                  {values.workRows.filter((r) => !r.addonKey).map((row) => {
                     const remaining = Number(row.requiredQty || 0) - Number(row.consumedQty || 0);
                     const isDone = row.status === "done" || remaining <= 0;
                     const busy = !!busyWorkRow[row.workRowId];

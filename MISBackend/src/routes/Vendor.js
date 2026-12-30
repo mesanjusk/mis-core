@@ -360,6 +360,16 @@ function buildLedgerSummary(entries = []) {
   };
 }
 
+// "Lamination" and "lamination " are one group.
+function cleanGroups(list) {
+  const seen = new Map();
+  for (const g of Array.isArray(list) ? list : []) {
+    const name = String(g || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  }
+  return [...seen.values()].slice(0, 30);
+}
+
 async function ensureVendorMaster(vendorPayload = {}) {
   if (vendorPayload.vendor_uuid) {
     const existing = await VendorMaster.findOne({ Vendor_uuid: vendorPayload.vendor_uuid });
@@ -386,6 +396,7 @@ async function ensureVendorMaster(vendorPayload = {}) {
     Notes: String(vendorPayload.notes || ''),
     Raw_material_capable: Boolean(vendorPayload.raw_material_capable),
     Jobwork_capable: vendorPayload.jobwork_capable !== false,
+    Vendor_groups: cleanGroups(vendorPayload.vendor_groups),
     In_house: Boolean(vendorPayload.in_house),
   });
 
@@ -715,7 +726,6 @@ router.put('/masters/:vendorUuid', async (req, res) => {
         $set: {
           Vendor_name: String(req.body.vendor_name || '').trim(),
           Mobile_number: String(req.body.mobile_number || ''),
-          Email: String(req.body.email || '').trim(),
           Address: String(req.body.address || ''),
           GST: String(req.body.gst || ''),
           Payment_terms: String(req.body.payment_terms || ''),
@@ -724,7 +734,10 @@ router.put('/masters/:vendorUuid', async (req, res) => {
           Notes: String(req.body.notes || ''),
           Raw_material_capable: Boolean(req.body.raw_material_capable),
           Jobwork_capable: req.body.jobwork_capable !== false,
-          In_house: Boolean(req.body.in_house),
+          // Screens that do not send these must not empty them.
+          ...(req.body.email === undefined ? {} : { Email: String(req.body.email || '').trim() }),
+          ...(req.body.vendor_groups === undefined ? {} : { Vendor_groups: cleanGroups(req.body.vendor_groups) }),
+          ...(req.body.in_house === undefined ? {} : { In_house: Boolean(req.body.in_house) }),
         },
       },
       { new: true }

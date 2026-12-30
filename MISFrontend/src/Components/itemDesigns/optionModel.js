@@ -28,7 +28,7 @@ export const PRESETS = [
 
 const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : '');
 export const COST_TYPES = [['none', 'No cost tracked'], ['per_piece', '₹ per piece'], ['per_sqft', '₹ per sq ft'], ['per_running_ft', '₹ per running ft'], ['flat', '₹ one time']];
-export const emptyProduction = () => ({ executionMode: 'none', serviceItemUuid: '', vendorUuid: '', costType: 'none', costAmount: '' });
+export const emptyProduction = () => ({ executionMode: 'none', serviceItemUuid: '', vendorGroup: '', vendorUuid: '', costType: 'none', costAmount: '' });
 export const emptyChoice = (label = '', priceType = 'none', amount = '', isDefault = false) =>
   ({ choiceUuid: newId(), label, priceType, amount, isDefault, active: true, production: emptyProduction() });
 
@@ -57,7 +57,7 @@ export function toPayload(o) {
     choices: o.choices.map((c) => ({ choiceUuid: c.choiceUuid, label: c.label.trim(), priceType: c.priceType,
       amount: c.priceType === 'none' || c.amount === '' ? 0 : Number(c.amount), isDefault: c.isDefault, active: c.active,
       production: {
-        executionMode: c.production.executionMode, serviceItemUuid: c.production.serviceItemUuid, vendorUuid: c.production.vendorUuid,
+        executionMode: c.production.executionMode, serviceItemUuid: c.production.serviceItemUuid, vendorGroup: c.production.vendorGroup.trim(), vendorUuid: c.production.vendorUuid,
         costType: c.production.costType, costAmount: c.production.costType === 'none' || c.production.costAmount === '' ? 0 : Number(c.production.costAmount),
       } })),
   };
@@ -81,6 +81,25 @@ export function optionProblems(o) {
   if (o.selection === 'one' && o.choices.filter((c) => c.isDefault).length > 1) out.push('Only one choice can be the default.');
   return out;
 }
+
+// Kinds of work a vendor can do. Staff can also type their own.
+export const VENDOR_GROUPS = ['Designing', 'Printing', 'Lamination', 'Cutting', 'Binding', 'Packing', 'Framing', 'Installation'];
+
+/** Suggested groups plus those already on a vendor, each once. */
+export function groupNames(vendors = []) {
+  const seen = new Map();
+  for (const g of [...VENDOR_GROUPS, ...vendors.flatMap((v) => v.groups || v.Vendor_groups || [])]) if (!seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g);
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/** Vendors of a group; all of them while no group is chosen. */
+export const vendorsIn = (vendors = [], group = '') => {
+  const g = group.trim().toLowerCase();
+  return g ? vendors.filter((v) => (v.groups || []).some((x) => x.toLowerCase() === g)) : vendors;
+};
+
+/** A paid choice in use with nobody mapped to do it. */
+export const workerMissing = (o) => (o.choices || []).some((c) => c.active !== false && c.priceType !== 'none' && (c.production?.executionMode || 'none') === 'none');
 
 /** A choice in use whose price was never entered: customers do not see it. */
 export const priceMissing = (o) => (o.choices || []).some((c) => c.active !== false && c.priceType !== 'none' && !(Number(c.amount) > 0));
