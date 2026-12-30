@@ -58,6 +58,7 @@ import { fetchUsers } from '../../services/userService';
 import { fetchVendorMasters } from '../../services/vendorService';
 import { ORDER_STAGES } from '../../constants/orderStages';
 import { paymentNames } from '../../utils/masterLists';
+import { COLORS } from '../../theme';
 
 // 'paid' is excluded: it's set automatically on full payment, not a manual move.
 const STAGES = ORDER_STAGES.filter((stage) => stage !== 'paid');
@@ -135,7 +136,7 @@ function rowKey(row, index) {
   return row._id || row.Order_uuid || row.vendorUuid || row.Task_uuid || index;
 }
 
-function KpiCard({ title, value, amount, icon, tone = '#16a34a' }) {
+function KpiCard({ title, value, amount, icon, tone = COLORS.primary }) {
   return (
     <Card elevation={0} sx={{ borderRadius: 3, border: '1px solid', borderColor: alpha(tone, 0.16), bgcolor: alpha(tone, 0.055), height: '100%' }}>
       <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -367,10 +368,10 @@ export default function OrderControlPanel({
   const allKpis = [
     { section: 'openOrders', title: 'Open Orders', value: bucketCount(summary.openOrders), icon: <TimelineRoundedIcon fontSize="small" /> },
     { section: 'unassignedOrders', title: 'Unassigned Orders', value: bucketCount(summary.unassignedOrders), icon: <TimelineRoundedIcon fontSize="small" />, tone: '#64748b' },
-    { section: 'readyNotDelivered', title: 'Ready Not Delivered', value: bucketCount(summary.readyNotDelivered), icon: <LocalShippingRoundedIcon fontSize="small" />, tone: '#16a34a' },
+    { section: 'readyNotDelivered', title: 'Ready Not Delivered', value: bucketCount(summary.readyNotDelivered), icon: <LocalShippingRoundedIcon fontSize="small" />, tone: COLORS.primary },
     { section: 'deliveredUnpaid', title: 'Delivered Unpaid', value: bucketCount(summary.deliveredUnpaid), icon: <PaymentsRoundedIcon fontSize="small" />, tone: '#b45309' },
-    { section: 'vendorPayable', title: 'Vendor Payable', value: bucketCount(summary.vendorPayable), amount: summary.vendorPayable?.amount, icon: <StorefrontRoundedIcon fontSize="small" />, tone: '#16a34a' },
-    { section: 'todayReceipts', title: 'Today Receipts', value: bucketCount(summary.todayReceipts), amount: summary.todayReceipts?.amount, icon: <PaymentsRoundedIcon fontSize="small" />, tone: '#16a34a' },
+    { section: 'vendorPayable', title: 'Vendor Payable', value: bucketCount(summary.vendorPayable), amount: summary.vendorPayable?.amount, icon: <StorefrontRoundedIcon fontSize="small" />, tone: COLORS.primary },
+    { section: 'todayReceipts', title: 'Today Receipts', value: bucketCount(summary.todayReceipts), amount: summary.todayReceipts?.amount, icon: <PaymentsRoundedIcon fontSize="small" />, tone: COLORS.primary },
   ];
 
   // Only the counters for queues this panel is actually showing.

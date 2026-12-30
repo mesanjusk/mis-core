@@ -122,7 +122,7 @@ export default function EditCustomer({ customerId, closeModal }) {
     };
 
     return (
-        <div className="flex justify-center items-center bg-[#eae6df] min-h-screen">
+        <div className="flex justify-center items-center bg-background min-h-screen">
             <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
                 <h2 className="text-2xl font-semibold text-blue-600 mb-4 text-center">Edit Customer / Party</h2>
                 <form onSubmit={handleSaveChanges} className="space-y-4">

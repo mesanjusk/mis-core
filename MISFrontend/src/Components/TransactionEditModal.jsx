@@ -76,8 +76,8 @@ export default function TransactionEditModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
-      <div className="bg-white p-6 rounded-lg shadow-xl w-full max-w-xl">
+    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] z-[1250] flex items-center justify-center p-2">
+      <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-xl max-h-[95vh] overflow-y-auto">
         <h3 className="text-lg font-semibold mb-4">Edit Transaction</h3>
 
         <div className="space-y-4">

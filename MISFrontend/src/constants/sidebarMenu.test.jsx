@@ -6,7 +6,7 @@ import { ROUTES } from './routes';
 /**
  * Where a menu entry lives decides whether anyone ever finds it.
  *
- * The top navbar is the application's only menu. Each heading in
+ * The sidebar is the application's only menu. Each heading in
  * `PRIMARY_NAV` opens every item whose `section` matches it, so an item with a
  * missing or misspelled section can only be reached by typing its URL.
  */
@@ -14,7 +14,7 @@ import { ROUTES } from './routes';
 const SECTIONS = PRIMARY_NAV.map((def) => def.section);
 const allItems = SIDEBAR_GROUPS.flatMap((group) => group.items);
 
-describe('the top navbar', () => {
+describe('the sidebar', () => {
   it('has a unique section per heading', () => {
     expect(new Set(SECTIONS).size).toBe(SECTIONS.length);
   });
@@ -27,7 +27,7 @@ describe('the top navbar', () => {
 });
 
 describe('every menu item', () => {
-  it('belongs to a top navbar section', () => {
+  it('belongs to a sidebar section', () => {
     const orphans = allItems.filter((item) => !SECTIONS.includes(item.section)).map((item) => item.label);
     expect(orphans).toEqual([]);
   });

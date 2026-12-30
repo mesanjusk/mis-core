@@ -48,7 +48,7 @@ export default function ChatWindow({
         flexDirection: 'column',
         height: '100%',
         minHeight: 0,
-        bgcolor: '#efeae2',
+        bgcolor: 'background.default',
       }}
     >
       <Box
@@ -83,9 +83,9 @@ export default function ChatWindow({
                     label={dateLabel}
                     size="small"
                     sx={{
-                      bgcolor: '#e1f2fb',
+                      bgcolor: 'var(--crm-bg-soft)',
                       color: '#54656f',
-                      border: '1px solid #d1e8f5',
+                      border: '1px solid var(--crm-border)',
                     }}
                   />
                 </Box>

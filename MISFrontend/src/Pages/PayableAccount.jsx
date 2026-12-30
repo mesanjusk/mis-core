@@ -738,8 +738,7 @@ export default function PayableAccount() {
           <ExportGuard>
             <Stack direction="row" spacing={1}>
               <Button
-                variant="contained"
-                color="error"
+                variant="outlined"
                 size="small"
                 startIcon={<PictureAsPdfRoundedIcon />}
                 onClick={exportPdf}

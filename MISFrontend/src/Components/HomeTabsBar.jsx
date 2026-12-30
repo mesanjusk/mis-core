@@ -5,20 +5,20 @@ import { homeTabPath } from '../Pages/homeTabs';
 import { HOME_TABS_HEIGHT } from '../hooks/useHomeTabsBar';
 
 /**
- * Workflow and the other home tabs, as the second row of the top navbar.
+ * Workflow and the other home tabs, as a row under the top bar on phones.
+ * Wider screens have them in the sidebar, under Home; `everyWidth` is for
+ * someone who hid Home from the menu and would otherwise have no tabs.
  *
- * From another page a tab opens as a new history entry, so Back returns to
- * that page. Between tabs it replaces, so Back leaves Home in one step.
+ * A tab replaces the history entry, so Back leaves Home in one step.
  */
-export default function HomeTabsBar({ tabs, activeTab, isHome }) {
+export default function HomeTabsBar({ tabs, activeTab, everyWidth = false }) {
   const navigate = useNavigate();
-  const open = (id) => navigate(homeTabPath(id), { replace: isHome });
+  const open = (id) => navigate(homeTabPath(id), { replace: true });
 
   return (
     <Box
       sx={{
-        // On phones other pages keep the room; the bottom bar leads back here.
-        display: { xs: isHome ? 'block' : 'none', md: 'block' },
+        display: { md: everyWidth ? 'block' : 'none' },
         borderTop: '1px solid',
         borderColor: 'divider',
         px: { xs: 0.5, md: 1 },
@@ -63,5 +63,5 @@ export default function HomeTabsBar({ tabs, activeTab, isHome }) {
 HomeTabsBar.propTypes = {
   tabs: PropTypes.array.isRequired,
   activeTab: PropTypes.string,
-  isHome: PropTypes.bool.isRequired,
+  everyWidth: PropTypes.bool,
 };

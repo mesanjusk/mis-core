@@ -1,5 +1,4 @@
 import PropTypes from 'prop-types';
-import { alpha } from '@mui/material/styles';
 import {
   Box,
   Card,
@@ -20,7 +19,7 @@ export function ReportPageShell({ title, subtitle, count, actions, viewMode, onV
       <Card elevation={0} sx={{ borderRadius: 3, overflow: 'hidden' }}>
         <Box
           sx={(theme) => ({
-            background: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.15)} 0%, ${alpha(theme.palette.background.paper, 0.98)} 70%)`,
+            bgcolor: 'background.paper',
             borderBottom: `1px solid ${theme.palette.divider}`,
           })}
         >

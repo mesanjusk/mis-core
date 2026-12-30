@@ -22,7 +22,9 @@ import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
-import TopNavbar, { NAVBAR_HEIGHT } from '../Components/TopNavbar';
+import Sidebar, { SIDEBAR_MINI_WIDTH, SIDEBAR_WIDTH } from '../Components/Sidebar';
+import TopNavbar from '../Components/TopNavbar';
+import { NAVBAR_HEIGHT } from '../Components/navStyles';
 import FloatingButtons from '../Components/FloatingButtons';
 import CustomizeDialog from '../Components/CustomizeDialog';
 import axios from '../apiClient';
@@ -35,6 +37,14 @@ import { useAuth } from '../context/AuthContext';
 import { usePermission } from '../hooks/usePermission';
 import { HOME_TABS_HEIGHT, useHomeTabsBar } from '../hooks/useHomeTabsBar';
 
+
+const SIDEBAR_KEY = 'sidebar_mini';
+
+/** The saved choice, or icons only on screens too narrow for the full menu. */
+const initialMini = () => {
+  const saved = localStorage.getItem(SIDEBAR_KEY);
+  return saved === null ? window.innerWidth < 1200 : saved === '1';
+};
 
 export const DashboardCustomizeCtx = createContext(null);
 export const useDashboardCustomize = () => useContext(DashboardCustomizeCtx);
@@ -52,7 +62,14 @@ export default function Layout() {
   const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
 
   const homeTabs = useHomeTabsBar();
-  const tabsHeight = homeTabs.visible ? `${HOME_TABS_HEIGHT}px` : '0px';
+
+  const [mini, setMini] = useState(initialMini);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const changeMini = useCallback((next) => {
+    setMini(next);
+    localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0');
+  }, []);
 
   const canCreateOrders = usePermission('canCreateOrders');
 
@@ -168,8 +185,10 @@ export default function Layout() {
     >
       <Box
         sx={{
-          // Height of the navbar's second row; pages sized from the viewport subtract it.
-          '--home-tabs-height': { xs: homeTabs.isHome ? tabsHeight : '0px', md: tabsHeight },
+          // Height of the phone's home tabs row; pages sized from the viewport subtract it.
+          '--home-tabs-height': { xs: homeTabs.isHome ? `${HOME_TABS_HEIGHT}px` : '0px', md: homeTabs.isHome && !homeTabs.inSidebar ? `${HOME_TABS_HEIGHT}px` : '0px' },
+          '--sidebar-width': { md: `${mini ? SIDEBAR_MINI_WIDTH : SIDEBAR_WIDTH}px` },
+          '--topbar-height': { md: `${NAVBAR_HEIGHT}px` },
           height: '100dvh',
           bgcolor: 'background.default',
           display: 'flex',
@@ -177,7 +196,15 @@ export default function Layout() {
         }}
       >
 
-        {/* ── Main column: top navbar + content ── */}
+        <Sidebar
+          mini={mini}
+          onMiniChange={changeMini}
+          mobileOpen={menuOpen}
+          onMobileClose={() => setMenuOpen(false)}
+          onSearch={() => setSearchOpen(true)}
+        />
+
+        {/* ── Main column: top bar + content ── */}
         <Box
           sx={{
             flexGrow: 1,
@@ -188,18 +215,7 @@ export default function Layout() {
             overflow: 'hidden',
           }}
         >
-          {/* Fixed TopNavbar */}
-          <Box
-            sx={{
-              position: 'fixed',
-              top: 0,
-              left: 0,
-              right: 0,
-              zIndex: 1200,
-            }}
-          >
-            <TopNavbar />
-          </Box>
+          <TopNavbar onOpenMenu={() => setMenuOpen(true)} searchOpen={searchOpen} onSearchChange={setSearchOpen} />
 
           {/* Scrollable main content */}
           <Box
@@ -211,7 +227,7 @@ export default function Layout() {
               overflowX: 'hidden',
               display: 'flex',
               flexDirection: 'column',
-              pt: `calc(${NAVBAR_HEIGHT}px + var(--home-tabs-height))`,
+              pt: 1,
               pb: { xs: '72px', md: 0 },
               scrollBehavior: 'smooth',
             }}

@@ -20,16 +20,6 @@ const ACTION_ICONS = {
   'Add UPI':   <AddCardRoundedIcon fontSize="small" />,
 };
 
-/* Action accent colours */
-const ACTION_COLORS = {
-  'New Order': 'primary.main',
-  'Receipt':   'success.main',
-  'Payment':   'warning.main',
-  'Followup':  'error.main',
-  'Task':      'secondary.main',
-  'Add UPI':   'info.main',
-};
-
 export default function FloatingButtons({ buttonsList = [] }) {
   return (
     <SpeedDial
@@ -38,16 +28,7 @@ export default function FloatingButtons({ buttonsList = [] }) {
       direction="up"
       FabProps={{
         color: 'primary',
-        sx: (t) => ({
-          width: 48,
-          height: 48,
-          background: `linear-gradient(135deg, ${t.palette.primary.main}, ${t.palette.primary.dark})`,
-          boxShadow: `0 6px 20px ${t.palette.primary.main}50`,
-          '&:hover': {
-            background: `linear-gradient(135deg, ${t.palette.primary.dark}, ${t.palette.primary.dark})`,
-            boxShadow: `0 8px 24px ${t.palette.primary.main}60`,
-          },
-        }),
+        sx: { width: 48, height: 48 },
       }}
       sx={{
         position: 'fixed',
@@ -68,7 +49,7 @@ export default function FloatingButtons({ buttonsList = [] }) {
               width: 38,
               height: 38,
               bgcolor: 'background.paper',
-              color: ACTION_COLORS[button.label] || 'text.primary',
+              color: 'primary.main',
               boxShadow: '0 2px 12px rgba(0,0,0,0.12)',
               border: `1px solid ${t.palette.divider}`,
               transition: 'all 0.18s ease',

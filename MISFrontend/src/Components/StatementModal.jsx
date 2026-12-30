@@ -151,17 +151,17 @@ export default function StatementModal({ open, onClose, statement, partyMobile =
   if (!open || !statement) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50 p-2" style={{ zIndex: 2500 }}>
+    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] flex justify-center items-center z-[1250] p-2" style={{ zIndex: 2500 }}>
       <div className="bg-white w-full max-w-5xl rounded-xl shadow-2xl relative flex flex-col" style={{ maxHeight: "95vh" }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b rounded-t-xl bg-blue-700">
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 rounded-t-xl">
           <div>
-            <span className="text-white font-bold text-base">Account Statement — {statement.partyName}</span>
-            <div className="text-blue-100 text-xs">
+            <span className="text-gray-900 font-bold text-base">Account Statement — {statement.partyName}</span>
+            <div className="text-gray-500 text-xs">
               {statement.periodFrom || "Beginning"} to {statement.periodTo || "Till date"} · {statement.rows?.length || 0} entries
             </div>
           </div>
-          <button onClick={onClose} className="text-white hover:opacity-70 text-xl font-bold leading-none" aria-label="Close">✕</button>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none" aria-label="Close">✕</button>
         </div>
 
         {/* A4 preview */}

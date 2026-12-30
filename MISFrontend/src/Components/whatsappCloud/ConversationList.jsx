@@ -72,8 +72,8 @@ export default function ConversationList({
         spacing={1}
         sx={{
           p: 1.1,
-          borderBottom: '1px solid #e9edef',
-          bgcolor: '#f0f2f5',
+          borderBottom: '1px solid var(--crm-border)',
+          bgcolor: 'background.default',
         }}
       >
         <Stack direction="row" alignItems="center" justifyContent="space-between">
@@ -190,14 +190,14 @@ export default function ConversationList({
                     py: 1,
                     px: 1.2,
                     alignItems: 'flex-start',
-                    borderBottom: '1px solid #f0f2f5',
-                    bgcolor: isActive ? '#f0f2f5' : '#ffffff',
-                    '&.Mui-selected': { bgcolor: '#f0f2f5' },
-                    '&:hover': { bgcolor: '#f8fafb' },
+                    borderBottom: '1px solid var(--crm-border)',
+                    bgcolor: isActive ? 'var(--crm-bg-soft)' : '#ffffff',
+                    '&.Mui-selected': { bgcolor: 'var(--crm-bg-soft)' },
+                    '&:hover': { bgcolor: 'background.default' },
                   }}
                 >
                   <Badge color="success" badgeContent={hasUnread ? conversation.unreadCount : 0} overlap="circular">
-                    <Avatar sx={{ bgcolor: '#25d366', width: 40, height: 40, fontSize: 13 }}>
+                    <Avatar sx={{ bgcolor: 'primary.main', width: 40, height: 40, fontSize: 13 }}>
                       {getInitials(conversation.displayName || conversation.contact)}
                     </Avatar>
                   </Badge>

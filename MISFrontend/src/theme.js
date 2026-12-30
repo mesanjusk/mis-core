@@ -1,89 +1,32 @@
 import { alpha, createTheme } from '@mui/material/styles';
 
-/** Header colour of each workflow stage: one colour per step, the same everywhere. */
+/** Header colour of each workflow stage, the same everywhere: deeper blue as the work moves on, grey on hold. */
 export const STAGE_COLORS = {
-  todaysNew: '#cfe3f7',
-  oldPending: '#a9cdf0',
-  designApproval: '#ffe08a',
-  hold: '#dde3e0',
-  readyToPrint: '#fbd3e1',
-  print: '#f7b9d0',
-  fitting: '#ddcff3',
-  bindPack: '#cdb9ec',
-  ready: '#a8dcbd',
+  todaysNew: '#f0f7fd',
+  oldPending: '#e3f0fa',
+  designApproval: '#d5e8f7',
+  hold: '#e3e8ed',
+  readyToPrint: '#c7e0f4',
+  print: '#b9d8f1',
+  fitting: '#abd0ee',
+  bindPack: '#9dc8eb',
+  ready: '#8cc0e8',
 };
 
-export const THEME_PRESETS = {
-  charcoal: {
-    label: 'Charcoal',
-    primary: '#26323a',
-    primaryDark: '#141b20',
-    primaryLight: '#5d6d77',
-    secondary: '#5a666d',
-    background: '#f3f4f5',
-    paper: '#ffffff',
-    surface: '#e7eaec',
-    border: '#d7dcdf',
-  },
-  mint: {
-    label: 'Pastel Green',
-    primary: '#16a34a',
-    primaryDark: '#15803d',
-    primaryLight: '#4ade80',
-    secondary: '#0d9488',
-    background: '#f9fffe',
-    paper: '#ffffff',
-    surface: '#f0fdf4',
-    border: '#d1fae5',
-  },
-  rose: {
-    label: 'Rose Petal',
-    primary: '#C4687E',
-    primaryDark: '#A04E64',
-    primaryLight: '#E09AAA',
-    secondary: '#8F6B72',
-    background: '#FFF5F8',
-    paper: '#ffffff',
-    surface: '#FFF5F8',
-    border: '#F2C8D2',
-  },
-  sky: {
-    label: 'Sky Mist',
-    primary: '#5189C4',
-    primaryDark: '#3569A0',
-    primaryLight: '#88B4DC',
-    secondary: '#6B7E8F',
-    background: '#F2F7FD',
-    paper: '#ffffff',
-    surface: '#F2F7FD',
-    border: '#C4D8EE',
-  },
-  lavender: {
-    label: 'Lavender',
-    primary: '#7B6EC0',
-    primaryDark: '#5C52A0',
-    primaryLight: '#A89CDC',
-    secondary: '#7E6B8F',
-    background: '#F6F4FD',
-    paper: '#ffffff',
-    surface: '#F6F4FD',
-    border: '#D0C8EE',
-  },
-  peach: {
-    label: 'Peach Dusk',
-    primary: '#C47B52',
-    primaryDark: '#A05C36',
-    primaryLight: '#DCA888',
-    secondary: '#8F7A6B',
-    background: '#FDF6F1',
-    paper: '#ffffff',
-    surface: '#FDF6F1',
-    border: '#EED0B8',
-  },
+/** The one palette: light blue for actions, white surfaces, grey for the rest. */
+export const COLORS = {
+  primary: '#2b78b8',
+  primaryDark: '#1f5f96',
+  primaryLight: '#8cc0e8',
+  secondary: '#5b6b7b',
+  background: '#f5f7fa',
+  paper: '#ffffff',
+  surface: '#eaf4fc',
+  border: '#e1e7ee',
 };
 
-export function createAppTheme(themeKey = 'charcoal') {
-  const preset = THEME_PRESETS[themeKey] || THEME_PRESETS.charcoal;
+export function createAppTheme() {
+  const preset = COLORS;
   const TEXT = '#1a2332';
   const TEXT_SECONDARY = '#52687a';
 
@@ -98,14 +41,14 @@ export function createAppTheme(themeKey = 'charcoal') {
       },
       secondary: {
         main: preset.secondary,
-        dark: '#4a5568',
-        light: '#a0aec0',
+        dark: '#43505d',
+        light: '#a9b5c1',
         contrastText: '#ffffff',
       },
       success: { main: '#1E9E5A', light: '#D1FAE5', dark: '#14734A' },
       warning: { main: '#D97706', light: '#FEF3C7', dark: '#B45309' },
       error:   { main: '#DC2626', light: '#FEE2E2', dark: '#B91C1C' },
-      info:    { main: '#2563EB', light: '#DBEAFE', dark: '#1D4ED8' },
+      info:    { main: '#3b8fd0', light: '#EAF4FC', dark: '#1f5f96' },
       background: {
         default: preset.background,
         paper: preset.paper,
@@ -116,7 +59,7 @@ export function createAppTheme(themeKey = 'charcoal') {
       },
       divider: preset.border,
     },
-    shape: { borderRadius: 12 },
+    shape: { borderRadius: 4 },
     typography: {
       fontFamily: "Inter, Roboto, 'Segoe UI', Arial, sans-serif",
       fontSize: 13,
@@ -132,7 +75,7 @@ export function createAppTheme(themeKey = 'charcoal') {
     components: {
       MuiCssBaseline: {
         styleOverrides: {
-          // index.css carries fallback values; these follow the chosen theme.
+          // index.css carries fallback values; these follow this palette.
           'html:root': {
             '--crm-primary': preset.primary,
             '--crm-primary-dark': preset.primaryDark,
@@ -158,27 +101,126 @@ export function createAppTheme(themeKey = 'charcoal') {
       MuiAppBar: {
         styleOverrides: {
           root: {
-            backgroundColor: alpha('#ffffff', 0.96),
-            backdropFilter: 'blur(14px)',
+            backgroundColor: preset.paper,
             borderBottom: `1px solid ${preset.border}`,
-            boxShadow: '0 1px 8px rgba(15,23,42,0.05)',
+            boxShadow: 'none',
             color: TEXT,
           },
         },
       },
       MuiDrawer: {
         styleOverrides: {
+          paper: { backgroundColor: preset.paper },
+          paperAnchorLeft: { borderRight: `1px solid ${preset.border}` },
+        },
+      },
+      // Every popup: white, softly rounded, a plain title over a hairline.
+      MuiBackdrop: {
+        styleOverrides: {
+          root: { '&:not(.MuiBackdrop-invisible)': { backgroundColor: 'rgba(43,62,82,0.32)' } },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
           paper: {
-            backgroundColor: '#FFFFFF',
-            borderRight: `1px solid ${preset.border}`,
+            borderRadius: 16,
+            border: `1px solid ${preset.border}`,
+            boxShadow: '0 20px 48px rgba(31,62,96,0.16)',
+            '@media (max-width:600px)': {
+              margin: 12,
+              '&.MuiDialog-paperFullWidth': { width: 'calc(100% - 24px)', maxWidth: 'calc(100% - 24px)' },
+            },
+          },
+          paperFullScreen: {
+            borderRadius: 0,
+            border: 0,
+            '@media (max-width:600px)': {
+              margin: 0,
+              '&.MuiDialog-paperFullWidth': { width: '100%', maxWidth: '100%' },
+            },
           },
         },
+      },
+      MuiDialogTitle: {
+        styleOverrides: {
+          root: {
+            padding: '14px 20px',
+            fontSize: '1rem',
+            fontWeight: 700,
+            '& + .MuiDialogContent-root:not(.MuiDialogContent-dividers)': { paddingTop: 8 },
+          },
+        },
+      },
+      MuiDialogContent: {
+        styleOverrides: { root: { padding: '16px 20px' }, dividers: { borderColor: preset.border } },
+      },
+      MuiDialogActions: {
+        styleOverrides: { root: { padding: '12px 20px', gap: 4, borderTop: `1px solid ${preset.border}` } },
+      },
+      MuiPopover: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 12,
+            border: `1px solid ${preset.border}`,
+            boxShadow: '0 10px 28px rgba(31,62,96,0.12)',
+          },
+        },
+      },
+      MuiAutocomplete: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 12,
+            border: `1px solid ${preset.border}`,
+            boxShadow: '0 10px 28px rgba(31,62,96,0.12)',
+          },
+        },
+      },
+      MuiTooltip: {
+        styleOverrides: {
+          tooltip: { backgroundColor: '#43505d', fontSize: '0.72rem', borderRadius: 6 },
+        },
+      },
+      MuiAlert: {
+        styleOverrides: {
+          root: { borderRadius: 10 },
+          standardInfo: { backgroundColor: preset.surface, color: preset.primaryDark },
+        },
+      },
+      MuiListItemButton: {
+        styleOverrides: {
+          root: {
+            borderRadius: 8,
+            '&:hover': { backgroundColor: preset.background },
+            '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: preset.surface, color: preset.primaryDark },
+          },
+        },
+      },
+      MuiMenuItem: {
+        styleOverrides: {
+          root: {
+            '&:hover': { backgroundColor: preset.background },
+            '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: preset.surface },
+          },
+        },
+      },
+      MuiToggleButton: {
+        styleOverrides: {
+          root: {
+            textTransform: 'none',
+            fontWeight: 600,
+            borderColor: preset.border,
+            '&.Mui-selected, &.Mui-selected:hover': { backgroundColor: preset.surface, color: preset.primaryDark },
+          },
+        },
+      },
+      MuiTableCell: {
+        styleOverrides: { root: { borderColor: preset.border }, stickyHeader: { backgroundColor: preset.background } },
       },
       MuiCard: {
         styleOverrides: {
           root: {
             border: `1px solid ${preset.border}`,
-            boxShadow: '0 1px 8px rgba(15,23,42,0.05), 0 1px 2px rgba(15,23,42,0.04)',
+            boxShadow: '0 1px 2px rgba(15,23,42,0.04)',
             backgroundImage: 'none',
           },
         },
@@ -186,6 +228,7 @@ export function createAppTheme(themeKey = 'charcoal') {
       MuiPaper: {
         styleOverrides: {
           root: { backgroundImage: 'none' },
+          rounded: { borderRadius: 12 },
           outlined: { borderColor: preset.border },
         },
       },
@@ -197,14 +240,6 @@ export function createAppTheme(themeKey = 'charcoal') {
             textTransform: 'none',
             fontWeight: 700,
             minHeight: 36,
-          },
-          containedPrimary: {
-            background: `linear-gradient(135deg, ${preset.primary} 0%, ${preset.primaryDark} 100%)`,
-            '&:hover': {
-              background: `linear-gradient(135deg, ${preset.primaryDark} 0%, ${preset.primaryDark} 100%)`,
-            },
-            // The gradient would otherwise stay behind the greyed-out label.
-            '&.Mui-disabled': { background: preset.border, color: TEXT_SECONDARY },
           },
         },
       },
@@ -236,10 +271,10 @@ export function createAppTheme(themeKey = 'charcoal') {
         styleOverrides: {
           root: {
             '& .MuiTableCell-root': {
-              backgroundColor: alpha(preset.primary, 0.06),
+              backgroundColor: preset.background,
               fontWeight: 700,
-              color: TEXT,
-              borderBottom: `2px solid ${preset.border}`,
+              color: TEXT_SECONDARY,
+              borderBottom: `1px solid ${preset.border}`,
             },
           },
         },
@@ -275,9 +310,12 @@ export function createAppTheme(themeKey = 'charcoal') {
       MuiFab: {
         styleOverrides: {
           root: {
-            boxShadow: `0 4px 14px ${alpha(preset.primary, 0.35)}`,
+            boxShadow: `0 4px 12px ${alpha(preset.primary, 0.25)}`,
           },
         },
+      },
+      MuiSpeedDialAction: {
+        styleOverrides: { staticTooltipLabel: { whiteSpace: 'nowrap', fontSize: '0.8rem', borderRadius: 8 } },
       },
       MuiSwitch: {
         styleOverrides: {
@@ -291,5 +329,5 @@ export function createAppTheme(themeKey = 'charcoal') {
   });
 }
 
-export const lightTheme = createAppTheme('charcoal');
+export const lightTheme = createAppTheme();
 export default lightTheme;

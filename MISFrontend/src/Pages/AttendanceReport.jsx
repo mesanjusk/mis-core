@@ -268,8 +268,7 @@ export default function AttendanceReport() {
             <Tooltip title="Export monthly attendance as PDF">
               <span>
                 <Button
-                  variant="contained"
-                  color="error"
+                  variant="outlined"
                   size="small"
                   startIcon={<PictureAsPdfRoundedIcon />}
                   onClick={exportToPDF}

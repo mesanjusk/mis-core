@@ -90,12 +90,12 @@ export default function MessageInput({
       square
       elevation={0}
       sx={{
-        borderTop: '1px solid #d1d7db',
+        borderTop: '1px solid var(--crm-border)',
         p: 1,
         position: 'sticky',
         bottom: 0,
         zIndex: 3,
-        bgcolor: '#f0f2f5',
+        bgcolor: 'background.default',
       }}
     >
       {!canSendWhatsapp ? (

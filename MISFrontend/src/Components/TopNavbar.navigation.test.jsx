@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { filterMenu, isSectionActive, shouldShowGlobalBack } from './TopNavbar';
+import { currentPageTitle, filterMenu, shouldShowGlobalBack } from './TopNavbar';
+import { findCurrentItem } from '../hooks/useNavMenu';
 import { ROUTES } from '../constants/routes';
 
 describe('TopNavbar global back navigation', () => {
@@ -32,15 +33,29 @@ describe('TopNavbar quick find', () => {
   });
 });
 
-describe('TopNavbar active section', () => {
-  test('a dropdown is active when the current page is one of its items', () => {
-    const section = { items: [{ path: '/reports/orders' }] };
-    expect(isSectionActive(section, '/reports/orders/123')).toBe(true);
-    expect(isSectionActive(section, '/reports/ordersx')).toBe(false);
-  });
+describe('TopNavbar page title', () => {
+  const sections = [{ label: 'My Work', items: [
+    { path: '/attendance', label: 'Attendance' },
+    { path: '/attendance/report', label: 'Attendance Report' },
+  ] }];
 
-  test('a direct link is active only on its own path', () => {
-    expect(isSectionActive({ directPath: '/home', items: [] }, '/home')).toBe(true);
-    expect(isSectionActive({ directPath: '/home', items: [] }, '/home/x')).toBe(false);
+  test('names the closest menu entry, and the open tab on Home', () => {
+    expect(currentPageTitle(sections, '/attendance/report')).toEqual({ section: 'My Work', label: 'Attendance Report' });
+    expect(currentPageTitle(sections, ROUTES.HOME, 'Workflow')).toEqual({ section: 'Home', label: 'Workflow' });
+    expect(currentPageTitle(sections, ROUTES.RECEIPT)?.label).toBe('Receipt');
+    expect(currentPageTitle(sections, '/nowhere')).toBeNull();
+  });
+});
+
+describe('Sidebar current page', () => {
+  const sections = [
+    { section: 'my-work', items: [{ path: '/attendance' }] },
+    { section: 'admin', items: [{ path: '/attendance/report' }] },
+  ];
+
+  test('is the closest entry, including pages underneath it', () => {
+    expect(findCurrentItem(sections, '/attendance/report').section.section).toBe('admin');
+    expect(findCurrentItem(sections, '/attendance/2026').section.section).toBe('my-work');
+    expect(findCurrentItem(sections, '/attendancex')).toBeNull();
   });
 });

@@ -286,7 +286,7 @@ export default function PendingBills() {
           {archiveVisible.some((file) => file.canConfirmOrder) && (
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap
               sx={{ position: 'sticky', top: 0, zIndex: 2, py: 0.75, bgcolor: 'background.paper' }}>
-              <Button size="small" variant="contained" color="warning" disabled={!selectedFiles.length}
+              <Button size="small" variant="contained" disabled={!selectedFiles.length}
                 onClick={() => setBulkFiles(selectedFiles)} sx={{ textTransform: 'none' }}>
                 Confirm selected together ({selectedFiles.length})
               </Button>
@@ -339,7 +339,7 @@ export default function PendingBills() {
                   <Chip label={file.isTemporaryOrder ? 'Temp · Pending' : file.isDraft ? 'Draft · Pending' : 'Pending confirmation'}
                     size="small" color="warning" variant="outlined" sx={{ alignSelf: 'flex-start' }} />
                   {file.canConfirmOrder ? (
-                    <Button size="small" variant="contained" color="warning" startIcon={<ReceiptLongRoundedIcon />}
+                    <Button size="small" variant="contained" startIcon={<ReceiptLongRoundedIcon />}
                       onClick={() => setConfirmArchiveFile(file)} sx={{ textTransform: 'none', flexShrink: 0 }}>
                       Confirm MIS Order
                     </Button>

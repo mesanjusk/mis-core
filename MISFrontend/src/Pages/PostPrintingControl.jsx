@@ -47,6 +47,7 @@ import { fetchPayments } from '../services/paymentService';
 import { fetchVendorMasters, fetchPostPrintOrderSummary } from '../services/vendorService';
 import { ROUTES } from '../constants/routes';
 import { paymentNames } from '../utils/masterLists';
+import { COLORS } from '../theme';
 
 const POST_PRINT_STAGES = ['fitting', 'bind_packing'];
 
@@ -74,7 +75,7 @@ function getCustomerLabel(row = {}) {
   return row.customerName || row.Customer_name || row.customer?.Customer_name || '-';
 }
 
-function KpiCard({ title, value, amount, icon, tone = '#16a34a' }) {
+function KpiCard({ title, value, amount, icon, tone = COLORS.primary }) {
   return (
     <Card elevation={0} sx={{ borderRadius: 3, border: '1px solid', borderColor: alpha(tone, 0.16), bgcolor: alpha(tone, 0.055), height: '100%' }}>
       <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
@@ -215,8 +216,8 @@ export default function PostPrintingControl() {
   };
 
   const kpis = [
-    { title: 'Fitting', value: postPrintOrders.filter((o) => o.stage === 'fitting').length, icon: <PrintRoundedIcon fontSize="small" />, tone: '#16a34a' },
-    { title: 'Bind & Packing', value: postPrintOrders.filter((o) => o.stage === 'bind_packing').length, icon: <CheckCircleRoundedIcon fontSize="small" />, tone: '#0f766e' },
+    { title: 'Fitting', value: postPrintOrders.filter((o) => o.stage === 'fitting').length, icon: <PrintRoundedIcon fontSize="small" />, tone: COLORS.primary },
+    { title: 'Bind & Packing', value: postPrintOrders.filter((o) => o.stage === 'bind_packing').length, icon: <CheckCircleRoundedIcon fontSize="small" />, tone: COLORS.secondary },
     { title: 'Needs Assignment', value: needsAssignment.length, icon: <StorefrontRoundedIcon fontSize="small" />, tone: '#b45309' },
     { title: 'Contractor Payable', value: vendorPayable.length, amount: vendorPayable.reduce((s, r) => s + Number(r.balance || 0), 0), icon: <PaymentsRoundedIcon fontSize="small" />, tone: '#dc2626' },
   ];

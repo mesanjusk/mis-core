@@ -274,12 +274,12 @@ export default function InvoiceModal({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50" style={{ zIndex: 2500 }}>
+    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] flex justify-center items-center z-[1250]" style={{ zIndex: 2500 }}>
       <div className="bg-white w-full max-w-md rounded-xl shadow-2xl relative overflow-y-auto" style={{ maxHeight: "95vh" }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-3 border-b bg-red-700 rounded-t-xl">
-          <span className="text-white font-bold text-base">{documentTitle} #{orderNumber}</span>
-          <button onClick={onClose} className="text-white hover:text-red-200 text-xl font-bold leading-none">✕</button>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 rounded-t-xl">
+          <span className="text-gray-900 font-bold text-base">{documentTitle} #{orderNumber}</span>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none">✕</button>
         </div>
 
         {/* Preview */}
@@ -333,7 +333,7 @@ export default function InvoiceModal({
           <button
             onClick={handleShareLink}
             disabled={!shareUrl}
-            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-emerald-600 hover:bg-emerald-700"}`}
+            className={`flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg text-sm font-semibold text-white ${!shareUrl ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}
           >
             🔗 Share Link
           </button>

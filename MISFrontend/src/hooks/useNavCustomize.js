@@ -28,9 +28,9 @@ export function useNavCustomize() {
   return { prefs, save };
 }
 
-// Individual top-navbar menu entries a user has hidden. A fresh key on purpose:
+// Individual sidebar menu entries a user has hidden. A fresh key on purpose:
 // the old `leftHidden` list belonged to the retired, off-by-default left rail,
-// and reusing it hid pages (e.g. Items, Item Groups) from the navbar.
+// and reusing it hid pages (e.g. Items, Item Groups) from the menu.
 export const isMenuItemVisible = (prefs, path) =>
   !(prefs.menuHidden || []).includes(path);
 

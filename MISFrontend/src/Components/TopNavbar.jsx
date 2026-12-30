@@ -8,10 +8,8 @@ import {
   Button,
   ButtonBase,
   Chip,
-  Collapse,
   Dialog,
   Divider,
-  Drawer,
   IconButton,
   InputAdornment,
   List,
@@ -21,7 +19,6 @@ import {
   Menu,
   MenuItem,
   Popover,
-  Stack,
   TextField,
   Toolbar,
   Tooltip,
@@ -35,86 +32,27 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import DashboardCustomizeRoundedIcon from '@mui/icons-material/DashboardCustomizeRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
-import PrecisionManufacturingRoundedIcon from '@mui/icons-material/PrecisionManufacturingRounded';
-import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
-import ForumRoundedIcon from '@mui/icons-material/ForumRounded';
-import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../constants/routes';
-import { useNavMenu, pathMatches } from '../hooks/useNavMenu';
+import { findCurrentItem, pathMatches, useNavMenu } from '../hooks/useNavMenu';
 import { useNavCustomize } from '../hooks/useNavCustomize';
 import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from '../constants/quickActions';
 import { SIDEBAR_GROUPS } from '../constants/sidebarMenu';
 import { useDashboardCustomize } from '../Pages/Layout';
+import { NAVBAR_HEIGHT, SECTION_ICONS, groupHeadingSx, kbdSx } from './navStyles';
 import AttendanceStatus from './dashboard/AttendanceStatus';
 import HomeTabsBar from './HomeTabsBar';
 import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
 import { LIVE_RELEASE } from '../utils/liveRelease';
 
-export const NAVBAR_HEIGHT = 56;
-
-/** Sections with more items than this open as a multi-column mega menu. */
-const MEGA_MENU_THRESHOLD = 9;
-
-const SECTION_ICONS = {
-  home: <HomeRoundedIcon fontSize="small" />,
-  'my-work': <AssignmentRoundedIcon fontSize="small" />,
-  orders: <ReceiptLongRoundedIcon fontSize="small" />,
-  production: <PrecisionManufacturingRoundedIcon fontSize="small" />,
-  money: <PaymentsRoundedIcon fontSize="small" />,
-  communicate: <ForumRoundedIcon fontSize="small" />,
-  admin: <AdminPanelSettingsRoundedIcon fontSize="small" />,
-};
-
 export function shouldShowGlobalBack(pathname) {
   return ![ROUTES.HOME, ROUTES.DASHBOARD].includes(pathname);
 }
 
-/** Whether any destination in `section` is the current page. */
-export function isSectionActive(section, pathname) {
-  if (section.directPath) return pathname === section.directPath;
-  return section.items.some((item) => pathMatches(pathname, item.path));
-}
-
-const navButtonSx = (active, open) => (t) => ({
-  position: 'relative',
-  height: NAVBAR_HEIGHT,
-  px: 1.25,
-  minWidth: 0,
-  borderRadius: 0,
-  fontSize: '0.8rem',
-  fontWeight: active ? 700 : 600,
-  textTransform: 'none',
-  whiteSpace: 'nowrap',
-  color: active || open ? t.palette.primary.main : t.palette.text.secondary,
-  bgcolor: open ? alpha(t.palette.primary.main, 0.05) : 'transparent',
-  '& .MuiButton-startIcon': { mr: 0.6, display: { md: 'none', xl: 'inherit' } },
-  '& .MuiButton-endIcon': { ml: 0.25 },
-  '&::after': {
-    content: '""',
-    position: 'absolute',
-    left: 10,
-    right: 10,
-    bottom: 0,
-    height: 2.5,
-    borderRadius: '3px 3px 0 0',
-    bgcolor: t.palette.primary.main,
-    transform: active ? 'scaleX(1)' : 'scaleX(0)',
-    transition: 'transform 0.2s ease',
-  },
-  '&:hover': {
-    bgcolor: alpha(t.palette.primary.main, 0.05),
-    color: t.palette.text.primary,
-  },
-});
-
-/** One link inside a dropdown or mega menu. */
+/** One link inside the Quick menu. */
 function MenuLink({ item, selected, onSelect }) {
   return (
     <MenuItem
@@ -142,141 +80,6 @@ MenuLink.propTypes = {
   item: PropTypes.shape({ path: PropTypes.string, label: PropTypes.string, icon: PropTypes.node }).isRequired,
   selected: PropTypes.bool,
   onSelect: PropTypes.func.isRequired,
-};
-
-const kbdSx = {
-  fontFamily: 'inherit',
-  fontSize: '0.66rem',
-  fontWeight: 700,
-  px: 0.6,
-  py: 0.1,
-  borderRadius: 0.75,
-  border: '1px solid',
-  borderColor: 'divider',
-  color: 'text.disabled',
-  whiteSpace: 'nowrap',
-};
-
-const groupHeadingSx = {
-  fontSize: '0.62rem',
-  fontWeight: 800,
-  color: 'text.disabled',
-  textTransform: 'uppercase',
-  letterSpacing: 0.9,
-  px: 2,
-  pt: 1,
-  pb: 0.4,
-};
-
-/** A top-level heading that opens a dropdown, or a mega menu for large sections. */
-function NavSection({ section, pathname, onNavigate }) {
-  const [anchorEl, setAnchorEl] = useState(null);
-  const open = Boolean(anchorEl);
-  const active = isSectionActive(section, pathname);
-  const mega = section.items.length > MEGA_MENU_THRESHOLD && section.groups.length > 1;
-
-  const close = () => setAnchorEl(null);
-  const select = (path) => { close(); onNavigate(path); };
-
-  const button = (
-    <Button
-      size="small"
-      aria-haspopup="true"
-      aria-expanded={open ? 'true' : undefined}
-      startIcon={SECTION_ICONS[section.section]}
-      endIcon={(
-        <KeyboardArrowDownRoundedIcon
-          sx={{ fontSize: '16px !important', transition: 'transform 0.15s', transform: open ? 'rotate(180deg)' : 'none' }}
-        />
-      )}
-      onClick={(e) => setAnchorEl(e.currentTarget)}
-      sx={navButtonSx(active, open)}
-    >
-      {section.label}
-    </Button>
-  );
-
-  const paperSx = {
-    borderRadius: 2.5,
-    border: '1px solid',
-    borderColor: 'divider',
-    boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)',
-    mt: 0.25,
-  };
-
-  if (mega) {
-    return (
-      <>
-        {button}
-        <Popover
-          open={open}
-          anchorEl={anchorEl}
-          onClose={close}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-          transformOrigin={{ vertical: 'top', horizontal: 'left' }}
-          PaperProps={{ sx: { ...paperSx, maxWidth: 'min(920px, calc(100vw - 32px))', maxHeight: '75vh' } }}
-        >
-          <Box sx={{ px: 2, pt: 1.5, pb: 0.5 }}>
-            <Typography sx={{ fontWeight: 800, fontSize: '0.9rem' }}>{section.label}</Typography>
-          </Box>
-          <Divider />
-          <Box
-            role="menu"
-            sx={{
-              // Masonry columns: long groups flow on instead of leaving gaps.
-              columnCount: Math.min(section.groups.length, 3),
-              columnWidth: 220,
-              columnGap: 8,
-              width: Math.min(section.groups.length, 3) * 240,
-              maxWidth: '100%',
-              p: 1,
-            }}
-          >
-            {section.groups.map((group) => (
-              <Box key={group.label} sx={{ pb: 0.75, breakInside: 'avoid' }}>
-                <Typography sx={groupHeadingSx}>{group.label}</Typography>
-                {group.items.map((item) => (
-                  <MenuLink key={item.path} item={item} selected={pathMatches(pathname, item.path)} onSelect={select} />
-                ))}
-              </Box>
-            ))}
-          </Box>
-        </Popover>
-      </>
-    );
-  }
-
-  return (
-    <>
-      {button}
-      <Menu
-        anchorEl={anchorEl}
-        open={open}
-        onClose={close}
-        anchorOrigin={{ horizontal: 'left', vertical: 'bottom' }}
-        transformOrigin={{ horizontal: 'left', vertical: 'top' }}
-        disableAutoFocusItem
-        MenuListProps={{ dense: true, sx: { minWidth: 230, py: 0.5 } }}
-        PaperProps={{ sx: paperSx }}
-      >
-        {section.groups.map((group, gi) => [
-          gi > 0 && <Divider key={`${group.label}-divider`} sx={{ my: 0.5 }} />,
-          section.groups.length > 1 && (
-            <Typography key={`${group.label}-heading`} sx={groupHeadingSx}>{group.label}</Typography>
-          ),
-          ...group.items.map((item) => (
-            <MenuLink key={item.path} item={item} selected={pathMatches(pathname, item.path)} onSelect={select} />
-          )),
-        ])}
-      </Menu>
-    </>
-  );
-}
-
-NavSection.propTypes = {
-  section: PropTypes.object.isRequired,
-  pathname: PropTypes.string.isRequired,
-  onNavigate: PropTypes.func.isRequired,
 };
 
 /** Every reachable page in one flat list, for quick-find. */
@@ -388,96 +191,6 @@ QuickFind.propTypes = {
   onNavigate: PropTypes.func.isRequired,
 };
 
-/** The full menu for phones and tablets, where the headings do not fit. */
-function MobileMenu({ open, onClose, sections, pathname, onNavigate, onSearch }) {
-  const [expanded, setExpanded] = useState(null);
-
-  useEffect(() => {
-    if (open) setExpanded(sections.find((s) => !s.directPath && isSectionActive(s, pathname))?.section ?? null);
-  }, [open, sections, pathname]);
-
-  const go = (path) => { onClose(); onNavigate(path); };
-
-  return (
-    <Drawer
-      anchor="left"
-      open={open}
-      onClose={onClose}
-      ModalProps={{ keepMounted: true }}
-      PaperProps={{ sx: { width: 300, maxWidth: '86vw' } }}
-    >
-      <Stack direction="row" alignItems="center" sx={{ px: 2, height: NAVBAR_HEIGHT, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Brand alwaysShowName onClick={() => go(ROUTES.HOME)} />
-        <Box sx={{ flex: 1 }} />
-        <IconButton size="small" aria-label="Close menu" onClick={onClose}><CloseRoundedIcon fontSize="small" /></IconButton>
-      </Stack>
-      <Box sx={{ p: 1.5 }}>
-        <Button
-          fullWidth
-          variant="outlined"
-          color="inherit"
-          startIcon={<SearchRoundedIcon />}
-          onClick={() => { onClose(); onSearch(); }}
-          sx={{ justifyContent: 'flex-start', textTransform: 'none', color: 'text.secondary', borderColor: 'divider', borderRadius: 2 }}
-        >
-          Search pages…
-        </Button>
-      </Box>
-      <List component="nav" dense sx={{ px: 1, pb: 2, overflowY: 'auto' }}>
-        {sections.map((section) => {
-          const active = isSectionActive(section, pathname);
-          if (section.directPath) {
-            return (
-              <ListItemButton key={section.section} selected={active} onClick={() => go(section.directPath)} sx={{ borderRadius: 2, mb: 0.25 }}>
-                <ListItemIcon sx={{ minWidth: 36, color: active ? 'primary.main' : 'text.secondary' }}>{SECTION_ICONS[section.section]}</ListItemIcon>
-                <ListItemText primary={section.label} primaryTypographyProps={{ fontWeight: 700, fontSize: '0.88rem' }} />
-              </ListItemButton>
-            );
-          }
-          const isOpen = expanded === section.section;
-          return (
-            <Box key={section.section} sx={{ mb: 0.25 }}>
-              <ListItemButton onClick={() => setExpanded(isOpen ? null : section.section)} sx={{ borderRadius: 2 }}>
-                <ListItemIcon sx={{ minWidth: 36, color: active ? 'primary.main' : 'text.secondary' }}>{SECTION_ICONS[section.section]}</ListItemIcon>
-                <ListItemText
-                  primary={section.label}
-                  primaryTypographyProps={{ fontWeight: 700, fontSize: '0.88rem', color: active ? 'primary.main' : 'text.primary' }}
-                />
-                <KeyboardArrowDownRoundedIcon fontSize="small" sx={{ color: 'text.disabled', transition: 'transform 0.15s', transform: isOpen ? 'rotate(180deg)' : 'none' }} />
-              </ListItemButton>
-              <Collapse in={isOpen} timeout="auto" unmountOnExit>
-                {section.groups.map((group) => (
-                  <Box key={group.label} sx={{ pl: 1 }}>
-                    {section.groups.length > 1 && <Typography sx={{ ...groupHeadingSx, pl: 2.5 }}>{group.label}</Typography>}
-                    {group.items.map((item) => {
-                      const selected = pathMatches(pathname, item.path);
-                      return (
-                        <ListItemButton key={item.path} selected={selected} onClick={() => go(item.path)} sx={{ borderRadius: 2, pl: 2.5, py: 0.5 }}>
-                          <ListItemIcon sx={{ minWidth: 30, color: selected ? 'primary.main' : 'text.secondary' }}>{item.icon}</ListItemIcon>
-                          <ListItemText primary={item.label} primaryTypographyProps={{ fontSize: '0.84rem', fontWeight: selected ? 700 : 500 }} />
-                        </ListItemButton>
-                      );
-                    })}
-                  </Box>
-                ))}
-              </Collapse>
-            </Box>
-          );
-        })}
-      </List>
-    </Drawer>
-  );
-}
-
-MobileMenu.propTypes = {
-  open: PropTypes.bool.isRequired,
-  onClose: PropTypes.func.isRequired,
-  sections: PropTypes.array.isRequired,
-  pathname: PropTypes.string.isRequired,
-  onNavigate: PropTypes.func.isRequired,
-  onSearch: PropTypes.func.isRequired,
-};
-
 const ALL_MENU_PATHS = new Set(SIDEBAR_GROUPS.flatMap((g) => g.items.map((i) => i.path)));
 
 /**
@@ -578,7 +291,7 @@ function QuickMenu({ actions, links, pages, pathname, onNavigate }) {
                   key={a.label}
                   onClick={() => run(a)}
                   sx={(t) => {
-                    const c = t.palette[a.color]?.main || t.palette.primary.main;
+                    const c = t.palette.primary.main;
                     return {
                       flexDirection: 'column',
                       gap: 0.5,
@@ -637,42 +350,33 @@ QuickMenu.propTypes = {
   onNavigate: PropTypes.func.isRequired,
 };
 
-function Brand({ onClick, alwaysShowName = false }) {
-  return (
-    <ButtonBase onClick={onClick} aria-label="Go to home" sx={{ borderRadius: 1.5, gap: 1, px: 0.5, py: 0.25, flexShrink: 0 }}>
-      <Box
-        sx={(t) => ({
-          width: 30,
-          height: 30,
-          borderRadius: 1.75,
-          display: 'grid',
-          placeItems: 'center',
-          color: '#fff',
-          fontWeight: 900,
-          fontSize: '0.75rem',
-          letterSpacing: 0.3,
-          background: `linear-gradient(135deg, ${t.palette.primary.main}, ${t.palette.primary.dark})`,
-          boxShadow: `0 3px 10px ${alpha(t.palette.primary.main, 0.35)}`,
-        })}
-      >
-        SK
-      </Box>
-      <Typography noWrap sx={{ fontWeight: 900, fontSize: '0.95rem', color: 'text.primary', letterSpacing: 0.2, display: alwaysShowName ? 'block' : { xs: 'none', sm: 'block' } }}>
-        SK Digital
-      </Typography>
-    </ButtonBase>
-  );
+/** Pages that are opened from a button or a list, not from the menu. */
+const OTHER_PAGES = [
+  { path: ROUTES.ORDERS_NEW, label: 'New Order' },
+  { path: ROUTES.RECEIPT, label: 'Receipt' },
+  { path: ROUTES.PAYMENT, label: 'Payment' },
+  { path: ROUTES.TASKS_NEW, label: 'New Task' },
+  { path: ROUTES.REPORTS_ORDERS, label: 'Orders Board' },
+  { path: ROUTES.POST_PRINTING_CONTROL, label: 'Post Print' },
+  { path: '/orderUpdate', label: 'Order' },
+  { path: '/updateDelivery', label: 'Delivery' },
+  { path: '/customers', label: 'Customer' },
+];
+
+/** Where the current page sits, e.g. "Money" and "Ledger". */
+export function currentPageTitle(sections, pathname, homeTab) {
+  if (pathname === ROUTES.HOME) return { section: 'Home', label: homeTab || 'Home' };
+  const current = findCurrentItem(sections, pathname);
+  if (current) return { section: current.section.label, label: current.item.label };
+  return OTHER_PAGES.find((entry) => pathMatches(pathname, entry.path)) || null;
 }
 
-Brand.propTypes = { onClick: PropTypes.func.isRequired, alwaysShowName: PropTypes.bool };
-
-export default function TopNavbar() {
+/** The slim bar above the page. The menu itself is in the Sidebar. */
+export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { userName, userGroup, clearAuth } = useAuth();
   const [menuAnchor, setMenuAnchor] = useState(null);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
   const homeTabs = useHomeTabsBar();
@@ -692,12 +396,12 @@ export default function TopNavbar() {
     const onKey = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setSearchOpen(true);
+        onSearchChange(true);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [onSearchChange]);
 
   const handleBack = () => {
     // React Router stores the current browser-history index in history.state.
@@ -717,25 +421,20 @@ export default function TopNavbar() {
   };
 
   const showBackButton = shouldShowGlobalBack(pathname);
-  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+  const page = currentPageTitle(sections, pathname, homeTabs.tabs.find((tab) => tab.id === homeTabs.activeTab)?.label);
 
   return (
     <AppBar
       position="static"
       color="inherit"
       elevation={0}
-      sx={(t) => ({
-        borderBottom: `1px solid ${t.palette.divider}`,
-        background: 'rgba(255,255,255,0.96)',
-        backdropFilter: 'blur(16px)',
-        boxShadow: '0 1px 3px rgba(15, 23, 42, 0.04)',
-      })}
+      sx={{ flexShrink: 0 }}
     >
       <Toolbar disableGutters sx={{ minHeight: `${NAVBAR_HEIGHT}px !important`, height: NAVBAR_HEIGHT, px: { xs: 1, md: 1.5 }, gap: 0.5 }}>
-        {/* Menu button — below md, where the headings do not fit */}
+        {/* Menu button — below md, where the sidebar is a drawer */}
         <IconButton
           aria-label="Open menu"
-          onClick={() => setMobileOpen(true)}
+          onClick={onOpenMenu}
           sx={{ display: { xs: 'inline-flex', md: 'none' }, color: 'text.secondary' }}
         >
           <MenuRoundedIcon />
@@ -760,62 +459,17 @@ export default function TopNavbar() {
           </Tooltip>
         )}
 
-        <Brand onClick={() => navigate(ROUTES.HOME)} />
+        <Box sx={{ flex: 1, minWidth: 0, px: 0.75 }}>
+          {page && (
+            <>
+              {page.section && <Typography noWrap sx={{ fontSize: '0.68rem', color: 'text.secondary', lineHeight: 1.2 }}>{page.section}</Typography>}
+              <Typography noWrap sx={{ fontSize: '0.92rem', fontWeight: 700, lineHeight: 1.3 }}>{page.label}</Typography>
+            </>
+          )}
+        </Box>
 
-        <Divider orientation="vertical" flexItem sx={{ mx: 1, my: 1.5, display: { xs: 'none', md: 'block' } }} />
-
-        {/* Primary navigation */}
-        <Stack
-          component="nav"
-          aria-label="Main"
-          direction="row"
-          sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'stretch', minWidth: 0, overflowX: 'auto', scrollbarWidth: 'none', '&::-webkit-scrollbar': { display: 'none' } }}
-        >
-          {sections.map((section) => (section.directPath ? (
-            <Button
-              key={section.section}
-              size="small"
-              startIcon={SECTION_ICONS[section.section]}
-              onClick={() => navigate(section.directPath)}
-              aria-current={isSectionActive(section, pathname) ? 'page' : undefined}
-              sx={navButtonSx(isSectionActive(section, pathname), false)}
-            >
-              {section.label}
-            </Button>
-          ) : (
-            <NavSection key={section.section} section={section} pathname={pathname} onNavigate={navigate} />
-          )))}
-        </Stack>
-
-        <Box sx={{ flex: 1 }} />
-
-        {/* Quick find */}
-        <Button
-          onClick={() => setSearchOpen(true)}
-          startIcon={<SearchRoundedIcon fontSize="small" />}
-          sx={(t) => ({
-            display: { xs: 'none', lg: 'inline-flex' },
-            textTransform: 'none',
-            color: 'text.secondary',
-            fontSize: '0.78rem',
-            fontWeight: 500,
-            border: `1px solid ${t.palette.divider}`,
-            borderRadius: 2,
-            px: 1.25,
-            height: 34,
-            minWidth: 170,
-            justifyContent: 'flex-start',
-            bgcolor: alpha(t.palette.text.primary, 0.02),
-            '&:hover': { bgcolor: alpha(t.palette.primary.main, 0.05), borderColor: alpha(t.palette.primary.main, 0.4) },
-          })}
-        >
-          <Box component="span" sx={{ flex: 1, textAlign: 'left' }}>Search…</Box>
-          <Box component="kbd" sx={kbdSx}>
-            {isMac ? '⌘K' : 'Ctrl K'}
-          </Box>
-        </Button>
         <Tooltip title="Search pages">
-          <IconButton aria-label="Search pages" onClick={() => setSearchOpen(true)} sx={{ display: { xs: 'inline-flex', lg: 'none' }, color: 'text.secondary' }}>
+          <IconButton aria-label="Search pages" onClick={() => onSearchChange(true)} sx={{ display: { md: 'none' }, color: 'text.secondary' }}>
             <SearchRoundedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -899,22 +553,18 @@ export default function TopNavbar() {
         </Menu>
       </Toolbar>
 
-      {/* Second row: Workflow and the other home tabs, one click from any page */}
-      {homeTabs.visible && (
-        <HomeTabsBar tabs={homeTabs.tabs} activeTab={homeTabs.activeTab} isHome={homeTabs.isHome} />
+      {/* On phones, Home shows its tabs here; on wider screens they are in the sidebar */}
+      {homeTabs.isHome && (
+        <HomeTabsBar tabs={homeTabs.tabs} activeTab={homeTabs.activeTab} everyWidth={!homeTabs.inSidebar} />
       )}
 
-      <MobileMenu
-        open={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        sections={sections}
-        pathname={pathname}
-        onNavigate={navigate}
-        onSearch={() => setSearchOpen(true)}
-      />
-      <QuickFind open={searchOpen} onClose={() => setSearchOpen(false)} entries={quickFindEntries} onNavigate={navigate} />
+      <QuickFind open={searchOpen} onClose={() => onSearchChange(false)} entries={quickFindEntries} onNavigate={navigate} />
     </AppBar>
   );
 }
 
-TopNavbar.propTypes = {};
+TopNavbar.propTypes = {
+  onOpenMenu: PropTypes.func.isRequired,
+  searchOpen: PropTypes.bool.isRequired,
+  onSearchChange: PropTypes.func.isRequired,
+};

@@ -24,10 +24,19 @@ export function groupItems(items) {
 export const pathMatches = (pathname, path) =>
   Boolean(path) && (pathname === path || pathname.startsWith(`${path}/`));
 
+/** The menu entry for `pathname`, with its section: the closest one, so /attendance/report is not Attendance. */
+export function findCurrentItem(sections, pathname) {
+  const [match] = sections
+    .flatMap((section) => section.items.map((item) => ({ section, item })))
+    .filter(({ item }) => pathMatches(pathname, item.path))
+    .sort((a, b) => b.item.path.length - a.item.path.length);
+  return match || null;
+}
+
 /**
  * The application menu, resolved for the signed-in user.
  *
- * The top navbar (desktop), the mobile menu drawer and the quick-find dialog
+ * The sidebar, its mobile drawer and the quick-find dialog
  * all render from this one list, so they cannot disagree about what a user
  * may open. Each entry runs through the same visibility rule the route guards
  * use, plus the admin's and the user's own hidden-item preferences.

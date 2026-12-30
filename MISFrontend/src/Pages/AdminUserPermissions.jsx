@@ -46,16 +46,16 @@ const DEFAULT_PERMISSIONS = {
 };
 
 const HOME_WIDGETS = [
-  { id: 'workflow',       label: 'Workflow',        color: '#d97706', bg: '#fef3c7' },
-  { id: 'teamFollowup',   label: 'Team Follow-up',  color: '#4f46e5', bg: '#e0e7ff' },
-  { id: 'orders',         label: 'Orders',          color: '#0891b2', bg: '#cffafe' },
-  { id: 'outstanding',    label: 'Outstanding',     color: '#2563eb', bg: '#dbeafe' },
-  { id: 'transaction4D', label: 'Cash & Bank',     color: '#16a34a', bg: '#dcfce7' },
-  { id: 'delivery',       label: 'Delivery',        color: '#7c3aed', bg: '#ede9fe' },
-  { id: 'bills',          label: 'Bills',           color: '#dc2626', bg: '#fee2e2' },
-  { id: 'attendance',     label: 'Attendance',      color: '#2563eb', bg: '#dbeafe' },
-  { id: 'rateCalculator', label: 'Rate Calculator', color: '#d97706', bg: '#fef3c7' },
-  { id: 'dayBook',        label: 'Day Book',        color: '#475569', bg: '#f1f5f9' },
+  { id: 'workflow',       label: 'Workflow' },
+  { id: 'teamFollowup',   label: 'Team Follow-up' },
+  { id: 'orders',         label: 'Orders' },
+  { id: 'outstanding',    label: 'Outstanding' },
+  { id: 'transaction4D', label: 'Cash & Bank' },
+  { id: 'delivery',       label: 'Delivery' },
+  { id: 'bills',          label: 'Bills' },
+  { id: 'attendance',     label: 'Attendance' },
+  { id: 'rateCalculator', label: 'Rate Calculator' },
+  { id: 'dayBook',        label: 'Day Book' },
 ];
 
 const PERMISSION_LABELS = [
@@ -196,7 +196,7 @@ function UserPermissionPanel({ user, onSaved }) {
         <Tab label="Menu Access" />
         <Tab label="Feature Rights" />
         <Tab label="Home Tabs" icon={<WidgetsRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
-        <Tab label="Top Navbar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
+        <Tab label="Sidebar" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="More Pages" icon={<LinkRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Menu Items" icon={<MenuRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
         <Tab label="Quick Menu" icon={<BoltRoundedIcon sx={{ fontSize: 14 }} />} iconPosition="start" />
@@ -286,21 +286,21 @@ function UserPermissionPanel({ user, onSaved }) {
                     p: 1.5,
                     borderRadius: 2,
                     cursor: 'pointer',
-                    borderColor: isAllowed ? w.color : 'divider',
-                    bgcolor: isAllowed ? alpha(w.color, 0.05) : 'transparent',
+                    borderColor: isAllowed ? 'primary.main' : 'divider',
+                    bgcolor: isAllowed ? 'action.selected' : 'transparent',
                     transition: 'all 0.15s',
-                    '&:hover': { borderColor: w.color },
+                    '&:hover': { borderColor: 'primary.main' },
                   }}
                 >
                   <Stack direction="row" alignItems="center" spacing={1.5}>
                     <Box
                       sx={{
                         width: 32, height: 32, borderRadius: 1.5,
-                        bgcolor: w.bg, display: 'flex', alignItems: 'center',
+                        bgcolor: 'action.selected', display: 'flex', alignItems: 'center',
                         justifyContent: 'center', flexShrink: 0,
                       }}
                     >
-                      <WidgetsRoundedIcon sx={{ fontSize: 16, color: w.color }} />
+                      <WidgetsRoundedIcon sx={{ fontSize: 16, color: 'primary.main' }} />
                     </Box>
                     <Box sx={{ flex: 1 }}>
                       <Stack direction="row" spacing={0.75} alignItems="center">
@@ -311,7 +311,7 @@ function UserPermissionPanel({ user, onSaved }) {
                       </Stack>
                     </Box>
                     {isAllowed
-                      ? <CheckCircleRoundedIcon sx={{ color: w.color, flexShrink: 0 }} fontSize="small" />
+                      ? <CheckCircleRoundedIcon sx={{ color: 'primary.main', flexShrink: 0 }} fontSize="small" />
                       : <Box sx={{ width: 18, height: 18, borderRadius: '50%', border: '2px solid', borderColor: 'divider', flexShrink: 0 }} />}
                   </Stack>
                 </Paper>
@@ -375,7 +375,7 @@ function UserPermissionPanel({ user, onSaved }) {
       {tab === 4 && (
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            Choose which links this user sees under &quot;More pages&quot; in the navbar&apos;s Quick menu.
+            Choose which links this user sees under &quot;More pages&quot; in the top bar&apos;s Quick menu.
           </Typography>
           <Stack spacing={0.75}>
             {FOOTER_LABELS.map((label) => {
@@ -419,7 +419,7 @@ function UserPermissionPanel({ user, onSaved }) {
       {tab === 5 && (
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            Choose which pages this user sees inside the top navigation menus.
+            Choose which pages this user sees under the sidebar headings.
           </Typography>
           <Stack spacing={2}>
             {visibleSidebarGroups.map((group) => (
@@ -469,7 +469,7 @@ function UserPermissionPanel({ user, onSaved }) {
       {tab === 6 && (
         <Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-            Choose what this user sees in the navbar&apos;s Quick menu.
+            Choose what this user sees in the top bar&apos;s Quick menu.
           </Typography>
           <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
             Quick Actions

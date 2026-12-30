@@ -333,8 +333,7 @@ const OutstandingReport = () => {
             <Stack direction="row" spacing={1}>
               <Tooltip title="Export as PDF">
                 <Button
-                  variant="contained"
-                  color="error"
+                  variant="outlined"
                   size="small"
                   startIcon={<PictureAsPdfRoundedIcon />}
                   onClick={exportToPDF}

@@ -255,9 +255,9 @@ export default function VendorPage() {
   };
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={2} useFlexGap sx={{ p: 1 }}>
       <Box>
-        <Typography variant="h4" fontWeight={800}>
+        <Typography variant="h5" fontWeight={800}>
           Vendors &amp; Production
         </Typography>
       </Box>

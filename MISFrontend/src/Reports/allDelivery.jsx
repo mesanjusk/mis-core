@@ -859,7 +859,7 @@ export default function AllDelivery() {
               <Stack direction="row" spacing={1}>
                 <Tooltip title="Export as PDF">
                   <Button
-                    variant="contained" color="error" size="small"
+                    variant="outlined" size="small"
                     startIcon={<PictureAsPdfIcon />}
                     onClick={exportPDF}
                     sx={{ borderRadius: 2, textTransform: "none", fontWeight: 800 }}
@@ -1057,7 +1057,7 @@ export default function AllDelivery() {
                         <Stack direction="row" spacing={0.5}>
                           <Tooltip title="Export ₹99 bills as PDF">
                             <Button
-                              variant="outlined" color="error" size="small"
+                              variant="outlined" size="small"
                               startIcon={<PictureAsPdfIcon />}
                               onClick={exportPDF99}
                               sx={{ borderRadius: 2, textTransform: "none", fontWeight: 700, py: 0.25, fontSize: "0.7rem" }}

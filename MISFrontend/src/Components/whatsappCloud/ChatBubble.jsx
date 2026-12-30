@@ -36,7 +36,7 @@ export default function ChatBubble({ message, isOutgoing, timestamp, onRetry }) 
           borderRadius: 2,
           borderBottomRightRadius: isOutgoing ? 6 : 16,
           borderBottomLeftRadius: isOutgoing ? 16 : 6,
-          bgcolor: isOutgoing ? '#DCF8C6' : 'background.paper',
+          bgcolor: isOutgoing ? 'var(--crm-bg-soft)' : 'background.paper',
           boxShadow: '0 1px 2px rgba(0,0,0,0.14)',
         }}
       >

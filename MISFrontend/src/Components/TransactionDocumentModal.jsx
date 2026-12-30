@@ -176,12 +176,12 @@ export default function TransactionDocumentModal({
     : `Transaction #${transaction?.Transaction_id ?? ""}`;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex justify-center items-center z-50 p-2" style={{ zIndex: 2500 }}>
+    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] flex justify-center items-center z-[1250] p-2" style={{ zIndex: 2500 }}>
       <div className="bg-white w-full max-w-md rounded-xl shadow-2xl relative overflow-y-auto" style={{ maxHeight: "95vh" }}>
         {/* Header */}
-        <div className={`flex items-center justify-between px-5 py-3 border-b rounded-t-xl ${isReceipt ? "bg-green-700" : "bg-red-700"}`}>
-          <span className="text-white font-bold text-base">{headerLabel}</span>
-          <button onClick={onClose} className="text-white hover:opacity-70 text-xl font-bold leading-none" aria-label="Close">✕</button>
+        <div className="flex items-center justify-between px-5 py-3 border-b border-gray-200 rounded-t-xl">
+          <span className="text-gray-900 font-bold text-base">{headerLabel}</span>
+          <button onClick={onClose} className="text-gray-500 hover:text-gray-900 text-xl font-bold leading-none" aria-label="Close">✕</button>
         </div>
 
         {/* Body */}

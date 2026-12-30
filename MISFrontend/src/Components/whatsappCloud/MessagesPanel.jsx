@@ -521,7 +521,7 @@ export default function MessagesPanel({ search: externalSearch, service, showDet
   const detailsPanel = activeConversation ? (
     <Stack spacing={2} sx={{ p: 2 }}>
       <Stack alignItems="center" spacing={1}>
-        <Avatar sx={{ width: 64, height: 64, bgcolor: '#16a34a' }}>
+        <Avatar sx={{ width: 64, height: 64, bgcolor: 'primary.main' }}>
           {(activeConversation.displayName || activeConversation.contact || 'NA').slice(0, 2).toUpperCase()}
         </Avatar>
         <Typography variant="subtitle1" fontWeight={700} align="center">{activeConversation.displayName}</Typography>

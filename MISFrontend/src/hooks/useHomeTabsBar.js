@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../constants/routes';
-import { getVisibleHomeTabs, resolveHomeTab } from '../Pages/homeTabs';
 import { useNavMenu } from './useNavMenu';
+import { getVisibleHomeTabs, resolveHomeTab } from '../Pages/homeTabs';
 
 export const HOME_TABS_HEIGHT = 44;
 
@@ -11,15 +11,14 @@ export const HOME_TABS_HEIGHT = 44;
 export function useHomeTabsBar() {
   const location = useLocation();
   const { permissions } = useAuth();
-  const sections = useNavMenu();
+  const inSidebar = useNavMenu().some(({ section }) => section === 'home');
   const tabs = useMemo(() => getVisibleHomeTabs(permissions), [permissions]);
   const isHome = location.pathname === ROUTES.HOME;
 
   return {
     tabs,
     isHome,
+    inSidebar,
     activeTab: isHome ? resolveHomeTab(location, tabs) : null,
-    // Someone who hid Home from the menu sees the tabs only on Home itself.
-    visible: isHome || sections.some(({ section }) => section === 'home'),
   };
 }

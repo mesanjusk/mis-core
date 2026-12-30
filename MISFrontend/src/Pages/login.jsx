@@ -22,21 +22,6 @@ import { useAuth } from '../context/AuthContext';
 import { getStoredToken, setStoredToken } from '../utils/authStorage';
 import { ROUTES } from '../constants/routes';
 
-const GOOGLE_COLORS = ['#4285F4', '#EA4335', '#FBBC05', '#34A853'];
-
-function ColoredBrand({ text }) {
-  let ci = 0;
-  return (
-    <Box component="span">
-      {text.split('').map((ch, i) => {
-        if (ch === ' ') return <Box key={i} component="span" sx={{ display: 'inline-block', width: '0.3em' }} />;
-        const col = GOOGLE_COLORS[ci++ % GOOGLE_COLORS.length];
-        return <Box key={i} component="span" sx={{ color: col }}>{ch}</Box>;
-      })}
-    </Box>
-  );
-}
-
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -172,7 +157,7 @@ export default function Login() {
         {/* Brand header */}
         <Box
           sx={(t) => ({
-            background: `linear-gradient(135deg, ${t.palette.primary.main} 0%, ${t.palette.primary.dark} 100%)`,
+            bgcolor: t.palette.primary.main,
             px: 4,
             py: 3.5,
             textAlign: 'center',
@@ -180,8 +165,7 @@ export default function Login() {
         >
           <Typography
             sx={{
-              fontFamily: '"Google Sans","Product Sans",Roboto,sans-serif',
-              fontWeight: 900,
+ fontWeight: 900,
               fontSize: '1.75rem',
               color: 'white',
               letterSpacing: 0.5,
@@ -203,14 +187,13 @@ export default function Login() {
             <Box>
               <Typography
                 sx={{
-                  fontFamily: '"Google Sans","Product Sans",Roboto,sans-serif',
-                  fontWeight: 900,
+ fontWeight: 900,
                   fontSize: '1.15rem',
                   lineHeight: 1.2,
                   mb: 0.5,
                 }}
               >
-                <ColoredBrand text="Welcome back" />
+                Welcome back
               </Typography>
               <Typography variant="body2" color="text.secondary">
                 {workflowRequested ? 'Sign in with your MIS account' : 'Sign in to access your dashboard'}
