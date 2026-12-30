@@ -73,6 +73,7 @@ test("going live removes the testing and keeps logins, customers, items and open
   const real = randomUUID();
   await Customers.create({ Customer_uuid: real, Customer_name: "Real", Customer_group: "Customer" });
   await Items.create({ Item_uuid: "i", Item_name: "Real item", Item_group: "Cards" });
+  await require("../../src/services/ledgerGroupSeedService").prepareLedgerGroups();
   await postCustomerOpeningBalance({ customerUuid: real, customerName: "Real", amount: 700, side: "debit" });
   await samples.addSamples("Boss");
   await createOrder({ Customer_uuid: real, orderMode: "note", orderNote: "try" }, { user: "Boss" });
@@ -91,6 +92,8 @@ test("going live removes the testing and keeps logins, customers, items and open
   expect(await Transaction.distinct("Description")).toEqual(["Opening balance — Real"]);
   expect((await Accounts.findOne({ Account_name: "Opening Balance Equity" }).lean()).Balance).not.toBe(0);
   expect([await Users.countDocuments({}), await Customers.distinct("Customer_name"), await Items.distinct("Item_name")]).toEqual([1, ["Real"], ["Real item"]]);
+  // The ledgers that stay still find their groups.
+  expect(await require("../../src/repositories/ledgerGroup").countDocuments({})).toBe(28);
   expect(await web().find({}).project({ _id: 0 }).toArray()).toEqual([{ orderUuid: "real" }]);
   // Test files stay in the old folder, renamed; new folders are in use.
   expect(mockFiles.update.mock.calls[0][0]).toMatchObject({ fileId: "f1", requestBody: { name: expect.stringContaining("TEST") } });

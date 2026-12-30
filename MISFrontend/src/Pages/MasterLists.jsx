@@ -156,12 +156,17 @@ function EntryForm({ kind, list, row, onClose, onDone }) {
   const [values, setValues] = useState(start);
   const [busy, setBusy] = useState(false);
   const set = (key, value) => setValues((v) => ({ ...v, [key]: value }));
-  const missing = values.name.trim().length < 2 || list.fields.some((f) => f.required && !values[f.key]);
+  // An older entry may still lack a choice that is required now; it can be saved without it.
+  const needed = (f) => Boolean(f.required && !f.derivedFrom && !(row && start[f.key] === ''));
+  const missing = values.name.trim().length < 2 || list.fields.some((f) => needed(f) && !values[f.key]);
+  // A field another choice decides: the type of a ledger comes from its group.
+  const decided = (f) => (f.derivedFrom && list.fields.find((d) => d.key === f.derivedFrom)?.options.find(([v]) => v === values[f.derivedFrom] && v)?.[2]) || '';
 
   async function save(e) {
     e.preventDefault();
     // Only what changed, so an approval shows exactly that.
-    const body = row ? Object.fromEntries(Object.entries(values).filter(([k, v]) => v !== start[k])) : values;
+    const sent = Object.entries(values).filter(([k]) => !list.fields.some((f) => f.key === k && f.derivedFrom && (!row || decided(f))));
+    const body = Object.fromEntries(row ? sent.filter(([k, v]) => v !== start[k]) : sent);
     if (row && !Object.keys(body).length) { onClose(); return; }
     setBusy(true);
     try {
@@ -184,12 +189,13 @@ function EntryForm({ kind, list, row, onClose, onDone }) {
               helperText={row?.locked.name || (row?.used ? `${row.usedText} will show the new name.` : undefined)} />
             {list.fields.map((f) => {
               if (f.type === 'check') return <FormControlLabel key={f.key} label={f.label} control={<Checkbox checked={Boolean(values[f.key])} onChange={(e) => set(f.key, e.target.checked)} />} />;
+              if (f.derivedFrom && (!row || decided(f))) return <TextField key={f.key} size="small" disabled label={f.label} value={decided(f)} helperText="Comes from the group." />;
               if (f.type !== 'select') return <TextField key={f.key} size="small" type={f.type} label={f.label} helperText={row ? undefined : f.help} value={values[f.key]} onChange={(e) => set(f.key, e.target.value)} />;
               const known = f.options.filter(([v]) => !(f.key === 'parentGroup_uuid' && v === row?.id));
               // A value from before this screen stays selectable for its own entry.
               const options = values[f.key] === '' || known.some(([v]) => v === values[f.key]) ? known : [...known, [values[f.key], values[f.key]]];
               return (
-                <TextField key={f.key} size="small" select required={f.required} label={f.label} value={values[f.key]} disabled={Boolean(row?.locked.name) && f.key === 'Account_type'} onChange={(e) => set(f.key, e.target.value)}>
+                <TextField key={f.key} size="small" select required={needed(f)} label={f.label} value={values[f.key]} disabled={Boolean(row?.locked.name) && f.key === 'Account_type'} onChange={(e) => set(f.key, e.target.value)}>
                   {options.map(([v, label]) => <MenuItem key={v} value={v}>{label}</MenuItem>)}
                 </TextField>
               );

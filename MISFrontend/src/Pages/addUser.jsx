@@ -161,7 +161,7 @@ export default function AddUser({ closeModal }) {
             value={accounts.find((account) => account.Account_uuid === AccountID) || null}
             onChange={(_event, account) => setAccountID(account?.Account_uuid || '')}
             getOptionLabel={(account) =>
-              [account?.Account_name, account?.Account_group].filter(Boolean).join(' — ')
+              [account?.Account_name, account?.Ledger_group_name || account?.Account_group].filter(Boolean).join(' — ')
             }
             isOptionEqualToValue={(option, value) => option.Account_uuid === value.Account_uuid}
             renderInput={(params) => (

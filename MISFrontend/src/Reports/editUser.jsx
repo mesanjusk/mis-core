@@ -136,9 +136,9 @@ export default function EditUser({ userId, closeModal }) {
                 options={accounts}
                 value={accounts.find((account) => account.Account_uuid === values.AccountID) || null}
                 onChange={(_event, account) => set({ AccountID: account?.Account_uuid || '' })}
-                getOptionLabel={(account) => [account?.Account_name, account?.Account_group].filter(Boolean).join(' — ')}
+                getOptionLabel={(account) => [account?.Account_name, account?.Ledger_group_name || account?.Account_group].filter(Boolean).join(' — ')}
                 isOptionEqualToValue={(option, value) => option.Account_uuid === value.Account_uuid}
-                renderOption={(props, account) => <li {...props} key={account.Account_uuid}>{[account.Account_name, account.Account_group].filter(Boolean).join(' — ')}</li>}
+                renderOption={(props, account) => <li {...props} key={account.Account_uuid}>{[account.Account_name, account.Ledger_group_name || account.Account_group].filter(Boolean).join(' — ')}</li>}
                 renderInput={(params) => (
                     <TextField {...params} label="Linked Ledger Account" helperText={values.AccountID ? 'Linked to this staff member.' : 'No account linked yet.'} />
                 )}

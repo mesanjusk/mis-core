@@ -15,21 +15,24 @@ const { v4: uuid } = require('uuid');
 const Accounts = require('../repositories/accounts');
 const Customer = require('../repositories/customer');
 const { nameNow } = require('../utils/listMeanings');
+const { CODES } = require('../constants/ledgerGroups');
+const { systemGroupId } = require('./ledgerGroupHierarchy');
 
+// ledger_group: the code of the ledger group the account is in.
 const SYSTEM_ACCOUNT_META = Object.freeze({
-  'cash':                  { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1001 },
-  'bank':                  { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1002 },
-  'upi':                   { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1003 },
-  'customer receivable':   { type: 'Asset',     normal_balance_side: 'debit',  group: 'Trade Receivables',  code_hint: 1100 },
-  'customer advance':      { type: 'Liability', normal_balance_side: 'credit', group: 'Current Liabilities',code_hint: 2100 },
-  'sales':                 { type: 'Income',    normal_balance_side: 'credit', group: 'Revenue',            code_hint: 4001 },
-  'vendor payable':        { type: 'Liability', normal_balance_side: 'credit', group: 'Trade Payables',     code_hint: 2001 },
-  'vendor advance':        { type: 'Asset',     normal_balance_side: 'debit',  group: 'Advances',           code_hint: 1200 },
-  'job work expense':      { type: 'Expense',   normal_balance_side: 'debit',  group: 'Direct Costs',       code_hint: 5001 },
-  'purchase':              { type: 'Expense',   normal_balance_side: 'debit',  group: 'Direct Costs',       code_hint: 5002 },
-  'stock':                 { type: 'Asset',     normal_balance_side: 'debit',  group: 'Inventory',          code_hint: 1300 },
-  'general expense':       { type: 'Expense',   normal_balance_side: 'debit',  group: 'Operating Expenses', code_hint: 5100 },
-  'opening balance equity':{ type: 'Equity',    normal_balance_side: 'credit', group: 'Equity',             code_hint: 3001 },
+  'cash':                  { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1001, ledger_group: CODES.CASH },
+  'bank':                  { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1002, ledger_group: CODES.BANK },
+  'upi':                   { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1003, ledger_group: CODES.BANK },
+  'customer receivable':   { type: 'Asset',     normal_balance_side: 'debit',  group: 'Trade Receivables',  code_hint: 1100, ledger_group: CODES.SUNDRY_DEBTORS },
+  'customer advance':      { type: 'Liability', normal_balance_side: 'credit', group: 'Current Liabilities',code_hint: 2100, ledger_group: CODES.CURRENT_LIABILITIES },
+  'sales':                 { type: 'Income',    normal_balance_side: 'credit', group: 'Revenue',            code_hint: 4001, ledger_group: CODES.SALES },
+  'vendor payable':        { type: 'Liability', normal_balance_side: 'credit', group: 'Trade Payables',     code_hint: 2001, ledger_group: CODES.SUNDRY_CREDITORS },
+  'vendor advance':        { type: 'Asset',     normal_balance_side: 'debit',  group: 'Advances',           code_hint: 1200, ledger_group: CODES.LOANS_ADVANCES },
+  'job work expense':      { type: 'Expense',   normal_balance_side: 'debit',  group: 'Direct Costs',       code_hint: 5001, ledger_group: CODES.DIRECT_EXPENSES },
+  'purchase':              { type: 'Expense',   normal_balance_side: 'debit',  group: 'Direct Costs',       code_hint: 5002, ledger_group: CODES.PURCHASE },
+  'stock':                 { type: 'Asset',     normal_balance_side: 'debit',  group: 'Inventory',          code_hint: 1300, ledger_group: CODES.STOCK },
+  'general expense':       { type: 'Expense',   normal_balance_side: 'debit',  group: 'Operating Expenses', code_hint: 5100, ledger_group: CODES.INDIRECT_EXPENSES },
+  'opening balance equity':{ type: 'Equity',    normal_balance_side: 'credit', group: 'Equity',             code_hint: 3001, ledger_group: CODES.CAPITAL },
 });
 
 const _nameToUuid = new Map();
@@ -158,6 +161,8 @@ async function getUuid(name) {
     Account_code: code,
     Normal_balance_side: meta.normal_balance_side,
     Account_group: nameNow('account-groups', meta.group),
+    // An unknown name stays without a group, for a person to place.
+    Ledger_group_uuid: await systemGroupId(meta.ledger_group),
     Is_system: isKnownSystemName,
     Balance: 0,
     Currency: 'INR',

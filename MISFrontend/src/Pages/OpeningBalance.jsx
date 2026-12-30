@@ -121,7 +121,7 @@ export default function OpeningBalance() {
   }
 
   const groups = accounts.reduce((acc, a) => {
-    const g = a.Account_group || a.Account_type || 'Other';
+    const g = a.Ledger_group_name || a.Account_group || a.Account_type || 'Other';
     if (!acc[g]) acc[g] = [];
     acc[g].push(a);
     return acc;

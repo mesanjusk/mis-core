@@ -11,6 +11,9 @@ const { atomically } = require("../utils/atomically");
 const { tierFor, resolveHierarchyRole, normalizeRole } = require("../utils/roleHierarchy");
 const { AppSetting } = require("../repositories/appSetting");
 const registry = require("./accountRegistry");
+const { knownCompany } = require("./companyContextService");
+const { loadHierarchy, withHierarchyLock } = require("./ledgerGroupHierarchy");
+const ledgerGroups = require("./ledgerGroupLedgerService");
 
 const { key } = meanings;
 const m = (name) => (name === "appSetting" ? AppSetting : require(`../repositories/${name}`));
@@ -111,7 +114,7 @@ async function read(kind) {
   const def = defOf(kind);
   await meanings.reload();
   const [docs, used] = await Promise.all([rowsOf(kind, def), usage(def)]);
-  const accountGroups = def.fields.some((f) => f.type === "list") ? (await rowsOf("account-groups", LISTS["account-groups"])).map((d) => d.name).sort((a, b) => a.localeCompare(b)) : [];
+  const groups = def.fields.some((f) => f.type === "ledgerGroup") ? await loadHierarchy(await knownCompany()) : null;
   const children = (doc) => (kind === "item-groups" ? docs.filter((d) => d.parentGroup_uuid && d.parentGroup_uuid === doc.Item_group_uuid).length : 0);
   const rows = docs.map((doc) => {
     const u = used.get(key(refValue(def, doc))) || { total: 0, blocking: 0, parts: [] };
@@ -123,7 +126,11 @@ async function read(kind) {
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const fields = def.fields.map(({ on: _on, off: _off, ...f }) => {
-    if (f.type === "list") return { ...f, type: "select", options: accountGroups.map((n) => [n, n]) };
+    // Each choice: id, full path, and the type a ledger of that group has. One that is
+    // switched off is offered only while an entry still has it.
+    if (f.type === "ledgerGroup") return { ...f, type: "select", options: [...(f.empty ? [["", f.empty]] : []), ...groups.inOrder().map(({ row }) => row)
+      .filter((g) => (g.is_active || docs.some((d) => d[f.key] === g.group_uuid)) && (!f.statement || g.financial_statement === f.statement))
+      .map((g) => [g.group_uuid, groups.path(g.group_uuid), ledgerGroups.accountFieldsOf(g).Account_type])] };
     if (f.type === "parent") return { ...f, type: "select", options: [["", "None (main group)"], ...rows.filter((r) => !r.values.parentGroup_uuid).map((r) => [r.id, r.name])] };
     return f;
   });
@@ -156,7 +163,10 @@ async function fieldsToSave(kind, def, input, doc) {
       if (!text && f.required) throw refuse(400, `Choose: ${f.label}.`);
       const same = doc && text === current(kind, f, doc);
       if (f.type === "select" && !same && !f.options.some(([v]) => v === text)) throw refuse(400, `${f.label}: this choice is not known.`);
-      if (f.type === "list" && !same && !(await rowsOf(f.list, LISTS[f.list])).some((d) => d.name === text)) throw refuse(400, `${f.label}: this choice is not known.`);
+      if (f.type === "ledgerGroup" && text && !same) {
+        const group = ledgerGroups.usableGroup(await loadHierarchy(await knownCompany()), text);
+        if (f.statement && group.financial_statement !== f.statement) throw refuse(400, `${f.label}: choose a balance sheet group.`);
+      }
       out[f.key] = text;
     }
   }
@@ -207,7 +217,23 @@ async function finish(kind) {
   await meanings.reload();
 }
 
-async function add(kind, input = {}) {
+/**
+ * What the ledger group decides about an account: its type and the side of its
+ * balance. Checked again inside the lock, so the group cannot go meanwhile.
+ */
+function followGroup(tree, groupUuid, name, input) {
+  const group = tree.get(groupUuid);
+  if (!group) throw refuse(400, "This ledger group was not found.");
+  const own = ledgerGroups.accountFieldsOf(group);
+  if (input.Account_type && input.Account_type !== own.Account_type) throw refuse(400, `The type comes from the group: ${group.group_name} is ${own.Account_type}.`);
+  const problem = ledgerGroups.systemLedgerProblem(tree, name, groupUuid);
+  if (problem) throw refuse(409, problem);
+  return own;
+}
+/** Work that puts a record in a ledger group; no group can be deleted or moved while it runs. */
+const withGroups = async (uses, work) => (uses ? withHierarchyLock(await knownCompany(), work) : atomically(() => work(null)));
+
+async function add(kind, input = {}, actor) {
   const def = defOf(kind);
   const name = clean(input.name);
   await checkName(kind, def, name);
@@ -218,10 +244,17 @@ async function add(kind, input = {}) {
   if (kind === "ledger-accounts") {
     const last = await m("accounts").findOne({}).sort({ Account_code: -1 }).select("Account_code").lean();
     doc.Account_code ||= Number(last?.Account_code || 1000) + 1;
-    doc.Normal_balance_side = NORMAL_SIDE[doc.Account_type];
   }
   let saved;
-  try { saved = await m(def.model).create(doc); } catch (err) {
+  try {
+    saved = await withGroups(doc.Ledger_group_uuid, async (tree) => {
+      if (kind === "ledger-accounts") Object.assign(doc, followGroup(tree, doc.Ledger_group_uuid, name, input));
+      else if (tree) ledgerGroups.usableGroup(tree, doc.Ledger_group_uuid);
+      const [row] = await m(def.model).create([doc]);
+      if (kind === "ledger-accounts") await ledgerGroups.recordLedgerMove(tree.companyUuid, { ledger: doc.Account_uuid, from: "", to: doc.Ledger_group_uuid }, actor);
+      return row;
+    });
+  } catch (err) {
     if (err?.code === 11000) throw refuse(409, `${name} is already in the list.`);
     throw err;
   }
@@ -229,7 +262,7 @@ async function add(kind, input = {}) {
   return { id: idOf(def, saved), name };
 }
 
-async function change(kind, id, input = {}) {
+async function change(kind, id, input = {}, actor) {
   const def = defOf(kind);
   await meanings.reload();
   const doc = await findRow(kind, def, id);
@@ -256,14 +289,25 @@ async function change(kind, id, input = {}) {
   if (kind === "payment-modes" && renamed && !set.postsTo) set.postsTo = current(kind, def.fields[0], doc);
   if (kind === "ledger-accounts") {
     if (renamed && await m("vendorMaster").exists({ Vendor_name: old })) throw refuse(409, `This is the account of the vendor ${old}. Change the name on the Vendors page.`);
-    if (set.Account_type && set.Account_type !== doc.Account_type) {
-      set.Normal_balance_side = NORMAL_SIDE[set.Account_type];
-      if (set.Normal_balance_side !== (doc.Normal_balance_side || "debit")) set.Balance = -Number(doc.Balance || 0) || 0;
-    }
+    if (set.Account_type === "") delete set.Account_type;
+    if (!set.Ledger_group_uuid && !doc.Ledger_group_uuid && set.Account_type && set.Account_type !== doc.Account_type) set.Normal_balance_side = NORMAL_SIDE[set.Account_type];
     set.Updated_at = new Date();
   }
+  const group = set.Ledger_group_uuid ?? doc.Ledger_group_uuid;
+  const regroup = Boolean(group) && (set.Ledger_group_uuid !== undefined && set.Ledger_group_uuid !== (doc.Ledger_group_uuid || "") || Boolean(set.Account_type));
 
-  await atomically(async () => {
+  await withGroups(regroup, async (tree) => {
+    if (regroup && kind === "ledger-accounts") {
+      const own = followGroup(tree, group, old, input);
+      if (locked.name && (own.Account_type !== doc.Account_type || own.Normal_balance_side !== (doc.Normal_balance_side || "debit"))) throw refuse(409, locked.name);
+      Object.assign(set, own);
+      if (group !== doc.Ledger_group_uuid) await ledgerGroups.recordLedgerMove(tree.companyUuid, { ledger: doc.Account_uuid, from: doc.Ledger_group_uuid || "", to: group }, actor);
+    } else if (regroup) ledgerGroups.usableGroup(tree, group);
+    if (kind === "ledger-accounts" && set.Normal_balance_side && set.Normal_balance_side !== (doc.Normal_balance_side || "debit")) {
+      // The same money, counted from the other side. Read again: a posting may have come in between.
+      const now = await m("accounts").findOne({ _id: doc._id }).select("Balance").lean();
+      set.Balance = -Number(now?.Balance || 0) || 0;
+    }
     // The records first and the entry last, so a stop in between can be repeated.
     if (renamed && !def.byId) await repoint(def, old, name);
     if (renamed) await repointVisibility(kind, old, name);

@@ -6,6 +6,9 @@ const CustomergroupSchema=new mongoose.Schema({
     // What the group is for, so it can be renamed. Empty: decided by its name.
     // See utils/listMeanings.
     purpose: { type: String, enum: ['', 'none', 'regular', 'payable', 'bank', 'office_vendor'], default: '' },
+    // Ledger group of its parties. Empty: decided by what the group is for
+    // (services/ledgerGroupLedgerService).
+    Ledger_group_uuid: { type: String, default: '' },
  })
 
 // Indexes for group queries

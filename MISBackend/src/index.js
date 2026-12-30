@@ -218,6 +218,7 @@ app.use("/api/scheduler", Scheduler);
 app.use("/api/diary", DiaryDraft);
 app.use("/api/bank-statement", BankStatement);
 app.use("/api/accounts", AccountsRouter);
+app.use("/api/ledger-groups", require("./routes/LedgerGroups"));
 app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
 app.use("/api/design-files", DesignFiles);
@@ -284,6 +285,11 @@ goLive.onChange(startAutomation);
   await require('./utils/copyOnStart').copyOnStart();
   await connectDB();
   await goLive.start();
+
+  // The chart of accounts of this company. On its own: the lists below do not wait for it.
+  require('./services/ledgerGroupSeedService').prepareLedgerGroups()
+    .then((added) => { if (added) logger.info({ added }, "Ledger groups added"); })
+    .catch((err) => logger.error({ err }, "The ledger groups could not be added"));
 
   // In test mode too: it only fills this database.
   require('./services/starterItemGroups').addStarterItemGroups()

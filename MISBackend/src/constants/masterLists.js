@@ -38,7 +38,10 @@ const LISTS = {
   "customer-groups": {
     title: "Customer Groups", one: "customer group", model: "customergroup", idField: "Customer_group_uuid", nameField: "Customer_group",
     help: "The use tells MIS which parties are our own bank accounts and which are people we pay.",
-    fields: [{ key: "purpose", label: "Used for", type: "select", options: PURPOSES, required: true }],
+    fields: [
+      { key: "purpose", label: "Used for", type: "select", options: PURPOSES, required: true },
+      { key: "Ledger_group_uuid", label: "Ledger group", type: "ledgerGroup", statement: "BALANCE_SHEET", empty: "By its use" },
+    ],
     refs: [{ model: "customer", path: "Customer_group", what: "customers" }],
   },
   "item-groups": {
@@ -65,13 +68,14 @@ const LISTS = {
     title: "Ledger Accounts", one: "ledger account", model: "accounts", idField: "Account_uuid", nameField: "Account_name", byId: true,
     help: "Customers and vendors have their own ledger from their own page. These are the other accounts: rent, salary, sales, cash.",
     fields: [
-      { key: "Account_type", label: "Type", type: "select", options: TYPES, required: true },
-      { key: "Account_group", label: "Group", type: "list", list: "account-groups", required: true },
+      { key: "Ledger_group_uuid", label: "Under group", type: "ledgerGroup", required: true },
+      // The group decides it. Only an older account without a group can still be given a type.
+      { key: "Account_type", label: "Type", type: "select", options: TYPES, derivedFrom: "Ledger_group_uuid" },
       { key: "Account_code", label: "Code", type: "number", help: "Leave empty for the next number." },
     ],
     refs: [{ model: "transaction", path: "Journal_entry.Account_id", inside: "Journal_entry", what: "entries" }, { model: "users", path: "AccountID", what: "users" }],
   },
-  "account-groups": entry("Ledger Account Groups", "account group", { refs: [{ model: "accounts", path: "Account_group", what: "accounts" }] }),
+  "account-groups": entry("Old Account Groups", "account group", { help: "From before Ledger Groups, which are used now. Kept to look up older accounts.", refs: [{ model: "accounts", path: "Account_group", what: "accounts" }] }),
   "payment-modes": {
     title: "Payment Modes", one: "payment mode", model: "payment_mode", idField: "Payment_mode_uuid", nameField: "Payment_name",
     help: "Entries already made keep the name they were saved with.", free: true,
@@ -97,6 +101,7 @@ const PAGES = [
   { key: "customers", title: "Customers", model: "customer", path: "/reports/customers" },
   { key: "items", title: "Items", model: "items", path: "/reports/items" },
   { key: "vendors", title: "Vendors", model: "vendorMaster", path: "/vendors?tab=vendors" },
+  { key: "ledger-groups", title: "Ledger Groups", model: "ledgerGroup", path: "/accounts/ledger-groups" },
 ];
 
 /** An admin's change of a list waits for the super admin like any other edit. */

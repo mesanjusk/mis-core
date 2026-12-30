@@ -22,6 +22,8 @@ const CustomersSchema = new mongoose.Schema({
   Mobile_number: { type: String },
   Email: { type: String, default: '', trim: true },
   Customer_group: { type: String, required: true },
+  // Only when this party's ledger is not in the ledger group of its customer group.
+  Ledger_group_uuid: { type: String, default: "" },
   Status: { type: String, default: "active" },
   Tags: { type: [String], default: [] },
   PartyRoles: {

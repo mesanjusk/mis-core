@@ -8,7 +8,7 @@ production, accounts, customers, WhatsApp and staff.
 | `MISBackend/` | Node + Express API, MongoDB (Mongoose), Socket.IO | Render |
 | `MISFrontend/` | React + Vite + MUI | Vercel |
 | `tools/` | Windows local-file opener, Android wrapper | staff devices |
-| `docs/` | [Move to the new database](docs/MOVE_TO_NEW_DATABASE.md), [backup and restore](docs/DATABASE_BACKUP_RESTORE.md) | |
+| `docs/` | [Ledger groups](docs/LEDGER_GROUPS.md), [Move to the new database](docs/MOVE_TO_NEW_DATABASE.md), [backup and restore](docs/DATABASE_BACKUP_RESTORE.md) | |
 
 ## Run it locally
 
