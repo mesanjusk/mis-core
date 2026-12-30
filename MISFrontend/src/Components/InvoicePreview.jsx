@@ -1,5 +1,6 @@
 import { forwardRef } from "react";
 import ReactQRCode from "react-qr-code";
+import { COLORS } from "../theme";
 
 const fmt = (n) => Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -40,8 +41,8 @@ const InvoicePreview = forwardRef(function InvoicePreview(
       ref={ref}
       style={{ fontFamily: "'Segoe UI', Arial, sans-serif", fontSize: 12, background: "#fff", width: 340, margin: "0 auto", borderRadius: 10, overflow: "hidden", boxShadow: "0 2px 16px rgba(0,0,0,0.10)", border: "1px solid #e5e7eb" }}
     >
-      {/* ── Red top banner ── */}
-      <div style={{ background: "#d32f2f", padding: "14px 18px 10px", textAlign: "center" }}>
+      {/* ── Top banner ── */}
+      <div style={{ background: COLORS.primary, padding: "14px 18px 10px", textAlign: "center" }}>
         <div style={{ color: "#fff", fontSize: 22, fontWeight: 900, letterSpacing: 4 }}>{documentTitle}</div>
       </div>
 
@@ -54,7 +55,7 @@ const InvoicePreview = forwardRef(function InvoicePreview(
           {email && <div style={{ color: "#555", fontSize: 11 }}>✉ {email}</div>}
           {gst && <div style={{ color: "#555", fontSize: 11 }}>GST: {gst}</div>}
         </div>
-        <div style={{ width: 44, height: 44, background: "#d32f2f", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginLeft: 10 }}>
+        <div style={{ width: 44, height: 44, background: COLORS.primary, borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, marginLeft: 10 }}>
           <span style={{ fontSize: 22 }}>🧾</span>
         </div>
       </div>
@@ -67,20 +68,20 @@ const InvoicePreview = forwardRef(function InvoicePreview(
         </div>
         <div style={{ textAlign: "right" }}>
           <div style={{ color: "#888", fontSize: 10, textTransform: "uppercase", letterSpacing: 1 }}>{numberLabel}</div>
-          <div style={{ fontWeight: 700, color: "#d32f2f", fontSize: 13 }}>{orderNumber || "—"}</div>
+          <div style={{ fontWeight: 700, color: COLORS.primary, fontSize: 13 }}>{orderNumber || "—"}</div>
           <div style={{ color: "#888", fontSize: 10, marginTop: 4 }}>Date: <span style={{ color: "#111", fontWeight: 600 }}>{dateStr}</span></div>
         </div>
       </div>
 
       {/* ── Item Details header ── */}
-      <div style={{ background: "#d32f2f", padding: "5px 18px" }}>
+      <div style={{ background: COLORS.primary, padding: "5px 18px" }}>
         <span style={{ color: "#fff", fontSize: 11, fontWeight: 700, letterSpacing: 1 }}># Item Details</span>
       </div>
 
       {/* ── Items table ── */}
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 11 }}>
         <thead>
-          <tr style={{ background: "#fff3f3", borderBottom: "2px solid #d32f2f" }}>
+          <tr style={{ background: COLORS.surface, borderBottom: `2px solid ${COLORS.primary}` }}>
             <th style={{ padding: "6px 18px 6px 18px", textAlign: "left", fontWeight: 700, color: "#444", width: "44%" }}>Item Name</th>
             <th style={{ padding: "6px 4px", textAlign: "center", fontWeight: 700, color: "#444", width: "12%" }}>Qty</th>
             <th style={{ padding: "6px 4px", textAlign: "right", fontWeight: 700, color: "#444", width: "18%" }}>Rate</th>
@@ -119,7 +120,7 @@ const InvoicePreview = forwardRef(function InvoicePreview(
       </div>
 
       {/* Grand Total box */}
-      <div style={{ margin: "10px 18px", background: "#d32f2f", borderRadius: 8, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <div style={{ margin: "10px 18px", background: COLORS.primary, borderRadius: 8, padding: "10px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ color: "#fff", fontWeight: 700, fontSize: 13 }}>Total</span>
         <span style={{ color: "#fff", fontWeight: 900, fontSize: 16 }}>₹{fmt(grandTotal)}</span>
       </div>
@@ -142,7 +143,7 @@ const InvoicePreview = forwardRef(function InvoicePreview(
               href={upiLink}
               style={{
                 display: "inline-block",
-                background: "#d32f2f",
+                background: COLORS.primary,
                 color: "#fff",
                 borderRadius: 20,
                 padding: "8px 28px",
