@@ -1,31 +1,25 @@
 "use strict";
-// Creates one MIS order: lines priced by the server, order number,
-// vendor jobs and the Drive file. Used by the New Order screen
-// (routes/Order/createRouter.js) and for orders placed on sanjusk.in
+// Creates one enquiry or order: lines priced by the server and its number. An
+// order also gets its jobs and Drive file (services/orderStartService.js).
+// Used by the New Order screen (routes/Order/createRouter.js) and for orders placed on sanjusk.in
 // (services/websiteOrderService.js), so both are the same kind of order.
 const { buildAddonWorkRows } = require("./addonWorkService");
 const { v4: uuid } = require("uuid");
 const Orders = require("../repositories/order");
-const Counter = require("../repositories/counter");
-const Customers = require("../repositories/customer");
-const {
-  copyOrderTemplateFileOAuth,
-  isGoogleAuthError,
-} = require("./googleDriveOAuthService");
-const GoogleDriveToken = require("../repositories/googleDriveToken");
 const { autoCreateDesignerTask } = require("./orderLifecycleService");
 const { buildDefaultDueDate } = require("./orderTaskService");
-const logger = require("../utils/logger");
-const { norm, toDate, normalizeItems, normalizeSteps } = require("../utils/orderHelpers");
+const { ORDER_STAGES } = require("../constants/orderStages");
+const { norm, toDate, idToFilter, normalizeItems, normalizeSteps } = require("../utils/orderHelpers");
 const { checkLinePrices } = require("./linePriceCheck");
+const { nextOrderNumber, nextEnquiryNumber, claimOrderNumber } = require("./orderNumberService");
+const { startOrderWork } = require("./orderStartService");
+const { ENQUIRY_STAGES, enquiryLabel, isEnquiry: isStillEnquiry } = require("../utils/orderNumbers");
 const {
   DEFAULT_ORDER_ASSIGNEE,
   resolveAssignableUser,
   resolveOfficeAssignee,
   normalizeVendorAssignments,
   enrichOrderItemsAndBuildWorkRows,
-  syncVendorJobsForOrder,
-  resolveDrivePayloadConfig,
 } = require("../routes/Order/_shared");
 
 const fail = (status, message) => ({ status, data: { success: false, message } });
@@ -48,7 +42,8 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
     vendorAssignments = [],
     Type,
     isEnquiry,
-    stage = "enquiry",
+    stage: requestedStage,
+    enquiryId = "",
     priority = "medium",
     dueDate = null,
     assignedTo = null,
@@ -69,9 +64,19 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
     rawType.includes("enquiry") ||
     rawType.includes("inquiry");
 
+  // An order made from a saved enquiry keeps the enquiry's number and date.
+  let enquiry = null;
+  if (enquiryId && !isEnquiryOnly) {
+    enquiry = await Orders.findOne(idToFilter(enquiryId));
+    if (!enquiry) return fail(404, "The enquiry was not found. Choose it again.");
+    if (!isStillEnquiry(enquiry)) return fail(409, `Enquiry ${enquiryLabel(enquiry)} is already order ${enquiry.Order_Number}.`);
+  }
+  const stage = isEnquiryOnly ? "enquiry" : String(requestedStage || "").trim().toLowerCase();
+  const startStage = isEnquiryOnly || (ORDER_STAGES.includes(stage) && !ENQUIRY_STAGES.has(stage)) ? stage : "new_design";
+
   const now = new Date();
   const effectiveDueDate = dueDate ? new Date(dueDate) : (!isEnquiryOnly ? buildDefaultDueDate() : null);
-  const requestedAssignee = assignedTo || assignToUserUuid || assignToUserId || DEFAULT_ORDER_ASSIGNEE;
+  const requestedAssignee = assignedTo || assignToUserUuid || assignToUserId || (isEnquiryOnly ? "" : DEFAULT_ORDER_ASSIGNEE);
   const assignedUserForOrder = !isEnquiryOnly
     ? await resolveOfficeAssignee(requestedAssignee, { fallbackToDefault: true })
     : await resolveAssignableUser(requestedAssignee);
@@ -120,28 +125,9 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
     });
   }
 
-  const currentCounter = await Counter.findById("order_number").lean();
-  if (!currentCounter?.seq) {
-    const lastOrder = await Orders.findOne({}, { Order_Number: 1 })
-      .sort({ Order_Number: -1 })
-      .lean();
-    const seedValue = Number(lastOrder?.Order_Number || 0);
-    await Counter.updateOne({ _id: "order_number" }, { $max: { seq: seedValue } }, { upsert: true });
-  }
-
-  const counter = await Counter.findByIdAndUpdate(
-    "order_number",
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
-  ).lean();
-
-  const newOrderNumber = Number(counter?.seq || 1);
-
-  const newOrder = new Orders({
-    Order_uuid: uuid(),
-    Order_Number: newOrderNumber,
+  const createdBy = String(body.createdBy || user || "");
+  const fields = {
     Customer_uuid,
-    Status: updatedStatus,
     orderMode: finalOrderMode,
     Remark: normalizedOrderNote,
     orderNote: normalizedOrderNote,
@@ -149,115 +135,59 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
     Steps: flatSteps,
     Items: enrichedItems,
     workRows,
-    stage: String(stage || (isEnquiryOnly ? "enquiry" : "new_design")).toLowerCase(),
-    stageHistory: [
-      { stage: String(stage || (isEnquiryOnly ? "enquiry" : "new_design")).toLowerCase(), timestamp: new Date() },
-    ],
+    stage: startStage,
     priority: ["low", "medium", "high"].includes(String(priority || "").toLowerCase())
       ? String(priority).toLowerCase()
       : "medium",
     dueDate: effectiveDueDate || null,
     assignedTo: assignedUserForOrder?._id || null,
-    driveFile: { status: "pending" },
-    ...(website ? { source: "website", website } : {}),
-  });
-
-  await newOrder.save();
-
-  if (["new_design", "old_design"].includes(String(newOrder.stage || "").toLowerCase())) {
-    await autoCreateDesignerTask(newOrder);
-  }
-
-  let vendorJobs = [];
-  if (Array.isArray(newOrder.vendorAssignments) && newOrder.vendorAssignments.length) {
-    vendorJobs = await syncVendorJobsForOrder(
-      newOrder,
-      newOrder.vendorAssignments,
-      body.createdBy || user || "system"
-    );
-  }
-
-  const driveConfig = resolveDrivePayloadConfig(body);
-
-  let driveFile = {
-    status: "skipped",
-    templateFileId: driveConfig.templateFileId || null,
-    folderId: driveConfig.targetFolderId || null,
-    error: null,
+    assignedToType: "user",
   };
 
-  let driveWarning = null;
-
-  try {
-    if (driveConfig.automationEnabled && !isEnquiryOnly) {
-      if (!driveConfig.templateFileId) {
-        throw new Error("Drive template file is not configured");
-      }
-      const customer = await Customers.findOne({ Customer_uuid }).lean();
-      if (!customer) {
-        throw new Error("Customer not found for drive file copy");
-      }
-      const finalDescription =
-        String(topRemark || "").trim() ||
-        (lineItems?.[0]?.Remark || "").trim() ||
-        "Work";
-      const copiedFile = await copyOrderTemplateFileOAuth({
-        templateFileId: driveConfig.templateFileId,
-        targetFolderId: driveConfig.targetFolderId,
-        orderNumber: newOrderNumber,
-        customerName: customer.Customer_name || "Customer",
-        description: finalDescription,
-        mobileNumber: customer.Mobile_number || "",
-      });
-      driveFile = {
-        status: "created",
-        templateFileId: driveConfig.templateFileId || null,
-        fileId: copiedFile.id || null,
-        folderId: driveConfig.targetFolderId || null,
-        name: copiedFile.name || null,
-        description: copiedFile.description || finalDescription,
-        webViewLink: copiedFile.webViewLink || null,
-        webContentLink: copiedFile.webContentLink || null,
-        error: null,
-        createdAt: new Date(),
-      };
-    }
-  } catch (driveErr) {
-    logger.error("Google Drive copy error:", driveErr);
-    const reconnectRequired = Boolean(driveErr?.reconnectRequired) || isGoogleAuthError(driveErr);
-    if (reconnectRequired) {
-      await GoogleDriveToken.deleteMany({ provider: "google_drive" });
-    }
-    driveFile = {
-      status: "failed",
-      templateFileId: driveConfig.templateFileId || null,
-      folderId: driveConfig.targetFolderId || null,
-      error: reconnectRequired
-        ? "Google Drive disconnected. Please reconnect Google Drive."
-        : driveErr.message || "Unknown drive error",
-      reconnectRequired,
-      createdAt: null,
-    };
-    driveWarning = driveFile.error || "Drive copy failed";
+  let newOrder;
+  if (enquiry) {
+    if (!await claimOrderNumber(enquiry, { user, dueDate: effectiveDueDate })) return fail(409, "This enquiry was just made into an order. Reload the page.");
+    newOrder = await Orders.findById(enquiry._id);
+    const done = newOrder.Status?.length || 0;
+    newOrder.set(fields);
+    newOrder.Status.push(...updatedStatus.map((s, i) => ({ ...s, AssignedBy: s.AssignedBy || user, Status_number: done + i + 1 })));
+    newOrder.stageHistory.push({ stage: startStage, timestamp: now, by: user, workBy: newOrder.Status?.[done - 1]?.Assigned || "" });
+  } else {
+    newOrder = new Orders({
+      Order_uuid: uuid(),
+      ...(isEnquiryOnly ? { Enquiry_Number: await nextEnquiryNumber(), enquiryDate: now } : { Order_Number: await nextOrderNumber() }),
+      ...fields,
+      createdBy,
+      Status: updatedStatus,
+      stageHistory: [{ stage: startStage, timestamp: now }],
+      driveFile: { status: isEnquiryOnly ? "skipped" : "pending" },
+      ...(website ? { source: "website", website } : {}),
+    });
   }
+  await newOrder.save();
 
-  await Orders.updateOne({ _id: newOrder._id }, { $set: { driveFile } });
+  let work = { vendorJobs: [], driveFile: newOrder.driveFile, driveWarning: null };
+  if (!isEnquiryOnly) {
+    if (["new_design", "old_design"].includes(newOrder.stage)) await autoCreateDesignerTask(newOrder);
+    work = await startOrderWork(newOrder.toObject(), { body, user });
+  }
 
   const savedOrder = await Orders.findById(newOrder._id).lean();
 
   return { status: 200, data: {
     success: true,
     message: isEnquiryOnly
-      ? "Enquiry added successfully"
-      : driveFile.status === "created"
+      ? `Enquiry ${enquiryLabel(savedOrder)} saved`
+      : work.driveFile.status === "created"
       ? "Order added successfully and Drive file created"
       : "Order added successfully",
     orderId: newOrder._id,
-    orderNumber: newOrderNumber,
+    orderNumber: savedOrder.Order_Number ?? null,
+    enquiryNumber: enquiryLabel(savedOrder) || null,
     result: savedOrder,
-    vendorJobs,
-    driveFile,
-    warning: driveWarning,
+    vendorJobs: work.vendorJobs,
+    driveFile: work.driveFile,
+    warning: work.driveWarning,
   } };
 }
 

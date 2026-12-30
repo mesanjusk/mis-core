@@ -60,7 +60,7 @@ const productionJobSchema = new mongoose.Schema(
     expected_completion: { type: Date, default: null },
     order_uuid: { type: String, default: '', index: true },
     order_number: { type: Number, default: null },
-    status: { type: String, enum: ['draft', 'sent', 'in_progress', 'completed', 'cancelled'], default: 'draft', index: true },
+    status: { type: String, enum: ['draft', 'sent', 'in_progress', 'completed', 'cancelled'], default: 'draft' },
     // Denormalized from VendorLedger balance for this job (see vendorJobService.recomputePaymentStatus) —
     // avoids a ledger round-trip just to render a paid/partial/pending badge.
     paymentStatus: { type: String, enum: ['pending', 'partial', 'paid'], default: 'pending' },
@@ -74,6 +74,17 @@ const productionJobSchema = new mongoose.Schema(
     materialValue: { type: Number, default: 0 },
     otherCharges: { type: Number, default: 0 },
     totalCost: { type: Number, default: 0 },
+    // Set on jobs MIS made itself from an order's items and add-ons
+    // (services/orderJobService.js): which item or add-on it stands for.
+    order_key: { type: String, default: '' },
+    work_name: { type: String, default: '' },
+    quantity: { type: Number, default: 0 },
+    // Expected until someone confirms the bill; jobValue is what was posted.
+    estimatedCost: { type: Number, default: 0 },
+    doneAt: { type: Date, default: null },
+    doneBy: { type: String, default: '' },
+    billedAt: { type: Date, default: null },
+    billedBy: { type: String, default: '' },
     notes: { type: String, default: '' },
     createdBy: { type: String, default: '' },
   },
@@ -90,5 +101,7 @@ productionJobSchema.pre('validate', function(next) {
 });
 
 productionJobSchema.index({ 'linkedOrders.orderUuid': 1 });
+productionJobSchema.index({ order_uuid: 1, order_key: 1 }, { unique: true, partialFilterExpression: { order_key: { $gt: '' } } });
+productionJobSchema.index({ status: 1, billedAt: 1 });
 
 module.exports = mongoose.model('ProductionJob', productionJobSchema);

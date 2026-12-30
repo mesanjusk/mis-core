@@ -1,3 +1,4 @@
+import { orderNo } from '../../utils/orderNo';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Avatar, Box, Button, Card, CardContent, Chip, 
@@ -87,7 +88,7 @@ function OrderCard({ order, onView, onMove, isDragging, dragHandlers, onTouchSel
         <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={1}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="subtitle2" fontWeight={900} noWrap>
-              #{order.Order_Number || '—'}
+              {order.Order_Number ? `#${order.Order_Number}` : orderNo(order) || '—'}
             </Typography>
             <Typography variant="body2" color="text.secondary" fontWeight={600} noWrap>
               {order.Customer_name || 'Unknown'}

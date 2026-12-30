@@ -13,7 +13,11 @@ const Orders = require("../repositories/order");
 const ItemOption = require("../repositories/itemOption");
 const ItemPriceTable = require("../repositories/itemPriceTable");
 const VendorMaster = require("../repositories/vendorMaster");
+const Items = require("../repositories/items");
+const { stepsOf } = require("../utils/workSteps");
 const { ensureInHouseVendor } = require("./inHouseVendorService");
+const ProductionJob = require("../repositories/productionJob");
+const { syncOrderJobs } = require("./orderJobService");
 const { idToFilter } = require("../utils/orderHelpers");
 const { DEFAULT_SERVICES, SERVICES } = require("../utils/lineQuote");
 const { SIZE_PRICE_TYPES, cardRefs, optionsForItem } = require("../utils/optionPricing");
@@ -53,9 +57,21 @@ function workSize(line, production, table) {
 function vendorFor(production, vendors, inHouse) {
   if (production.executionMode === "in_house") return inHouse;
   const usual = vendors.find((v) => v.Vendor_uuid === production.vendorUuid);
-  if (usual || !production.vendorGroup) return usual || null;
+  if (usual || !production.vendorGroup) return usual || (production.ourselves ? inHouse : null);
   const able = vendors.filter((v) => (v.Vendor_groups || []).some((g) => key(g) === key(production.vendorGroup)));
+  if (!able.length && production.ourselves) return inHouse; // nobody else does it
   return able.length === 1 ? able[0] : null;
+}
+
+/** The item's own work, as ticked on the line: Design, Printing, Frame, Fitting… */
+async function stepWork(lines) {
+  const ids = [...new Set((lines || []).map((l) => l.Item_uuid).filter(Boolean))];
+  const items = ids.length ? await Items.find({ Item_uuid: { $in: ids }, "workSteps.0": { $exists: true } }).select("Item_uuid workSteps").lean() : [];
+  return (lines || []).flatMap((line) => stepsOf(line, items.find((i) => i.Item_uuid === line.Item_uuid)).map((s) => ({
+    sourceItemUuid: line.Item_uuid, sourceItemName: line.Item, itemGroup: line.Item_group || "", line,
+    addonKey: `step:${key(s.name)}`, isStep: true, itemName: s.name,
+    production: { executionMode: "vendor", vendorGroup: s.vendorGroup, vendorUuid: s.vendorUuid, costType: s.costType, costAmount: s.costAmount, ourselves: true },
+  })));
 }
 
 const sameWork = (row) => `${key(row.sourceItemName)}|${row.addonKey}`;
@@ -67,9 +83,9 @@ const sameWork = (row) => `${key(row.sourceItemName)}|${row.addonKey}`;
  */
 async function buildAddonWorkRows(lines, { previous = [], dueDate = null } = {}) {
   const chosen = (lines || []).filter((l) => l.priceChoice && (l.priceChoice.addons || l.priceChoice.card || l.Item_uuid));
-  if (!chosen.length) return [];
-  const options = await ItemOption.find({}).lean();
-  const wanted = [];
+  const wanted = await stepWork(lines);
+  if (!chosen.length && !wanted.length) return [];
+  const options = chosen.length ? await ItemOption.find({}).lean() : [];
   for (const line of chosen) {
     const base = { sourceItemUuid: line.Item_uuid || "", sourceItemName: line.Item, itemGroup: line.Item_group || "", line };
     if (line.priceChoice.card) {
@@ -89,7 +105,7 @@ async function buildAddonWorkRows(lines, { previous = [], dueDate = null } = {})
   const bySize = wanted.filter((w) => SIZE_PRICE_TYPES.has(w.production.costType)).map((w) => w.sourceItemUuid).filter(Boolean);
   const [vendors, inHouse, tables] = await Promise.all([
     wanted.some((w) => w.production.executionMode === "vendor") ? VendorMaster.find({ Active: { $ne: false } }).select("Vendor_uuid Vendor_name Vendor_groups").lean() : [],
-    wanted.some((w) => w.production.executionMode === "in_house") ? ensureInHouseVendor() : null,
+    wanted.some((w) => w.production.executionMode === "in_house" || w.production.ourselves) ? ensureInHouseVendor() : null,
     bySize.length ? ItemPriceTable.find({ itemUuid: { $in: bySize }, status: "active" }).select("itemUuid mode sizeUnit").lean() : [],
   ]);
   const before = (previous || []).filter((r) => r.addonKey).map((r) => (r.toObject ? r.toObject() : r));
@@ -108,7 +124,7 @@ async function buildAddonWorkRows(lines, { previous = [], dueDate = null } = {})
       note: "",
       ...row,
       ...size,
-      executionMode: old?.executionMode || production.executionMode,
+      executionMode: old?.executionMode || (vendor?.In_house ? "in_house" : production.executionMode),
       vendorGroup: production.vendorGroup || "",
       assignedVendorCustomerUuid: old?.assignedVendorCustomerUuid || vendor?.Vendor_uuid || null,
       assignedVendorName: old?.assignedVendorName || vendor?.Vendor_name || null,
@@ -122,12 +138,13 @@ async function buildAddonWorkRows(lines, { previous = [], dueDate = null } = {})
 const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode });
 
 /** Staff choose who does a service on an order, or mark it done. */
-async function updateServiceWork({ orderId, workRowId, vendorUuid, done }) {
+async function updateServiceWork({ orderId, workRowId, vendorUuid, done, user = "" }) {
   const filter = idToFilter(orderId);
-  const order = filter && await Orders.findOne(filter).select("workRows").lean();
+  const order = filter && await Orders.findOne(filter).select("workRows Order_uuid Order_Number").lean();
   if (!order) throw refuse(404, "Order not found");
   const row = (order.workRows || []).find((r) => r.workRowId === workRowId);
   if (!row?.addonKey) throw refuse(404, "This service is not on the order any more. Reload the order.");
+  if (await ProductionJob.exists({ order_uuid: order.Order_uuid, order_key: `work:${workRowId}`, billedAt: { $ne: null } })) throw refuse(409, "The bill for this work is already in the vendor's account.");
   const set = {};
   let vendorId = row.assignedVendorCustomerUuid;
   if (typeof vendorUuid === "string") {
@@ -144,6 +161,7 @@ async function updateServiceWork({ orderId, workRowId, vendorUuid, done }) {
   set["workRows.$.status"] = isDone ? "done" : vendorId ? "assigned" : "pending";
   const { matchedCount } = await Orders.updateOne({ _id: order._id, "workRows.workRowId": workRowId }, { $set: set });
   if (!matchedCount) throw refuse(409, "The order was changed meanwhile. Reload the order.");
+  await syncOrderJobs(order.Order_uuid, { user });
   return Orders.findById(order._id).lean();
 }
 

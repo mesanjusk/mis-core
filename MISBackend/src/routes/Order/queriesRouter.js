@@ -7,6 +7,7 @@ const Transaction = require("../../repositories/transaction");
 const logger = require("../../utils/logger");
 const { refreshOrderPaymentStatus } = require("../../services/businessWorkflowService");
 const { escapeRegex, idToFilter } = require("../../utils/orderHelpers");
+const { enquiryLabel, orderLabel } = require("../../utils/orderNumbers");
 const { latestStatusProjectionStages } = require("./_shared");
 
 
@@ -45,7 +46,7 @@ router.get("/reports/order-ledger", async (req, res) => {
     if (kind === 'real') filter.isTemporary = { $ne: true };
 
     const orders = await Orders.find(filter, {
-      Order_uuid: 1, Order_Number: 1, Customer_uuid: 1, stage: 1,
+      Order_uuid: 1, Order_Number: 1, Enquiry_Number: 1, enquiryDate: 1, Customer_uuid: 1, stage: 1,
       Items: 1, saleSubtotal: 1, Amount: 1, createdAt: 1, isTemporary: 1, orderNote: 1, autoDesignName: 1, autoDesignIntake: 1,
       driveFile: 1,
     })
@@ -84,7 +85,9 @@ router.get("/reports/order-ledger", async (req, res) => {
         orderId: String(order._id),
         orderUuid: order.Order_uuid,
         orderDate: order.createdAt,
-        orderNumber: order.Order_Number,
+        orderNumber: orderLabel(order),
+        enquiryNumber: enquiryLabel(order),
+        enquiryDate: order.enquiryDate || null,
         customerName: (order.autoDesignIntake && order.isTemporary ? order.autoDesignName : null) || nameByUuid.get(order.Customer_uuid) || (order.isTemporary ? "Temp – Design File" : ""),
         stage: order.stage || "",
         note: order.orderNote || "",
@@ -171,7 +174,7 @@ router.get("/GetOrderList", async (req, res) => {
       ...(stage ? [{ $match: { stage } }] : []),
       { $sort: { createdAt: -1 } },
       ...latestStatusProjectionStages,
-      { $match: { latestTaskLower: { $nin: ["delivered", "cancel", "cancelled"] } } },
+      { $match: { latestTaskLower: { $nin: ["delivered", "cancel", "cancelled", "lost"] } } },
       { $limit: limit },
     ]);
     res.json({ success: true, result: rows });
@@ -263,7 +266,7 @@ router.get("/GetBillList", async (_req, res) => {
       // Bills represent every order with a positive billable line amount.
       // Delivery is a separate workflow/report and must not gate billing.
       { $addFields: { wasDelivered: { $or: [{ $in: [{ $toLower: { $trim: { input: { $ifNull: ["$stage", ""] } } } }, ["delivered", "paid"]] }, { $anyElementTrue: { $map: { input: { $ifNull: ["$Status", []] }, as: "s", in: { $regexMatch: { input: { $ifNull: ["$$s.Task", ""] }, regex: "delivered", options: "i" } } } } }] } } },
-      { $match: { hasBillable: true, archivedBillAt: null } },
+      { $match: { hasBillable: true, archivedBillAt: null, Order_Number: { $gt: 0 } } },
     ]);
     res.json({ success: true, result: rows });
   } catch (err) {
@@ -422,7 +425,7 @@ router.get("/GetBillListPaged", async (req, res) => {
       },
       // A bill is eligible as soon as it has a positive billable amount;
       // delivery status remains available for display but no longer gates it.
-      { $match: { hasBillable: true, archivedBillAt: null } },
+      { $match: { hasBillable: true, archivedBillAt: null, Order_Number: { $gt: 0 } } },
 
       ...(rx ? [{ $match: { $or: searchClauses } }] : []),
       ...(dedicatedBillNumberRegex

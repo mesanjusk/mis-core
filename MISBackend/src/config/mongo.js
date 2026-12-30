@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const logger = require("../utils/logger");
 const { ensureSchemaIntegrityIndexes } = require('../services/schemaIntegrityIndexService');
+const { ensureOrderNumberIndex } = require('../services/orderNumberService');
 const { ensureDeclaredIndexes } = require('../services/databaseIndexService');
 
 const connectDB = async () => {
@@ -18,6 +19,8 @@ const connectDB = async () => {
       autoIndex: !isProduction,
     });
 
+    // Before any enquiry is saved: those have no order number yet.
+    await ensureOrderNumberIndex();
     if (!isProduction) {
       await mongoose.connection.syncIndexes();
       logger.info("MongoDB connected and indexes synced");

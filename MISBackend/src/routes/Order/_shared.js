@@ -15,6 +15,8 @@ const {
   normalizeSteps,
 } = require("../../utils/orderHelpers");
 
+const { isEnquiry, isEnquiryTask } = require("../../utils/orderNumbers");
+
 const DEFAULT_ORDER_ASSIGNEE = process.env.DEFAULT_ORDER_ASSIGNEE || "Sai";
 const OFFICE_USER_GROUP = "office user";
 const isOfficeUser = (user = {}) => normLower(user.User_group) === OFFICE_USER_GROUP;
@@ -115,7 +117,7 @@ async function normalizeVendorAssignments(assignments) {
 
 async function pushStatusOnly(filter, task, assignedHint = "System", overrides = {}) {
   try {
-    const doc = await Orders.findOne(filter, { Status: { $slice: -1 }, _id: 1 }).lean();
+    const doc = await Orders.findOne(filter, { Status: { $slice: -1 }, _id: 1, Order_Number: 1, Enquiry_Number: 1 }).lean();
     if (!doc) return { ok: false, code: 404, msg: "Order not found" };
     const last = Array.isArray(doc.Status) && doc.Status.length ? doc.Status[0] : null;
     const nextNo = Number(last?.Status_number || 0) + 1;
@@ -128,7 +130,9 @@ async function pushStatusOnly(filter, task, assignedHint = "System", overrides =
       CreatedAt: now,
     };
     if (!entry.Task) return { ok: false, code: 400, msg: "Task is empty" };
-    const upd = await Orders.updateOne(filter, { $push: { Status: entry } });
+    // Work on an enquiry starts: it becomes an order first.
+    if (isEnquiry(doc) && !isEnquiryTask(entry.Task)) await require("../../services/orderLifecycleService").updateOrderStage({ orderId: doc._id, stage: "new_design", user: overrides.user || "" });
+    const upd = await Orders.updateOne({ _id: doc._id }, { $push: { Status: entry } });
     if (upd.matchedCount === 0) return { ok: false, code: 404, msg: "Order not found" };
     if (upd.modifiedCount === 0) return { ok: false, code: 500, msg: "Failed to push status" };
     return { ok: true };

@@ -1,9 +1,11 @@
 
+import { orderNo } from '../utils/orderNo';
+
 export default function OrderHeader({ values }) {
   return (
     <div className="flex items-center gap-3 mb-2">
-      <div className="w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center text-base">
-        <strong className="text-gray-500">{values.Order_Number}</strong>
+      <div className="min-w-10 h-10 px-2 bg-gray-100 rounded-full flex items-center justify-center text-base">
+        <strong className="text-gray-500">{orderNo(values)}</strong>
       </div>
       <div>
         <strong className="text-lg text-gray-900">

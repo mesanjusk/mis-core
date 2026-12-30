@@ -59,7 +59,7 @@ function occupiedNumbers(files) {
   }).filter(n => Number.isSafeInteger(n) && n > 0));
 }
 async function reserveNumber(files = []) {
-  const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+  const last = await Orders.findOne({ Order_Number: { $gt: 0 } }, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
   await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: Number(last?.Order_Number || 0) } }, { upsert: true });
   const occupied = occupiedNumbers(files);
   for (let i = 0; i <= occupied.size; i++) {
@@ -117,7 +117,7 @@ async function catchUpOrders({ drive, stageFiles, designFolders, slot, save }) {
     if (Number.isSafeInteger(recoveryFrom) && recoveryFrom > 0) from = recoveryFrom;
     else if (slot.number) from = slot.number;
     else {
-      const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+      const last = await Orders.findOne({ Order_Number: { $gt: 0 } }, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
       from = Math.max(seq, Number(last?.Order_Number || 0)) + 1;
     }
     await save({ catchUpFrom: from });

@@ -12,7 +12,7 @@ import {
 } from '@mui/material';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
 import axios from '../apiClient.js';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { extractPhoneNumber, normalizeWhatsAppPhone } from '../utils/whatsapp.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
@@ -217,7 +217,6 @@ export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
 
   return (
     <>
-      <Toaster position="top-center" reverseOrder={false} />
       <FullscreenAddFormLayout onSubmit={submit} onClose={closeModal} submitLabel="Submit" cancelLabel="Close">
         <Paper sx={compactCardSx}>
           <Stack spacing={1.2}>

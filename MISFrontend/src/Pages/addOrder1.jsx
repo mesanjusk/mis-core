@@ -39,6 +39,8 @@ import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import { fetchVendorMasters } from '../services/vendorService.js';
 import LinePriceChoices from '../Components/itemPrices/LinePriceChoices';
+import WorkStepTicks from '../Components/orders/WorkStepTicks';
+import { orderNo, shortDate } from '../utils/orderNo';
 import useBillingItems from '../Components/itemPrices/useBillingItems';
 import {
   applyChoice, applyQuote, applyRateEdit, billingInfo, cardItems, choicePayload, clearPricing, mayChangeRate, rateLocked, releaseRate, restorePriceListRate, searchItems, seedPricing,
@@ -57,6 +59,21 @@ const createEmptyItem = () => ({
   Rate: 0,
   Amount: 0,
   Remark: '',
+});
+
+// A saved order line, as the item rows here use it.
+const rowFromOrder = (row) => ({
+  _key: newItemRowKey(),
+  ...seedPricing(row),
+  Item: row?.Item || '',
+  Item_uuid: row?.Item_uuid || '',
+  Item_group: row?.Item_group || '',
+  itemType: row?.itemType || 'finished_item',
+  Quantity: row?.Quantity || 1,
+  Rate: row?.Rate || 0,
+  Amount: row?.Amount || 0,
+  Remark: row?.Remark || '',
+  ...(Array.isArray(row?.steps) ? { steps: row.steps } : {}),
 });
 
 const createEmptyVendorAssignment = () => ({
@@ -246,12 +263,18 @@ export default function AddOrder1({ closeModal }) {
   const [orderDueDate, setOrderDueDate] = useState(dateInputAfterDays(0));
   const [orderPriority, setOrderPriority] = useState(DEFAULT_ORDER_PRIORITY);
   const [formErrors, setFormErrors] = useState({});
+  const [team, setTeam] = useState([]);
+  // Open enquiries, and the one this order is made from.
+  const [enquiries, setEnquiries] = useState([]);
+  const [fromEnquiry, setFromEnquiry] = useState(null);
+  const [enquiryAssignee, setEnquiryAssignee] = useState('');
+  const [enquiryItems, setEnquiryItems] = useState(false);
   const [savedOrderId, setSavedOrderId] = useState('');
   const [pendingCloseAfterAssignment, setPendingCloseAfterAssignment] = useState(false);
 
   const editOrderId = location.state?.orderId || location.state?.order?._id || '';
   const isEnquiryOnly = entryType === 'Enquiry';
-  const isDetailedOrder = entryType === 'DetailedOrder';
+  const isDetailedOrder = entryType === 'DetailedOrder' || (isEnquiryOnly && enquiryItems);
   const isEmbeddedFlow = typeof closeModal === 'function';
 
   useEffect(() => {
@@ -293,6 +316,7 @@ export default function AddOrder1({ closeModal }) {
       setCustomerOptions(sortByName(customers, 'Customer_name'));
       setVendorMasterOptions(sortByName(vendors.filter((vendor) => vendor?.Active !== false), 'Vendor_name'));
 
+      setTeam(sortByName(users.filter((user) => user?.User_name), 'User_name'));
       setAssignableUsers(
         sortByName(
           (users || []).filter((user) => user?.User_name && isOfficeUser(user)),
@@ -323,6 +347,37 @@ export default function AddOrder1({ closeModal }) {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (editOrderId) return;
+    axios.get('/api/orders/enquiries', { cache: false }).then(({ data }) => {
+      const list = data?.result || [];
+      setEnquiries(list);
+      const wanted = location.state?.enquiryId;
+      if (wanted) pickEnquiry(list.find((e) => e.orderId === wanted) || null);
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the screen opens
+  }, []);
+
+  // Customer, note, items and ticks come from the enquiry; nothing is typed again.
+  async function pickEnquiry(enquiry) {
+    setFromEnquiry(enquiry);
+    if (!enquiry) return;
+    try {
+      const { data } = await axios.get(`/api/orders/${enquiry.orderId}`, { cache: false });
+      const saved = data?.result || data || {};
+      setCustomer_Name(enquiry.customerName);
+      setCustomerSearchInput(enquiry.customerName);
+      setSelectedCustomerUuid(enquiry.customerUuid);
+      setRemark(saved.orderNote || saved.Remark || '');
+      const lines = (saved.Items || []).filter((row) => row.Item && row.Item !== 'Order Note');
+      setItems(lines.length ? lines.map(rowFromOrder) : [createEmptyItem()]);
+      setEntryType(lines.length || location.state?.enquiryId ? 'DetailedOrder' : 'Order');
+    } catch {
+      setFromEnquiry(null);
+      toast.error('The enquiry could not be opened. Please choose it again.');
+    }
+  }
 
   useEffect(() => {
     if (location.state?.refreshCustomers) {
@@ -357,22 +412,14 @@ export default function AddOrder1({ closeModal }) {
         setShowOwnershipDelivery(Boolean(order?.assignedTo || order?.dueDate || order?.priority));
         setShowProductionSteps(Array.isArray(order?.Steps) && order.Steps.length > 0);
 
-        setEntryType(Array.isArray(order?.Items) && order.Items.length ? 'DetailedOrder' : 'Order');
+        const stillEnquiry = Boolean(order?.Enquiry_Number) && !order?.Order_Number;
+        const hasItems = Array.isArray(order?.Items) && order.Items.length > 0;
+        setEnquiryItems(stillEnquiry && hasItems);
+        setEntryType(stillEnquiry ? 'Enquiry' : hasItems ? 'DetailedOrder' : 'Order');
 
         setItems(
           Array.isArray(order?.Items) && order.Items.length
-            ? order.Items.map((row) => ({
-                _key: newItemRowKey(),
-                ...seedPricing(row),
-                Item: row?.Item || '',
-                Item_uuid: row?.Item_uuid || '',
-                Item_group: row?.Item_group || '',
-                itemType: row?.itemType || 'finished_item',
-                Quantity: row?.Quantity || 1,
-                Rate: row?.Rate || 0,
-                Amount: row?.Amount || 0,
-                Remark: row?.Remark || '',
-              }))
+            ? order.Items.map(rowFromOrder)
             : [createEmptyItem()]
         );
 
@@ -575,7 +622,7 @@ export default function AddOrder1({ closeModal }) {
 
   const canSubmit = useMemo(() => {
     if (!selectedCustomer) return false;
-    if (isEnquiryOnly) return true;
+    if (isEnquiryOnly) return enquiryItems ? normalizedItems.length > 0 : Boolean(String(Remark || '').trim());
 
     const hasNote = Boolean(String(Remark || '').trim());
     const hasItems = isDetailedOrder ? normalizedItems.length > 0 : hasNote;
@@ -586,6 +633,7 @@ export default function AddOrder1({ closeModal }) {
     selectedCustomer,
     isEnquiryOnly,
     isDetailedOrder,
+    enquiryItems,
     normalizedItems.length,
     Remark,
     isAdvanceChecked,
@@ -599,7 +647,7 @@ export default function AddOrder1({ closeModal }) {
         if (rowIndex !== index) return row;
         if (field === 'Rate' && row.quoted) return applyRateEdit(row, value);
         let base = row;
-        if (field === 'Item' && value !== row.Item) base = clearPricing(row);
+        if (field === 'Item' && value !== row.Item) base = { ...clearPricing(row), steps: undefined };
         if (field === 'Quantity') base = releaseRate(row);
         const next = { ...base, [field]: value };
 
@@ -813,8 +861,9 @@ export default function AddOrder1({ closeModal }) {
       const orderPayload = {
         Customer_uuid: customer.Customer_uuid,
         orderMode: isDetailedOrder ? 'items' : 'note',
-        orderNote: isDetailedOrder ? '' : String(Remark || '').trim(),
-        Remark: isDetailedOrder ? '' : String(Remark || '').trim(),
+        ...(fromEnquiry && !isEnquiryOnly && !editOrderId ? { enquiryId: fromEnquiry.orderId } : {}),
+        orderNote: isDetailedOrder && !isEnquiryOnly && !fromEnquiry ? '' : String(Remark || '').trim(),
+        Remark: isDetailedOrder && !isEnquiryOnly && !fromEnquiry ? '' : String(Remark || '').trim(),
         vendorAssignments: isVendorChecked ? normalizedVendorAssignments : [],
         Steps: steps,
         productionStepsEnabled: showProductionSteps,
@@ -822,9 +871,9 @@ export default function AddOrder1({ closeModal }) {
         Type: isEnquiryOnly ? 'Enquiry' : 'Order',
         isEnquiry: isEnquiryOnly,
         customerName: customer.Customer_name || Customer_name || '',
-        assignedTo: effectiveAssignee,
-        assignToUserUuid: effectiveAssignee,
-        dueDate: effectiveDueDate,
+        ...(isEnquiryOnly
+          ? (editOrderId ? {} : { assignedTo: enquiryAssignee })
+          : { assignedTo: effectiveAssignee, assignToUserUuid: effectiveAssignee, dueDate: effectiveDueDate }),
         priority: effectivePriority,
         ...drivePayload,
       };
@@ -853,11 +902,11 @@ export default function AddOrder1({ closeModal }) {
       } else if (driveFile?.status === 'failed') {
         toast.error(`Order saved, but Drive file failed: ${driveFile?.error || 'Unknown error'}`);
       } else {
-        toast.success(editOrderId ? 'Order updated successfully' : 'Order saved successfully');
+        const kind = savedOrder?.Order_Number ? 'Order' : 'Enquiry';
+        toast.success(`${kind} ${orderNo(savedOrder)} ${editOrderId ? 'updated' : 'saved'}`);
       }
 
       if (isEnquiryOnly) {
-        toast.success('Enquiry saved');
         finishAndClose();
         return;
       }
@@ -1076,6 +1125,26 @@ export default function AddOrder1({ closeModal }) {
                 <ToggleButton value="Enquiry">Enquiry</ToggleButton>
               </ToggleButtonGroup>
 
+              {!isEnquiryOnly && !editOrderId && (enquiries.length > 0 || fromEnquiry) ? (
+                <Autocomplete
+                  options={enquiries}
+                  value={fromEnquiry}
+                  onChange={(_, value) => pickEnquiry(value)}
+                  getOptionLabel={(e) => `${e.number} · ${e.customerName || 'Customer'}`}
+                  isOptionEqualToValue={(a, b) => a.orderId === b.orderId}
+                  slotProps={autocompleteSlotProps}
+                  renderOption={(props, e) => (
+                    <li {...props} key={e.orderId}>
+                      <Box sx={{ minWidth: 0 }}>
+                        <Typography variant="body2" fontWeight={700}>{e.number} · {e.customerName}</Typography>
+                        <Typography variant="caption" color="text.secondary" noWrap component="p">{shortDate(e.date)}{e.details ? ` · ${e.details}` : ''}</Typography>
+                      </Box>
+                    </li>
+                  )}
+                  renderInput={(params) => <TextField {...params} label="From enquiry (optional)" placeholder="Pick the enquiry number" size="small" sx={compactFieldSx} />}
+                />
+              ) : null}
+
               <Stack direction="row" spacing={1} alignItems="stretch">
                 <Autocomplete
                   loading={optionsLoading}
@@ -1132,7 +1201,7 @@ export default function AddOrder1({ closeModal }) {
                 </Button>
               </Stack>
 
-              {!isDetailedOrder ? (
+              {!isDetailedOrder || isEnquiryOnly || fromEnquiry ? (
                 <TextField
                   label={isEnquiryOnly ? 'Enquiry Note' : 'Order Note'}
                   value={Remark}
@@ -1144,6 +1213,18 @@ export default function AddOrder1({ closeModal }) {
                   fullWidth
                   sx={compactFieldSx}
                 />
+              ) : null}
+
+              {isEnquiryOnly ? (
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
+                  {!editOrderId ? (
+                    <TextField select label="Assign to (optional)" value={enquiryAssignee} onChange={(e) => setEnquiryAssignee(e.target.value)} size="small" fullWidth sx={compactFieldSx} SelectProps={{ MenuProps: selectMenuProps }}>
+                      <MenuItem value="">Nobody yet</MenuItem>
+                      {team.map((user) => <MenuItem key={getUserSelectValue(user)} value={getUserSelectValue(user)}>{user.User_name}</MenuItem>)}
+                    </TextField>
+                  ) : null}
+                  <FormControlLabel sx={{ m: 0, whiteSpace: 'nowrap' }} control={<Checkbox checked={enquiryItems} onChange={(e) => setEnquiryItems(e.target.checked)} />} label="Add items" />
+                </Stack>
               ) : null}
             </Stack>
           </Paper>
@@ -1300,6 +1381,12 @@ export default function AddOrder1({ closeModal }) {
                           InputProps={{ readOnly: Boolean(item.quoted) }}
                         />
                       </Stack>
+
+                      <WorkStepTicks
+                        steps={selectedItemCatalogMap.get(item.Item)?.workSteps}
+                        value={item.steps}
+                        onChange={(steps) => patchItemRow(item._key, (row) => ({ ...row, steps }))}
+                      />
 
                       {priced ? (
                         <>

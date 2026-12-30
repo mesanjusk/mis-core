@@ -1,4 +1,5 @@
 import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { lazy, Suspense, useEffect } from 'react';
 import { Box, CircularProgress, Stack, Typography } from '@mui/material';
 import './apiClient.js';
@@ -75,6 +76,7 @@ const ExcelUpload = lazy(() => import('./Pages/ExcelUpload'));
 const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
 const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettings'));
 const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
+const Approvals = lazy(() => import('./Pages/Approvals'));
 const AdminUserPermissions = lazy(() => import('./Pages/AdminUserPermissions'));
 const AdminGroupPermissions = lazy(() => import('./Pages/AdminGroupPermissions'));
 
@@ -118,6 +120,8 @@ export default function App() {
   return (
     <Router>
       <ToastContainer />
+      {/* Messages of every page; above full-screen forms and dialogs. */}
+      <Toaster position="top-center" containerStyle={{ zIndex: 5000 }} />
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
         <Routes>
           <Route path={ROUTES.ROOT} element={withSuspense(<Login />)} />
@@ -197,6 +201,7 @@ export default function App() {
 
             <Route path={ROUTES.GMAIL_ACCOUNTS} element={adminOnly(<GmailAccounts />)} />
 
+            <Route path={ROUTES.APPROVALS} element={adminOnly(<Approvals />)} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />

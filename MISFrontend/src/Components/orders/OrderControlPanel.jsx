@@ -1,3 +1,4 @@
+import { orderNo } from '../../utils/orderNo';
 import { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 
@@ -535,7 +536,7 @@ export default function OrderControlPanel({
                     )}
                     <TableCell>
                       <Stack spacing={0.35}>
-                        <Typography variant="body2" fontWeight={900}>{isVendorRow ? row.vendorName : isTaskRow ? row.Task_name : `#${row.Order_Number || id || '-'}`}</Typography>
+                        <Typography variant="body2" fontWeight={900}>{isVendorRow ? row.vendorName : isTaskRow ? row.Task_name : (row.Order_Number ? `#${row.Order_Number}` : orderNo(row) || `#${id || '-'}`)}</Typography>
                         <Typography variant="caption" color="text.secondary">{isVendorRow ? `${money(row.balance)} payable` : row.orderNote || row.latestTask || ''}</Typography>
                       </Stack>
                     </TableCell>

@@ -5,6 +5,8 @@
 const { createHash } = require("crypto");
 const mongoose = require("mongoose");
 const Itemgroup = require("../repositories/itemgroup");
+const Items = require("../repositories/items");
+const { cleanWorkSteps } = require("../utils/workSteps");
 const { AppSetting } = require("../repositories/appSetting");
 
 const DONE_KEY = "starter_item_groups_v1";
@@ -65,4 +67,33 @@ async function addStarterItemGroups() {
   return missing.length;
 }
 
-module.exports = { STARTER_GROUPS, addStarterItemGroups };
+// Two examples of an item with its work list; staff copy them for other items.
+const ITEMS_KEY = "starter_work_items_v1";
+const STARTER_ITEMS = [
+  { name: "Flex Banner", steps: ["Design", "Printing"] },
+  { name: "Flex Banner with Fitting", steps: ["Design", "Printing", "Frame", "Fitting"] },
+];
+
+/** Adds the two items, or only their work list where the item exists. Once per database. */
+async function addStarterWorkItems() {
+  if (await AppSetting.exists({ key: ITEMS_KEY })) return 0;
+  let done = 0;
+  for (const { name, steps } of STARTER_ITEMS) {
+    const workSteps = cleanWorkSteps(steps);
+    const known = await Items.findOne({ Item_name: { $regex: `^\\s*${name}\\s*$`, $options: "i" } }).select("workSteps").lean();
+    if (known?.workSteps?.length) continue;
+    if (known) await Items.updateOne({ _id: known._id }, { $set: { workSteps } });
+    else {
+      const hash = createHash("sha256").update(`starter-item:${key(name)}`).digest("hex");
+      await Items.updateOne({ _id: new mongoose.Types.ObjectId(hash.slice(0, 24)) },
+        { $setOnInsert: { Item_uuid: `starter-${hash.slice(0, 24)}`, Item_name: name, Item_group: "Flex", itemType: "finished_item", unit: "Nos", workSteps } },
+        { upsert: true, setDefaultsOnInsert: true });
+    }
+    done += 1;
+  }
+  if (!await Itemgroup.exists({ Item_group: /^\s*flex\s*$/i })) await Itemgroup.create(groupDoc("Flex"));
+  await AppSetting.upsertSetting({ key: ITEMS_KEY, value: { added: done }, description: "The Flex Banner items with their work list were added; staff look after them now." });
+  return done;
+}
+
+module.exports = { addStarterWorkItems, STARTER_GROUPS, addStarterItemGroups };

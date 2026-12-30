@@ -255,7 +255,7 @@ router.post("/steps/toggle", async (req, res) => {
 router.patch("/orders/:orderId/workrows/:workRowId/service", async (req, res) => {
   try {
     const { vendorUuid, done } = req.body || {};
-    const order = await updateServiceWork({ orderId: req.params.orderId, workRowId: req.params.workRowId, vendorUuid, done });
+    const order = await updateServiceWork({ orderId: req.params.orderId, workRowId: req.params.workRowId, vendorUuid, done, user: req.user?.userName || "" });
     return res.json({ success: true, result: order });
   } catch (error) {
     if (!error.statusCode) logger.error("[order.workrows.service] error:", error);

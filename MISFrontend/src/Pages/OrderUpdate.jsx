@@ -4,7 +4,8 @@ import axios from "../apiClient.js";
 import toast from "react-hot-toast";
 
 import OrderHeader from "../Components/OrderHeader";
-import ServiceWorkList from "../Components/orders/ServiceWorkList";
+import OrderJobs from "../Components/orders/OrderJobs";
+import OrderNumbers from "../Components/orders/OrderNumbers";
 import WebsiteOrderInfo from "../Components/orders/WebsiteOrderInfo";
 import StatusTable from "../Components/StatusTable";
 import InvoiceModal from "../Components/InvoiceModal";
@@ -62,6 +63,12 @@ export default function OrderUpdate({
     Customer_name: order?.Customer_name || order?.customerName || "",
     Order_uuid: order?.Order_uuid || "",
     Order_Number: order?.Order_Number || "",
+    Enquiry_Number: order?.Enquiry_Number || "",
+    enquiryDate: order?.enquiryDate || "",
+    createdAt: order?.createdAt || "",
+    confirmedBy: order?.confirmedBy || "",
+    lostReason: order?.lostReason || "",
+    stageHistory: Array.isArray(order?.stageHistory) ? order.stageHistory : [],
     Customer_uuid: order?.Customer_uuid || "",
     Remark: order?.orderNote || order?.Remark || "",
     Delivery_Date: toYmd(order?.highestStatusTask?.Delivery_Date) || "",
@@ -74,6 +81,13 @@ export default function OrderUpdate({
     workRows: Array.isArray(order?.workRows) ? order.workRows : [],
     stage: order?.stage || "",
   });
+
+  // The saved order after a change that may have made an enquiry an order.
+  const takeNumbers = (updated) => {
+    if (!updated) return;
+    const keep = ["Order_Number", "Enquiry_Number", "enquiryDate", "createdAt", "confirmedBy", "lostReason", "stageHistory", "Status", "stage", "Items", "workRows"];
+    setValues((v) => ({ ...v, ...Object.fromEntries(keep.filter((k) => updated[k] !== undefined).map((k) => [k, updated[k]])) }));
+  };
 
   const [busyWorkflowStep, setBusyWorkflowStep] = useState({});
   const [busyWorkRow, setBusyWorkRow] = useState({});
@@ -209,6 +223,7 @@ export default function OrderUpdate({
           Status: Array.isArray(updated.Status) ? updated.Status : v.Status,
           stage: updated.stage || v.stage,
         }));
+        takeNumbers(updated);
         onOrderReplaced(updated);
       }
       toast.success("Assignment updated.");
@@ -390,6 +405,7 @@ export default function OrderUpdate({
         ...prev,
         stage: updated?.stage || stage,
       }));
+      takeNumbers(updated);
       onOrderPatched(values?.Order_uuid || values?.id, {
         stage: updated?.stage || stage,
         stageHistory: updated?.stageHistory,
@@ -437,6 +453,7 @@ export default function OrderUpdate({
         null;
 
       if (updatedOrder) {
+        takeNumbers(updatedOrder);
         onOrderReplaced(updatedOrder);
       } else {
         const currentMax =
@@ -538,6 +555,7 @@ export default function OrderUpdate({
         {/* Scrollable Body */}
         <div className="overflow-y-auto px-6 pb-6 pt-4 max-h-[calc(90vh-140px)]">
           {order?.website && <div className="mb-4"><WebsiteOrderInfo website={order.website} /></div>}
+          <OrderNumbers order={values} onChanged={(updated) => { takeNumbers(updated); onOrderReplaced(updated); }} />
           <StatusTable status={values.Status} />
 
           <div className="mt-4 grid gap-3 md:grid-cols-2">
@@ -606,15 +624,10 @@ export default function OrderUpdate({
               </div>
             )}
 
-            {(values.workRows || []).some((r) => r.addonKey) && (
-              <ServiceWorkList
-                orderUuid={values.Order_uuid}
-                rows={values.workRows.filter((r) => r.addonKey)}
-                onSaved={(updated) => {
-                  setValues((v) => ({ ...v, workRows: updated.workRows || v.workRows }));
-                  onOrderPatched(updated.Order_uuid, { workRows: updated.workRows });
-                }}
-              />
+            {values.Order_Number && values.Order_uuid && (
+              <div className="md:col-span-2">
+                <OrderJobs key={`${values.Order_Number}-${values.stage}`} orderUuid={values.Order_uuid} workRows={values.workRows} />
+              </div>
             )}
 
             {(values.workRows || []).some((r) => !r.addonKey) && (

@@ -1,5 +1,6 @@
 "use strict";
 const mongoose = require("mongoose");
+const { cleanTicks } = require("./workSteps");
 const { cardRef, parseCardRef } = require("./weddingCardItems");
 
 const isProd = process.env.NODE_ENV === "production";
@@ -29,6 +30,8 @@ function idToFilter(anyId) {
   if (!id) return null;
   if (mongoose.isValidObjectId(id)) return { _id: id };
   if (/^\d+$/.test(id)) return { Order_Number: Number(id) };
+  const enquiry = id.match(/^e-(\d+)$/i);
+  if (enquiry) return { Enquiry_Number: Number(enquiry[1]) };
   return { Order_uuid: id };
 }
 
@@ -103,6 +106,7 @@ function normalizeItems(items) {
         Amount: amt,
         Priority: String(it.Priority ?? it.priority ?? "Normal"),
         Remark: String(it.Remark ?? it.remark ?? it.remarks ?? it.comment ?? it.note ?? ""),
+        ...(Array.isArray(it.steps) ? { steps: cleanTicks(it.steps) } : {}),
         ...(normalizePriceChoice(it.priceChoice) ? { priceChoice: normalizePriceChoice(it.priceChoice) } : {}),
       };
     })

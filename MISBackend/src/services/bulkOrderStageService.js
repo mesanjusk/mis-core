@@ -17,7 +17,7 @@ function invalid(message) {
  * Bounded concurrency avoids hundreds of simultaneous database writes or WA
  * notifications. Per-order failures are returned, never silently dropped.
  */
-async function bulkMoveOrderStages({ orderIds, stage, moveStage }) {
+async function bulkMoveOrderStages({ orderIds, stage, moveStage, user = '' }) {
   const destination = String(stage || "").trim().toLowerCase();
   if (!BULK_MOVE_STAGES.has(destination)) throw invalid("Invalid Workflow destination stage");
   if (!Array.isArray(orderIds) || orderIds.length < 1 || orderIds.length > MAX_BULK_ORDERS) {
@@ -36,7 +36,7 @@ async function bulkMoveOrderStages({ orderIds, stage, moveStage }) {
       const index = nextIndex++;
       const orderId = uniqueIds[index];
       try {
-        await applyStage({ orderId, stage: destination });
+        await applyStage({ orderId, stage: destination, ...(user ? { user } : {}) });
         outcomes[index] = { orderId, success: true };
       } catch (error) {
         outcomes[index] = {

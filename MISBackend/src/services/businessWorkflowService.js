@@ -229,7 +229,7 @@ async function createQuickOrderWorkflow(payload = {}) {
         Remark: cleanString(payload.orderNote || payload.note || payload.Remark),
       }];
 
-  const lastOrder = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+  const lastOrder = await Orders.findOne({ Order_Number: { $gt: 0 } }, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
   const orderNumber = await nextCounterValue('order_number', Number(lastOrder?.Order_Number || 0));
   const dueDate = payload.dueDate ? new Date(payload.dueDate) : buildDefaultDueDate();
   const initialStage = normalizeStage(payload.stage, 'new_design');
@@ -295,6 +295,7 @@ async function moveOrderStage({ orderUuid, stage, assignedTo = '', note = '', cr
   await updateOrderStage({
     orderId: order._id,
     stage: normalizedStage,
+    user: createdBy,
     statusEntry: { ...baseEntry, Task: taskLabel },
   });
 

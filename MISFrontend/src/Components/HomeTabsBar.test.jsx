@@ -27,9 +27,9 @@ describe('home tabs in the top navbar', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Pending Bills');
   });
 
-  test('Workflow opens first on Home', () => {
+  test('the Dashboard opens first on Home', () => {
     renderAt('/home');
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Workflow');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Dashboard');
   });
 });
 
@@ -45,6 +45,6 @@ describe('resolveHomeTab', () => {
   });
   test('a tab the user may not open falls back', () => {
     const noAccounts = getVisibleHomeTabs({ canViewAccounts: false });
-    expect(resolveHomeTab({ search: '?tab=dayBook' }, noAccounts)).toBe('workflow');
+    expect(resolveHomeTab({ search: '?tab=dayBook' }, noAccounts)).toBe('dashboard');
   });
 });

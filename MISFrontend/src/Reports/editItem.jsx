@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import axios from '../apiClient.js';
 import { ItemDesignsButton } from '../Components/itemDesigns/ItemDesignsDialog';
+import ItemWorkSteps from '../Components/orders/ItemWorkSteps';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
 export default function EditItem({ itemId, closeModal }) {
@@ -97,6 +98,7 @@ export default function EditItem({ itemId, closeModal }) {
                 <br></br>
                 {item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item' && <ItemDesignsButton itemUuid={item.Item_uuid} itemName={item.Item_name} />}
                 <ItemPricesButton itemId={itemId} />
+                {item?.Item_uuid && (item.itemType || 'finished_item') === 'finished_item' && <ItemWorkSteps key={item.Item_uuid} item={item} />}
                 <button type="submit" className="btn btn-primary">Save Changes</button>
                     <br></br>
                     <button type="button" className="btn btn-secondary" onClick={closeModal}>Cancel</button>

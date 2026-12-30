@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../apiClient.js';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import {
   Button,
   Checkbox,
@@ -212,7 +212,6 @@ export default function PaymentFollowup() {
 
   return (
     <>
-      <Toaster position="top-center" reverseOrder={false} />
       <FullscreenAddFormLayout
         onSubmit={submit}
         onClose={closeModal}

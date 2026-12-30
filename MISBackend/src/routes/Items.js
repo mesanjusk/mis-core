@@ -2,6 +2,7 @@ const { requireAuth } = require('../middleware/auth');
 const express = require("express");
 const router = express.Router();
 const Items = require("../repositories/items");
+const { cleanWorkSteps } = require('../utils/workSteps');
 const { v4: uuid } = require("uuid");
 const Order = require("../repositories/order");
 const logger = require('../utils/logger');
@@ -50,6 +51,7 @@ router.post("/addItem", async (req, res) => {
     preferredUserGroups = [],
     preferredUserNames = [],
     description = "",
+    workSteps,
   } = req.body;
 
   try {
@@ -60,7 +62,13 @@ router.post("/addItem", async (req, res) => {
       return res.status(409).json({ success: false, message: `An item named "${check.Item_name}" already exists`, item: check });
     }
 
+    // Items of a group usually go through the same work: start from the last one.
+    const steps = Array.isArray(workSteps)
+      ? cleanWorkSteps(workSteps)
+      : (await Items.findOne({ Item_group, "workSteps.0": { $exists: true } }).sort({ _id: -1 }).select("workSteps").lean())?.workSteps;
+
     const newItem = new Items({
+      ...(steps?.length ? { workSteps: steps } : {}),
       Item_name: name,
       Item_group,
       Item_uuid: uuid(),
@@ -144,12 +152,29 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+// The work of an item (Design, Printing, Frame, Fitting…), ticked on orders.
+// wholeGroup: the same list for every item of its group.
+router.put('/work-steps/:itemUuid', async (req, res) => {
+  try {
+    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select('Item_uuid Item_group').lean();
+    if (!item) return res.status(404).json({ success: false, message: 'Item not found' });
+    const workSteps = cleanWorkSteps(req.body?.steps);
+    const filter = req.body?.wholeGroup === true && item.Item_group ? { Item_group: item.Item_group } : { Item_uuid: item.Item_uuid };
+    const { matchedCount } = await Items.updateMany(filter, { $set: { workSteps } });
+    return res.json({ success: true, result: workSteps, items: matchedCount });
+  } catch (error) {
+    logger.error(error);
+    return res.status(500).json({ success: false, message: 'The work list could not be saved' });
+  }
+});
+
 router.put('/update/:id', async (req, res) => {
   const { id } = req.params;
   const { weddingCardVariants: _protectedWeddingCardCatalogue, ...safeBody } = req.body || {};
   // Only touch the preferred* lists when the request sends them, so a partial
   // edit (e.g. renaming an item) does not wipe the item's preferred vendors/staff.
   const payload = { ...safeBody };
+  if (Object.prototype.hasOwnProperty.call(payload, "workSteps")) payload.workSteps = cleanWorkSteps(payload.workSteps);
   for (const key of ['preferredVendorUuids', 'preferredUserGroups', 'preferredUserNames']) {
     if (Object.prototype.hasOwnProperty.call(safeBody, key)) payload[key] = normalizeArray(safeBody[key]);
   }
