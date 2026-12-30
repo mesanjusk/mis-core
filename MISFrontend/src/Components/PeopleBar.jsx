@@ -36,7 +36,7 @@ function PersonCard({ person, onClick }) {
   return (
     <ButtonBase onClick={onClick} aria-label={`${name}: ${count} pending${late ? `, ${late} late` : ''}`} title={late ? `${late} late` : undefined}
       sx={(t) => ({
-        flexShrink: 0, flexDirection: 'column', minWidth: 76, maxWidth: 132, height: 42, px: 1.25, borderRadius: 2, border: '1px solid',
+        flex: { xs: '0 0 auto', md: '1 0 84px' }, flexDirection: 'column', minWidth: { xs: 76, md: 'max-content' }, maxWidth: { xs: 132, md: 190 }, height: 42, px: 1.25, borderRadius: 2, border: '1px solid',
         borderColor: count ? alpha(t.palette.primary.main, 0.45) : 'divider',
         bgcolor: count ? alpha(t.palette.primary.main, 0.08) : 'background.default',
         color: count ? 'primary.dark' : 'text.secondary',
@@ -44,7 +44,7 @@ function PersonCard({ person, onClick }) {
       })}>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, maxWidth: '100%' }}>
         <Box sx={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, bgcolor: late ? 'error.main' : count ? 'primary.main' : 'text.disabled' }} />
-        <Typography noWrap sx={{ fontSize: '0.64rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, lineHeight: 1.3 }}>{name}</Typography>
+        <Typography noWrap sx={{ maxWidth: 130, fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, lineHeight: 1.3 }}>{name}</Typography>
       </Box>
       <Typography sx={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1.15 }}>{count}</Typography>
     </ButtonBase>
