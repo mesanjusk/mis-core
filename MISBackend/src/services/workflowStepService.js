@@ -2,6 +2,7 @@ const { v4: uuid } = require('uuid');
 const Orders = require('../repositories/order');
 const Users = require('../repositories/users');
 const Usertasks = require('../repositories/usertask');
+const usertaskNumber = require('./usertaskNumberService');
 const VendorMaster = require('../repositories/vendorMaster');
 const logger = require('../utils/logger');
 const { ORDER_STAGES } = require('../constants/orderStages');
@@ -28,11 +29,10 @@ async function autoAssignStep(step, order) {
     const duplicate = await Usertasks.findOne({ Usertask_name: taskName, Status: { $in: ['Pending', 'pending'] } }).lean();
     if (duplicate) return assignee.User_name;
 
-    const last = await Usertasks.findOne().sort({ Usertask_Number: -1 }).lean();
     const now = new Date();
     await Usertasks.create({
       Usertask_uuid: uuid(),
-      Usertask_Number: Number(last?.Usertask_Number || 0) + 1,
+      Usertask_Number: await usertaskNumber.allocate(),
       User: assignee.User_name,
       Usertask_name: taskName,
       Date: now,

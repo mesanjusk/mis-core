@@ -16,7 +16,6 @@ const UsertasksSchema=new mongoose.Schema({
 UsertasksSchema.index({ User: 1 });
 UsertasksSchema.index({ Date: 1 });
 UsertasksSchema.index({ Deadline: 1 });
-UsertasksSchema.index({ Status: 1 });
 UsertasksSchema.index({ Usertask_name: 1 });
 UsertasksSchema.index({ Status: 1, User: 1 });
 

@@ -3,7 +3,6 @@ const express = require("express");
 const router = express.Router();
 const Items = require("../repositories/items");
 const { v4: uuid } = require("uuid");
-const Transaction = require("../repositories/transaction");
 const Order = require("../repositories/order");
 const logger = require('../utils/logger');
 
@@ -104,13 +103,7 @@ async function pagedItemList(query) {
   ]);
   // "Used" only needs checking for the names on this page.
   const names = rows.map((r) => r.Item_name).filter(Boolean);
-  const [inOrders, inTransactions] = names.length
-    ? await Promise.all([
-      Order.distinct("Items.Item", { "Items.Item": { $in: names } }),
-      Transaction.distinct("Item", { Item: { $in: names } }),
-    ])
-    : [[], []];
-  const used = new Set([...inOrders, ...inTransactions]);
+  const used = new Set(names.length ? await Order.distinct("Items.Item", { "Items.Item": { $in: names } }) : []);
   return {
     success: true,
     result: rows.map((r) => ({ ...r, isUsed: used.has(r.Item_name) })),
@@ -123,25 +116,12 @@ async function pagedItemList(query) {
 router.get("/GetItemList", async (req, res) => {
   try {
     if (req.query?.limit) return res.json(await pagedItemList(req.query));
-    const [data, orders, transactions] = await Promise.all([
-      Items.find({}).sort({ Item_name: 1 }),
-      Order.find({}, "Items"),
-      Transaction.find({}, "Item"),
+    const [data, usedNames] = await Promise.all([
+      Items.find({}).select("-weddingCardVariants").sort({ Item_name: 1 }).lean(),
+      Order.distinct("Items.Item"),
     ]);
-
-    const usedFromOrders = new Set();
-    orders.forEach((order) => {
-      (order.Items || []).forEach((line) => {
-        if (line?.Item) usedFromOrders.add(line.Item);
-      });
-    });
-    const usedFromTransactions = new Set(transactions.map((t) => t.Item).filter(Boolean));
-    const allUsed = new Set([...usedFromOrders, ...usedFromTransactions]);
-
-    const itemWithUsage = data.map((i) => ({
-      ...(({ weddingCardVariants, ...safe }) => safe)(i.toObject()),
-      isUsed: allUsed.has(i.Item_name),
-    }));
+    const used = new Set(usedNames);
+    const itemWithUsage = data.map((i) => ({ ...i, isUsed: used.has(i.Item_name) }));
 
     res.json({ success: true, result: itemWithUsage });
   } catch (err) {

@@ -45,7 +45,7 @@ const VendorMaster = require('../repositories/vendorMaster');
 const DesignFileLink = require('../repositories/DesignFileLink');
 const DesignProofLog = require('../repositories/DesignProofLog');
 const Customers = require('../repositories/customer');
-const Counter = require('../repositories/counter');
+const usertaskNumber = require('../services/usertaskNumberService');
 const Transaction = require('../repositories/transaction');
 const Usertasks = require('../repositories/usertask');
 const { upsertVendorJob } = require('../services/vendorJobService');
@@ -1109,10 +1109,7 @@ router.post('/send-proof', canManageDesignFiles, async (req, res) => {
         const taskName = `Follow up on proof — ${fileName || link?.fileName || fileId}${orderNumber ? ` (Order #${orderNumber})` : ''}`;
         const existing = await Usertasks.findOne({ Usertask_name: taskName, Status: { $in: ['Pending', 'pending'] } }).lean();
         if (!existing) {
-          const nextNumber = await (async () => {
-            const doc = await Counter.findByIdAndUpdate('usertask_number', { $inc: { seq: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true }).lean();
-            return Number(doc?.seq || 1);
-          })();
+          const nextNumber = await usertaskNumber.allocate();
           await Usertasks.create({
             Usertask_uuid: uuidv4(),
             Usertask_Number: nextNumber,

@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const logger = require("../utils/logger");
 const { ensureSchemaIntegrityIndexes } = require('../services/schemaIntegrityIndexService');
+const { ensureDeclaredIndexes } = require('../services/databaseIndexService');
 
 const connectDB = async () => {
   const mongoURI = process.env.MONGO_URI;
@@ -27,6 +28,10 @@ const connectDB = async () => {
       // data is protected immediately without migrating historical records.
       await ensureSchemaIntegrityIndexes();
       logger.info("MongoDB connected");
+      // Not awaited: requests are answered while missing indexes are built.
+      ensureDeclaredIndexes().catch((err) => {
+        logger.error({ code: err.code, name: err.name }, "Database index check failed");
+      });
     }
   } catch (error) {
     logger.fatal({ err: error }, "MongoDB connection failed");

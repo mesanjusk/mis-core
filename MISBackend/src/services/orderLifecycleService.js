@@ -3,22 +3,13 @@ const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
 const Users = require('../repositories/users');
 const Usertasks = require('../repositories/usertask');
-const Counter = require('../repositories/counter');
+const usertaskNumber = require('./usertaskNumberService');
 const { sendWhatsAppText } = require('./unifiedWhatsAppService');
 const { renderTemplate } = require('./whatsappTemplateService');
 const logger = require('../utils/logger');
 const { ORDER_STAGES, isValidStage, isForwardMove, normalizeLegacyStage } = require('../constants/orderStages');
 const { normalizePhone } = require('../utils/phone');
 const { resolveOrderFilter } = require('../utils/orderFilter');
-
-const nextUsertaskNumber = async () => {
-  const doc = await Counter.findByIdAndUpdate(
-    'usertask_number',
-    { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
-  ).lean();
-  return Number(doc?.seq || 1);
-};
 
 const normalizeStage = (stage) => String(stage || '').trim().toLowerCase();
 
@@ -54,7 +45,7 @@ const autoCreateDesignerTask = async (order) => {
 
     if (!owner) return null;
 
-    const nextNumber = await nextUsertaskNumber();
+    const nextNumber = await usertaskNumber.allocate();
     const deadline = order.dueDate || order.Delivery_Date || new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
     const now = new Date();
 
@@ -100,7 +91,7 @@ const autoCreatePostDesignTask = async (order) => {
 
     if (!owner) return null;
 
-    const nextNumber = await nextUsertaskNumber();
+    const nextNumber = await usertaskNumber.allocate();
     const deadline = order.dueDate || order.Delivery_Date || new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
     const now = new Date();
 

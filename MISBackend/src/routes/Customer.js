@@ -25,6 +25,9 @@ const normalizePartyRoles = (roles = []) => {
   return normalized.length ? [...new Set(normalized)] : ["customer"];
 };
 
+const isMobileTaken = (error) => error?.code === 11000 && Boolean(error.keyPattern?.Mobile_number);
+const MOBILE_TAKEN = { success: false, message: "Another customer already has this mobile number" };
+
 /* ----------------------------------------------------------------
    ADD: ALIAS for frontends expecting /customer/GetCustomerList
    Returns a minimal, stable shape and avoids heavy joins
@@ -143,6 +146,7 @@ router.post("/addCustomer", validate({ body: schemas.customer }), async (req, re
       .status(201)
       .json({ success: true, message: "Customer added successfully" });
   } catch (error) {
+    if (isMobileTaken(error)) return res.status(409).json(MOBILE_TAKEN);
     logger.error("Error saving customer:", error);
     return res.status(500).json({
       success: false,
@@ -337,7 +341,6 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
 
     const updateFields = {
       Customer_name,
-      Mobile_number,
       Email: S(Email || ''),
       Customer_group,
       Status,
@@ -346,6 +349,12 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
       LastInteraction,
     };
     if (Array.isArray(Capabilities)) updateFields.Capabilities = Capabilities;
+    if (Mobile_number !== undefined) {
+      const mobile = S(Mobile_number);
+      // Removed when emptied: two parties saved with "no number" would clash.
+      if (mobile) updateFields.Mobile_number = mobile;
+      else updateFields.$unset = { Mobile_number: 1 };
+    }
 
     if (obAmount !== undefined) {
       updateFields.Opening_balance = obAmount;
@@ -374,6 +383,7 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
 
     return res.json({ success: true, result: updated });
   } catch (error) {
+    if (isMobileTaken(error)) return res.status(409).json(MOBILE_TAKEN);
     logger.error("Update customer error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
   }

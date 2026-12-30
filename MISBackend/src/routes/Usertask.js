@@ -2,7 +2,7 @@ const { requireAuth } = require('../middleware/auth');
 const express = require("express");
 const router = express.Router();
 const Usertasks = require("../repositories/usertask");
-const Counter = require("../repositories/counter");
+const usertaskNumber = require("../services/usertaskNumberService");
 const { v4: uuid } = require("uuid");
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const { whatsappLimiter } = require('../middleware/rateLimit');
@@ -29,12 +29,7 @@ router.post("/addUsertask", async (req, res) => {
       return res.status(409).json({ success: false, message: "Task already exists" });
     }
 
-    const taskCounter = await Counter.findByIdAndUpdate(
-      'usertask_number',
-      { $inc: { seq: 1 } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
-    ).lean();
-    const newTaskNumber = Number(taskCounter?.seq || 1);
+    const newTaskNumber = await usertaskNumber.allocate();
     const newTask = new Usertasks({
       Usertask_name,
       User,

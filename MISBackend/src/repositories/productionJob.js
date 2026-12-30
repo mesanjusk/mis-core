@@ -89,4 +89,6 @@ productionJobSchema.pre('validate', function(next) {
   next();
 });
 
+productionJobSchema.index({ 'linkedOrders.orderUuid': 1 });
+
 module.exports = mongoose.model('ProductionJob', productionJobSchema);

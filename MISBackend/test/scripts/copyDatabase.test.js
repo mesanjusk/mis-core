@@ -51,7 +51,7 @@ test('copies every record exactly, with its indexes, and leaves removed features
   expect(await newDb.collection('transactions').findOne({}, raw)).toEqual(await oldDb.collection('transactions').findOne({}, raw));
   const indexes = await newDb.collection('orders').indexes();
   expect(indexes.find((index) => index.name === 'Order_Number_1').unique).toBe(true);
-  expect(indexes.some((index) => index.name === 'Customer_uuid_1')).toBe(true);
+  expect(indexes.some((index) => index.name === 'Customer_uuid_1_createdAt_-1')).toBe(true);
   const names = (await newDb.listCollections().toArray()).map((c) => c.name);
   expect(names).not.toEqual(expect.arrayContaining(['enquiries']));
   // The website's orders: the MIS turns them into its own orders.

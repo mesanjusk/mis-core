@@ -89,6 +89,12 @@ its log.
 **From the first new entry, do not run `recopy` again: it would erase it.** The
 workflow asks for the word `REPLACE` for this reason.
 
+## Indexes
+
+The server builds missing indexes by itself each time it starts, and never removes one.
+Look in its log for `Database indexes checked`. A line `Some database indexes could not
+be created` with the reason `duplicate records` names the list that holds duplicates.
+
 ## The website (sanjusk.in)
 
 Its code does not change. On the server that runs `Sanju-SK-Live`, change these

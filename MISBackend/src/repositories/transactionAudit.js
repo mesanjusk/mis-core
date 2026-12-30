@@ -13,7 +13,7 @@ const mongoose = require('mongoose');
  */
 const TransactionAuditSchema = new mongoose.Schema(
   {
-    Transaction_uuid: { type: String, required: true, index: true },
+    Transaction_uuid: { type: String, required: true },
     Transaction_id:   { type: Number, default: null },
 
     action:     { type: String, required: true, enum: ['create', 'edit', 'delete'] },

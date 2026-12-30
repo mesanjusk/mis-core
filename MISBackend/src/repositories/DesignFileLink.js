@@ -192,9 +192,6 @@ const DesignFileLinkSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-DesignFileLinkSchema.index({ orderUuid: 1 });
-DesignFileLinkSchema.index({ linkStatus: 1 });
 DesignFileLinkSchema.index({ stageNumber: 1, linkStatus: 1 });
-DesignFileLinkSchema.index({ proofStatus: 1 });
 
 module.exports = mongoose.model('DesignFileLink', DesignFileLinkSchema);

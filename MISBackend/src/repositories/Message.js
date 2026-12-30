@@ -90,9 +90,13 @@ messageSchema.pre('save', function syncLegacyFields(next) {
 
 messageSchema.index({ from: 1 });
 messageSchema.index({ to: 1 });
-messageSchema.index({ timestamp: 1 });
+messageSchema.index({ timestamp: -1, time: -1, createdAt: -1 });
 messageSchema.index({ time: -1 });
-messageSchema.index({ messageId: 1 }, { sparse: true });
+// WhatsApp delivers a message again when an answer is slow; keep one copy.
+messageSchema.index(
+  { messageId: 1 },
+  { unique: true, partialFilterExpression: { messageId: { $gt: '' } }, name: 'messageId_unique' }
+);
 messageSchema.index({ customerUuid: 1 });
 messageSchema.index({ flowId: 1 });
 messageSchema.index({ flowToken: 1 });
