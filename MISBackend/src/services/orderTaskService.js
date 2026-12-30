@@ -6,6 +6,7 @@ const DesignFileLink = require('../repositories/DesignFileLink');
 const { sendWhatsAppText } = require('./unifiedWhatsAppService');
 const { tierFor } = require('../utils/roleHierarchy');
 const { renderTemplate } = require('./whatsappTemplateService');
+const { isEnquiry, orderLabel } = require('../utils/orderNumbers');
 const logger = require('../utils/logger');
 const { CLOSED_STAGES, isValidStage, normalizeLegacyStage } = require('../constants/orderStages');
 const normalizeWhatsAppNumber = require('../utils/normalizeNumber');
@@ -187,7 +188,7 @@ async function getPendingTasksOverview() {
     const decorated = decorateOrder(row, now);
     return {
       orderId: String(row._id),
-      orderNumber: row.Order_Number,
+      orderNumber: orderLabel(row),
       customerName: customerNames.get(row.Customer_uuid) || '',
       description: row.orderNote || '',
       stage: row.stage,
@@ -266,7 +267,7 @@ async function notifyUserOfAssignment({ order, user, assignedBy, customerNameOve
   const { dueDateText, dueTimeText } = formatDueDateParts(order?.dueDate);
   const { body } = await renderTemplate('task.assignment_notify', {
     userName: user.User_name || user.name || 'there',
-    orderNumber: order?.Order_Number || '—',
+    orderNumber: orderLabel(order) || '—',
     customerName: customerName || '—',
     assignedBy: assignedBy || 'System',
     dueDate: dueDateText,
@@ -280,7 +281,7 @@ async function notifyAdminsOfAssignment({ order, user, assignedBy, customerNameO
   const { dueDateText, dueTimeText } = formatDueDateParts(order?.dueDate);
   const { body } = await renderTemplate('task.admin_assignment_notify', {
     userName: user?.User_name || CUSTOMER_ASSIGNEE_LABEL,
-    orderNumber: order?.Order_Number || '—',
+    orderNumber: orderLabel(order) || '—',
     customerName: customerName || '—',
     assignedBy: assignedBy || 'System',
     dueDate: dueDateText,
@@ -349,8 +350,12 @@ async function assignOrderToUser({ orderId, userId, userName, vendorId, assigned
 
   order.assignedTo = isVendorAssignment ? vendor._id : isCustomerAssignment ? null : user._id;
   order.assignedToType = assignedToType;
-  order.dueDate = order.dueDate || buildDefaultDueDate();
-  if (!order.stage || order.stage === 'enquiry') {
+  // Assigning an enquiry says who follows it up; it is not an order yet.
+  const enquiry = isEnquiry(order);
+  if (!enquiry) order.dueDate = order.dueDate || buildDefaultDueDate();
+  if (enquiry) {
+    if (!order.stage) order.stage = 'enquiry';
+  } else if (!order.stage || order.stage === 'enquiry') {
     order.stage = 'new_design';
   } else if (!isValidStage(order.stage)) {
     // Older orders can still carry a pre-migration stage value (e.g. the
@@ -365,11 +370,11 @@ async function assignOrderToUser({ orderId, userId, userName, vendorId, assigned
 
   if (!Array.isArray(order.Status) || order.Status.length === 0) {
     order.Status = [{
-      Task: 'Design',
+      Task: enquiry ? 'Enquiry' : 'Design',
       Assigned: assigneeLabel,
       AssignedType: assignedToType,
       AssignedBy: assignedBy,
-      Delivery_Date: order.dueDate,
+      Delivery_Date: order.dueDate || new Date(),
       Status_number: 1,
       CreatedAt: new Date(),
     }];
@@ -378,7 +383,7 @@ async function assignOrderToUser({ orderId, userId, userName, vendorId, assigned
     last.Assigned = assigneeLabel;
     last.AssignedType = assignedToType;
     last.AssignedBy = assignedBy;
-    last.Delivery_Date = order.dueDate;
+    last.Delivery_Date = order.dueDate || new Date();
     last.CreatedAt = new Date();
   }
 

@@ -83,7 +83,7 @@ export default function Home() {
               }}
             >
               <Suspense fallback={<LinearProgress sx={{ borderRadius: 1 }} />}>
-                <TabComponent {...(tab.id === 'teamFollowup' ? { active: isActive, gmailConnectionResult: gmailResult.current } : tab.id === 'paymentFollowup'
+                <TabComponent {...(tab.id === 'dashboard' ? { active: isActive } : tab.id === 'teamFollowup' ? { active: isActive, gmailConnectionResult: gmailResult.current } : tab.id === 'paymentFollowup'
                   ? { initialCustomerUuid: followup.current.customerUuid, prefillKey: followup.current.key }
                   : {})} />
               </Suspense>

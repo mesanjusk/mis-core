@@ -86,7 +86,7 @@ function orderBody(order, { customerUuid, items }) {
   const head = first ? `${text(first.title, 100)}${first.design ? ` ${designText(first.design)}` : ""} x ${Number(first.options?.qty) || 1}${more > 0 ? ` and ${more} more` : ""}` : "Website order";
   const due = /^\d{4}-\d\d-\d\d$/.test(order.neededBy || "") ? order.neededBy : null;
   return {
-    Customer_uuid: customerUuid, orderMode: "items", stage: "new_design", Items: items,
+    Customer_uuid: customerUuid, orderMode: "items", isEnquiry: true, Items: items,
     orderNote: `${head} (sanjusk.in ${order.orderNumber})`, ...(due ? { dueDate: due } : {}), createdBy: "sanjusk.in",
   };
 }

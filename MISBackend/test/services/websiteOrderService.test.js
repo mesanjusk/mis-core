@@ -38,15 +38,15 @@ test('a wedding card order arrives with its card number, design, add-ons and pri
   await cart().insertOne(webOrder({ lines: [line({ title: 'Box Wedding Card 001', itemUuid: CARD, design: { designUuid: 'd-ganesh', name: 'Ganesh', image: 'https://res.cloudinary.com/x/image/upload/g.jpg' },
     options: { qty: 200, selected: ['card', 'design', 'printing', 'packing'], addons: { 'o-doori': 'yes' } }, addons: ['Doori: With'], estimate: 10800, print: { notes: 'Red ribbon' } })] }));
   const [number] = await importNew();
-  const order = await Orders.findOne({ Order_Number: number }).lean();
-  expect(order).toMatchObject({ source: 'website', stage: 'new_design', orderMode: 'items', saleSubtotal: 10800, orderNote: 'Box Wedding Card 001 Ganesh x 200 (sanjusk.in SK-261229-AAAA)' });
+  const order = await Orders.findOne({ Enquiry_Number: Number(number.slice(2)) }).lean();
+  expect(order).toMatchObject({ source: 'website', stage: 'enquiry', orderMode: 'items', saleSubtotal: 10800, orderNote: 'Box Wedding Card 001 Ganesh x 200 (sanjusk.in SK-261229-AAAA)' });
   expect(order.Items[0]).toMatchObject({ Item: 'Box Wedding Card 001', Item_uuid: CARD, Quantity: 200, Rate: 54, Amount: 10800,
     priceChoice: { card: 'BOX:001', designName: 'Ganesh', quotedAmount: 10800, rateChanged: false } });
   expect(order.Items[0].Remark).toContain('Ganesh'); expect(order.Items[0].Remark).toContain('Doori: With'); expect(order.Items[0].Remark).toContain('Note: Red ribbon');
   expect(order.website).toMatchObject({ orderNumber: 'SK-261229-AAAA', mobile: '9000044444', notes: 'Call after 6', lines: [{ design: 'Ganesh', qty: 200, artwork: true }] });
   expect(JSON.stringify(order.website)).not.toContain('secret');
   expect(await Customers.findOne({ Customer_uuid: order.Customer_uuid }).lean()).toMatchObject({ Customer_name: 'Ravi Patil', Mobile_number: '9000044444', Customer_group: 'Customer' });
-  expect((await cart().findOne({})).mis).toMatchObject({ orderNumber: number, orderUuid: order.Order_uuid, stage: 'new_design' });
+  expect((await cart().findOne({})).mis).toMatchObject({ orderNumber: number, orderUuid: order.Order_uuid, stage: 'enquiry' });
 });
 
 test('an item priced by rate card keeps the price the customer saw, split from its add-ons', async () => {
@@ -54,7 +54,7 @@ test('an item priced by rate card keeps the price the customer saw, split from i
     line({ title: 'Flex Banner', itemUuid: 'gone', options: { qty: 2, width: 6, height: 3, sizeUnit: 'ft' }, estimate: 360 }),
     line({ title: 'Wedding Website Marigold', website: { invitationId: 'i' }, kind: 'wedding_website', options: { qty: 1 }, estimate: 0 })] }));
   const [number] = await importNew();
-  const { Items: rows } = await Orders.findOne({ Order_Number: number }).lean();
+  const { Items: rows } = await Orders.findOne({ Enquiry_Number: Number(number.slice(2)) }).lean();
   expect(rows.map((r) => [r.Item, r.Quantity, r.Amount])).toEqual([['Visiting Card', 500, 2500], ['Flex Banner', 2, 360], ['Wedding Website Marigold', 1, 0]]);
   expect(rows[0].priceChoice).toMatchObject({ baseRate: 2, addonsAmount: 1500, rateChanged: false, designName: 'Royal Gold' });
   expect(rows[1].Remark).toBe('6 x 3 ft');
@@ -81,7 +81,7 @@ test('MIS progress and total go to the website; the customer’s answer comes to
   await cart().insertOne(webOrder({ lines: [line({ title: 'Visiting Card', itemUuid: VC, options: { qty: 100 }, estimate: 200 })] }));
   const [number] = await importNew();
   await syncLinked();
-  await Orders.updateOne({ Order_Number: number }, { $set: { stage: 'print', 'Items.0.Amount': 250, billStatus: 'paid' } });
+  await Orders.updateOne({ Enquiry_Number: Number(number.slice(2)) }, { $set: { stage: 'print', 'Items.0.Amount': 250, billStatus: 'paid' } });
   expect(await syncLinked()).toBe(1);
   let web = await cart().findOne({});
   expect(web).toMatchObject({ stage: 'printing', mis: { stage: 'print', amount: 250, paid: true } });

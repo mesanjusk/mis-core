@@ -1,3 +1,4 @@
+import { orderNo } from '../utils/orderNo';
 import { useMemo } from "react";
 import { TASK_TYPES } from "./useOrdersData";
 
@@ -14,7 +15,7 @@ const sorters = {
     new Date(a?.highestStatusTask?.CreatedAt || 0).getTime() -
     new Date(b?.highestStatusTask?.CreatedAt || 0).getTime(),
   orderNo: (a, b) =>
-    String(a.Order_Number || "").localeCompare(String(b.Order_Number || "")),
+    orderNo(a).localeCompare(orderNo(b)),
   name: (a, b) =>
     String(a.Customer_name || "").localeCompare(String(b.Customer_name || "")),
 };
@@ -45,7 +46,7 @@ export function useOrderGrouping(
 
     return orderList.filter((order) => {
       const byName = String(order.Customer_name || "").toLowerCase().includes(q);
-      const byNo = String(order.Order_Number || "").toLowerCase().includes(q);
+      const byNo = orderNo(order).toLowerCase().includes(q);
       return byName || byNo;
     });
   }, [orderList, searchQuery]);

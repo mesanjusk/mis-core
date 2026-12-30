@@ -16,6 +16,7 @@ import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import ItemDesignsDialog from '../Components/itemDesigns/ItemDesignsDialog';
+import WorkStepsEditor from '../Components/orders/WorkStepsEditor';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
 const ITEM_TYPES = [
@@ -69,6 +70,7 @@ export default function AddItem({ closeModal }) {
 
   // Warn about an existing item with the same name (ignoring case and
   // spaces) while it is typed, instead of failing on Save.
+  const [workSteps, setWorkSteps] = useState([]);
   const [duplicate, setDuplicate] = useState(null);
   useEffect(() => {
     const name = form.Item_name.trim();
@@ -112,6 +114,8 @@ export default function AddItem({ closeModal }) {
     try {
       const { data } = await axios.post('/api/items/addItem', {
         ...form,
+        // Left empty, the server starts with the list of the item's group.
+        ...(workSteps.length ? { workSteps } : {}),
         openingStock: Number(form.openingStock || 0),
         reorderLevel: Number(form.reorderLevel || 0),
         defaultPurchaseRate: Number(form.defaultPurchaseRate || 0),
@@ -176,6 +180,7 @@ export default function AddItem({ closeModal }) {
             </TextField>
             <FormControlLabel control={<Checkbox checked={form.stockTracked} onChange={(e) => setField('stockTracked', e.target.checked)} />} label="Track stock / inventory for this item" />
             <TextField label="Description" value={form.description} onChange={(e) => setField('description', e.target.value)} size="small" fullWidth multiline minRows={2} sx={compactFieldSx} />
+            {form.itemType === 'finished_item' && <WorkStepsEditor value={workSteps} onChange={setWorkSteps} />}
             <ItemPricesButton newItem={form} />
             {form.itemType === 'finished_item' && <Typography variant="caption" color="text.secondary">Photos, designs and add-ons open right after you save the item.</Typography>}
           </Stack>

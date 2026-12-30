@@ -15,6 +15,10 @@ const { requirePermission } = require("../../middleware/requirePermission");
 const { norm, toDate, idToFilter, normalizeItems, normalizeSteps } = require("../../utils/orderHelpers");
 const { checkLinePrices, isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
 const priceCtx = (req, previous = []) => ({ admin: isPriceAdmin(req), user: req.user?.userName || req.user?.User_name || "", previous });
+const { syncOrderJobs } = require("../../services/orderJobService");
+const { updateOrderStage } = require("../../services/orderLifecycleService");
+const { keepTicks } = require("../../utils/workSteps");
+const { isEnquiry } = require("../../utils/orderNumbers");
 const {
   resolveOfficeAssignee,
   normalizeVendorAssignments,
@@ -109,10 +113,12 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
     delete otherFields.manualBillConfirmedBy;
     delete otherFields.source;
     delete otherFields.website;
+    // Numbers and their dates are given by MIS and never typed.
+    for (const field of ["Order_Number", "Enquiry_Number", "enquiryDate", "createdBy", "confirmedBy", "Order_uuid", "_id"]) delete otherFields[field];
 
 
     if (Items) {
-      const incomingItems = await checkLinePrices(normalizeItems(Items), priceCtx(req, order.Items));
+      const incomingItems = await checkLinePrices(keepTicks(normalizeItems(Items), order.Items), priceCtx(req, order.Items));
       const { enrichedItems, workRows } = await enrichOrderItemsAndBuildWorkRows(incomingItems, order.dueDate || null);
       workRows.push(...await buildAddonWorkRows(enrichedItems, { previous: order.workRows, dueDate: order.dueDate || null }));
       order.Items = enrichedItems;
@@ -160,7 +166,7 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
       order.dueDate = toDate(Delivery_Date, order.dueDate || new Date());
     }
 
-    if (stage) {
+    if (stage && !isEnquiry(order)) {
       order.stage = String(stage).trim().toLowerCase();
       order.stageHistory = Array.isArray(order.stageHistory) ? order.stageHistory : [];
       const latestStage = order.stageHistory[order.stageHistory.length - 1]?.stage;
@@ -178,6 +184,10 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
     const previousAssigneeId = order.assignedTo ? String(order.assignedTo) : null;
 
     const saved = await order.save();
+
+    if (stage && isEnquiry(saved)) {
+      await updateOrderStage({ orderId: saved._id, stage, user: req.user?.userName || "" });
+    }
 
     // Every edit-and-save from the order form resends the current assignee,
     // so only route through assignOrderToUser (and its WhatsApp notify) when
@@ -211,7 +221,9 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
     }
 
     let vendorJobs = [];
-    if (Array.isArray(saved.vendorAssignments) && saved.vendorAssignments.length) {
+    if (isEnquiry(saved)) {
+      // Jobs start with the order.
+    } else if (Array.isArray(saved.vendorAssignments) && saved.vendorAssignments.length) {
       vendorJobs = await syncVendorJobsForOrder(
         saved,
         saved.vendorAssignments,
@@ -226,6 +238,9 @@ router.put("/updateOrder/:id", requirePermission("canEditOrders"), validate({ bo
         req.body?.updatedBy || req.user?.userName || "system"
       );
     }
+
+    // Jobs follow the items and add-ons.
+    await syncOrderJobs(saved.Order_uuid, { user: req.user?.userName || "" });
 
     const refreshed = await Orders.findById(saved._id).lean();
     return res.json({ success: true, result: refreshed, vendorJobs, message: "Order updated successfully" });
@@ -257,7 +272,7 @@ router.put("/updateDelivery/:id", validate({ body: schemas.orderDelivery }), asy
       }
     }
     if (normalized.length && !prior) prior = await Orders.findOne(filter).select("Items").lean();
-    const incoming = await checkLinePrices(normalized, priceCtx(req, prior?.Items || []));
+    const incoming = await checkLinePrices(keepTicks(normalized, prior?.Items), priceCtx(req, prior?.Items || []));
     const update = {};
     const setFields = {};
     if (Customer_uuid) setFields.Customer_uuid = Customer_uuid;

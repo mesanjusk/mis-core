@@ -170,6 +170,9 @@ app.get("/ready", async (_req, res) => {
 });
 
 // ---------- API routes ----------
+// Edits: only admins, and only after the super admin approved them.
+app.use("/api", require("./middleware/editApproval"));
+app.use("/api/approvals", require("./routes/Approvals"));
 app.use("/api/users", Users);
 app.use("/api/usergroup", Usergroup);
 app.use("/api/customers", Customers);
@@ -249,6 +252,8 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
   // In test mode too: it only fills this database.
   require('./services/starterItemGroups').addStarterItemGroups()
     .then((added) => { if (added) logger.info({ added }, "Item groups added"); })
+    .then(() => require('./services/starterItemGroups').addStarterWorkItems())
+    .then((added) => { if (added) logger.info({ added }, "Items with a work list added"); })
     .catch((err) => logger.warn({ err }, "Item groups could not be added"));
 
   if (isTestMode()) {

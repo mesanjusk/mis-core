@@ -1,6 +1,7 @@
 import { lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import DashboardRoundedIcon from '@mui/icons-material/DashboardRounded';
 import AssignmentRoundedIcon from '@mui/icons-material/AssignmentRounded';
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import EventAvailableRoundedIcon from '@mui/icons-material/EventAvailableRounded';
@@ -14,6 +15,7 @@ import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
 import { ROUTES } from '../constants/routes';
 
+const loadDashboard = () => import('./DashboardHome');
 const loadOutstandingReport = () => import('../Reports/outstandingReport');
 const loadAllOrders = () => import('../Reports/allOrdersList');
 const loadAllAttandance = () => import('./AllAttandance');
@@ -25,6 +27,7 @@ const loadHomeInbox = () => import('./HomeInbox');
 const loadPendingBills = () => import('./PendingBills');
 const loadTeamFollowup = () => import('./TeamFollowupHome');
 
+const DashboardHome = lazy(loadDashboard);
 const OutstandingReport = lazy(loadOutstandingReport);
 const AllOrders = lazy(loadAllOrders);
 const AllAttandance = lazy(loadAllAttandance);
@@ -113,6 +116,7 @@ function DayBookHome() {
 }
 
 const HOME_TABS = [
+  { id: 'dashboard', label: 'Dashboard', icon: DashboardRoundedIcon, Component: DashboardHome },
   { id: 'workflow', label: 'Workflow', icon: AssignmentRoundedIcon },
   { id: 'teamFollowup', label: 'Team Follow-up', icon: PeopleAltRoundedIcon, Component: TeamFollowup },
   { id: 'inbox', label: 'Inbox', icon: ChatRoundedIcon, Component: HomeInbox },
@@ -140,13 +144,13 @@ export function getVisibleHomeTabs(permissions) {
   if (!configured.length) return available;
   const allowed = new Set(configured.map((id) => LEGACY_HOME_TAB_IDS[id] || id));
   const filtered = available.filter(({ id }) =>
-    allowed.has(id) || ['paymentFollowup', 'pendingBills'].includes(id));
+    allowed.has(id) || ['dashboard', 'paymentFollowup', 'pendingBills'].includes(id));
   return filtered.length ? filtered : available;
 }
 
 export const HOME_TAB_STORAGE_KEY = 'mis.home.activeTab';
 
-export const homeTabPath = (id) => `${ROUTES.HOME}?tab=${id}`;
+export { homeTabPath } from './homeTabPath';
 
 /**
  * The home tab a location shows. The navbar (which highlights it) and the Home

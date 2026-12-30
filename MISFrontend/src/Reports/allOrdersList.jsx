@@ -1,3 +1,4 @@
+import { orderNo } from '../utils/orderNo';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import axios from '../apiClient.js';
@@ -80,6 +81,7 @@ function delivered(order) {
 function billSearchValue(order) {
   return [
     order?.Order_Number,
+    order?.Enquiry_Number && `E-${order.Enquiry_Number}`,
     order?.Bill_Number,
     order?.billNumber,
     order?.Invoice_Number,
@@ -365,9 +367,9 @@ export default function AllOrdersList() {
                   <TableCell sx={{ px: 0.75 }}>
                     <Stack direction="row" spacing={0.75} alignItems="center">
                       <OrderFileThumbnail order={r.order} onOpen={() => openLocalFolder(r.order)} />
-                      <Typography variant="caption" fontWeight={800}>#{r.order.Order_Number}</Typography>
+                      <Typography variant="caption" fontWeight={800}>{r.order.Order_Number ? `#${r.order.Order_Number}` : orderNo(r.order)}</Typography>
                     </Stack>
-                    {r.order.website && <WebsiteOrderChip website={r.order.website} orderNumber={r.order.Order_Number} />}
+                    {r.order.website && <WebsiteOrderChip website={r.order.website} orderNumber={orderNo(r.order)} />}
                   </TableCell>
                   <TableCell sx={{ px: 0.75 }}><Tooltip title={r.customerName}><Button variant="text" size="small" onClick={() => navigate(`/orderUpdate/${id}`)} sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 700, maxWidth: 170, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.customerName}</Button></Tooltip><Typography variant="caption" color="text.secondary">{fmtDate(r.date)}</Typography></TableCell>
                   <TableCell sx={{ px: 0.75 }}><Tooltip title={r.remark}><Typography variant="caption" sx={{ display: 'block', maxWidth: 150, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.remark}</Typography></Tooltip></TableCell>

@@ -26,6 +26,18 @@ const ItemsSchema = new mongoose.Schema(
     preferredVendorUuids: { type: [String], default: [] },
     preferredUserGroups: { type: [String], default: [] },
     preferredUserNames: { type: [String], default: [] },
+    // The work this item goes through, ticked on the order (utils/workSteps.js).
+    workSteps: {
+      type: [new mongoose.Schema({
+        name: { type: String, required: true },
+        vendorGroup: { type: String, default: "" },
+        vendorUuid: { type: String, default: "" },
+        costType: { type: String, default: "none" },
+        costAmount: { type: Number, default: 0 },
+        usual: { type: Boolean, default: true },
+      }, { _id: false })],
+      default: undefined,
+    },
     description: { type: String, default: "" },
     isActive: { type: Boolean, default: true },
     ...weddingCardCatalogFields(),

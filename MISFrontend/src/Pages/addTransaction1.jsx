@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from '../apiClient.js';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import InvoiceModal from '../Components/InvoiceModal';
 import {
   Autocomplete,
@@ -186,7 +186,6 @@ export default function AddTransaction1({ onClose }) {
 
   return (
     <>
-      <Toaster position="top-center" reverseOrder={false} />
       <InvoiceModal
         open={showInvoiceModal}
         onClose={() => setShowInvoiceModal(false)}

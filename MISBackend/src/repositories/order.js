@@ -88,6 +88,8 @@ const itemSchema = new mongoose.Schema(
     // Options picked from the item's "Options & prices" table and the rate the
     // price list gave (see services/linePriceCheck.js). Absent on older lines.
     priceChoice: { type: mongoose.Schema.Types.Mixed, default: undefined },
+    // Work ticked for this line (utils/workSteps.js): ["Design", "Printing"].
+    steps: { type: [String], default: undefined },
   },
   { _id: true }
 );
@@ -169,6 +171,8 @@ const orderWorkRowSchema = new mongoose.Schema(
     },
     // Service work from an add-on: "optionUuid:choiceUuid", or "card:printing".
     addonKey: { type: String, default: "" },
+    // One of the item's own work steps, not an extra.
+    isStep: { type: Boolean, default: false },
     vendorGroup: { type: String, default: "" },
     assignedVendorCustomerUuid: { type: String, default: null },
     assignedVendorName: { type: String, default: null },
@@ -191,7 +195,14 @@ const orderWorkRowSchema = new mongoose.Schema(
 const OrdersSchema = new mongoose.Schema(
   {
     Order_uuid: { type: String, required: true, unique: true },
-    Order_Number: { type: Number, required: true, unique: true },
+    // Given when the order is confirmed. An enquiry has none (utils/orderNumbers.js).
+    Order_Number: { type: Number, required: [function () { return !this.Enquiry_Number; }, "Order_Number is required"] },
+    Enquiry_Number: { type: Number },
+    // When the enquiry came. createdAt is the order date once it is confirmed.
+    enquiryDate: { type: Date, default: undefined },
+    createdBy: { type: String, default: undefined },
+    confirmedBy: { type: String, default: undefined },
+    lostReason: { type: String, default: undefined },
     Customer_uuid: { type: String, required: true },
     Priority: { type: String, default: undefined, select: false },
     Remark: { type: String, default: undefined, select: false },
@@ -237,7 +248,9 @@ const OrdersSchema = new mongoose.Schema(
       default: "enquiry",
     },
     stageHistory: {
-      type: [new mongoose.Schema({ stage: { type: String, enum: ORDER_STAGES, required: true }, timestamp: { type: Date, default: Date.now } }, { _id: false })],
+      type: [new mongoose.Schema({ stage: { type: String, enum: ORDER_STAGES, required: true }, timestamp: { type: Date, default: Date.now },
+        // Who moved it here, and who had the work until then (staff performance).
+        by: { type: String, default: undefined }, workBy: { type: String, default: undefined } }, { _id: false })],
       default: () => [{ stage: "enquiry", timestamp: new Date() }],
     },
     approvalRounds: { type: [approvalRoundSchema], default: [] },
@@ -273,6 +286,9 @@ const OrdersSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Unique among those that have one; enquiries have no order number yet.
+OrdersSchema.index({ Order_Number: 1 }, { name: "Order_Number_issued", unique: true, partialFilterExpression: { Order_Number: { $gt: 0 } } });
+OrdersSchema.index({ Enquiry_Number: 1 }, { unique: true, partialFilterExpression: { Enquiry_Number: { $gt: 0 } } });
 OrdersSchema.index({ Customer_uuid: 1, createdAt: -1 });
 OrdersSchema.index({ "Items.Item": 1 });
 OrdersSchema.index({ "workRows.itemName": 1 });

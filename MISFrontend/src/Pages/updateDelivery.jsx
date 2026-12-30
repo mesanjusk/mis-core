@@ -323,6 +323,9 @@ export default function UpdateDelivery({
         const orderUuid = order.Order_uuid || null;
 
         // ── Step 1: create/update transaction FIRST so we get UUID + ID back ──
+        // One Save, so the super admin approves the bill and the order together.
+        const params = { editGroup: `${orderId}-${Date.now()}` };
+        let waiting = false;
         let invoiceTxnUuid = null;
         let invoiceTxnId = null;
         try {
@@ -361,7 +364,7 @@ export default function UpdateDelivery({
           };
 
           const txnRes = existingInvoice?.Transaction_uuid
-            ? await axios.put(`/api/transaction/${existingInvoice.Transaction_uuid}`, txnPayload)
+            ? await axios.put(`/api/transaction/${existingInvoice.Transaction_uuid}`, txnPayload, { params })
             : await axios.post(`/api/transaction/addTransaction`, txnPayload);
 
           if (txnRes?.data?.success) {
@@ -372,9 +375,10 @@ export default function UpdateDelivery({
             toast.error(txnRes?.data?.message || "Transaction save failed");
           }
         } catch (txErr) {
+          waiting = Boolean(txErr?.response?.data?.pendingApproval);
           const msg = extractServerMessage(txErr);
           console.error("Transaction error:", txErr?.response?.status, msg);
-          toast.error(`Transaction error: ${msg}`);
+          if (!waiting) toast.error(`Transaction error: ${msg}`);
         }
 
         // ── Step 2: update order with items + transaction back-reference ──
@@ -384,7 +388,7 @@ export default function UpdateDelivery({
           extraCharges: validCharges,
           ...(invoiceTxnUuid ? { invoiceTxnUuid, invoiceTxnId } : {}),
         };
-        const response = await axios.put(`/api/orders/updateDelivery/${idForApi}`, orderPayload);
+        const response = await axios.put(`/api/orders/updateDelivery/${idForApi}`, orderPayload, { params });
 
         if (!response?.data?.success) {
           console.error("updateDelivery response without success=true:", response?.data);

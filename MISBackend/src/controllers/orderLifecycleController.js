@@ -5,6 +5,7 @@ const patchOrderStage = async (req, res) => {
     const updated = await updateOrderStage({
       orderId: req.params.id,
       stage: req.body?.stage,
+      user: req.user?.userName || '',
     });
 
     return res.status(200).json({

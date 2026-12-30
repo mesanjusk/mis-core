@@ -11,6 +11,7 @@ router.use(requireAuth);
 
 // Sub-routers (order matters: named paths before /:id catch-all)
 router.use("/", require("./createRouter"));
+router.use("/", require("./enquiryRouter"));
 router.use("/", require("./statusRouter"));
 router.use("/", require("./stepsRouter"));
 router.use("/", require("./queriesRouter"));

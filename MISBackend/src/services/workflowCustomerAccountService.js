@@ -17,7 +17,7 @@ function folderStage(folder, dailyId) {
   return DESIGN_STAGE[number] || null;
 }
 async function nextDraftNumber() {
-  const last = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+  const last = await Orders.findOne({ Order_Number: { $gt: 0 } }, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
   await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: Number(last?.Order_Number || 0) } }, { upsert: true });
   const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { new: true }).lean();
   return Number(counter.seq);

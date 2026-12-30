@@ -9,6 +9,7 @@ const { renderTemplate } = require('./whatsappTemplateService');
 const logger = require('../utils/logger');
 const { ORDER_STAGES, isValidStage, isForwardMove, normalizeLegacyStage } = require('../constants/orderStages');
 const { normalizePhone } = require('../utils/phone');
+const { ENQUIRY_STAGES, isEnquiry } = require('../utils/orderNumbers');
 const { resolveOrderFilter } = require('../utils/orderFilter');
 
 const normalizeStage = (stage) => String(stage || '').trim().toLowerCase();
@@ -158,7 +159,7 @@ const assertValidStage = (stage) => {
 // `statusEntry`, if passed, is appended to the free-text Status[] log in the
 // same atomic update as the stage change (Status_number computed from the
 // array's current size server-side, avoiding a stale-read race).
-const updateOrderStage = async ({ orderId, stage, statusEntry = null }) => {
+const updateOrderStage = async ({ orderId, stage, statusEntry = null, user = '', body = {} }) => {
   const normalizedStage = normalizeStage(stage);
   assertValidStage(normalizedStage);
 
@@ -169,7 +170,7 @@ const updateOrderStage = async ({ orderId, stage, statusEntry = null }) => {
     throw error;
   }
 
-  const order = await Orders.findOne(filter).lean();
+  let order = await Orders.findOne(filter).lean();
   if (!order) {
     const error = new Error('Order not found');
     error.statusCode = 404;
@@ -197,11 +198,17 @@ const updateOrderStage = async ({ orderId, stage, statusEntry = null }) => {
     return await Orders.findById(order._id);
   }
 
+  // Work on an enquiry starts: it is an order from now on, with its own number.
+  if (isEnquiry(order) && !ENQUIRY_STAGES.has(normalizedStage)) {
+    order = await require('./enquiryService').giveOrderNumber(order, { user, body });
+  }
+
+  const workBy = String(order.Status?.[order.Status.length - 1]?.Assigned || '');
   const setPayload = {
     stage: normalizedStage,
     stageHistory: { $concatArrays: [
       { $ifNull: ['$stageHistory', []] },
-      [{ stage: normalizedStage, timestamp: new Date() }],
+      [{ stage: normalizedStage, timestamp: new Date(), by: { $literal: String(user || '') }, workBy: { $literal: workBy } }],
     ] },
   };
 
@@ -228,6 +235,16 @@ const updateOrderStage = async ({ orderId, stage, statusEntry = null }) => {
 
   if (normalizedStage === 'fitting') {
     await autoCreatePostDesignTask(mergedOrder);
+  }
+
+  if (['delivered', 'cancelled', 'lost'].includes(normalizedStage) && !isEnquiry(updatedOrder)) {
+    try {
+      const jobs = require('./orderJobService');
+      if (normalizedStage === 'delivered') await jobs.finishOrderJobs(updatedOrder.Order_uuid, { user });
+      else await jobs.syncOrderJobs(updatedOrder.Order_uuid, { user });
+    } catch (err) {
+      logger.error({ err: err.message, order: updatedOrder.Order_Number }, 'Jobs of the order could not be closed');
+    }
   }
 
   if (normalizedStage === 'delivered') {

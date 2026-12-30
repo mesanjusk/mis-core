@@ -1,3 +1,4 @@
+import { orderNo } from '../utils/orderNo';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import axios from "../apiClient";
@@ -193,7 +194,7 @@ export default function AllOrder() {
     const q = deliveredSearch.trim().toLowerCase();
     if (!q) return deliveredOrderList;
     return deliveredOrderList.filter((o) =>
-      String(o.Order_Number || "").includes(q) ||
+      orderNo(o).toLowerCase().includes(q) ||
       String(o.Customer_name || o.Customer_uuid || "").toLowerCase().includes(q) ||
       (o.Items || []).map((it) => it.Remark || it.Item || "").join(" ").toLowerCase().includes(q)
     );
@@ -260,7 +261,7 @@ export default function AllOrder() {
       patchOrder(id, { highestStatusTask: optimisticHighest, Status: optimisticStatus });
 
       setStatusMessage?.(`Moving order to ${normalizedTask}`);
-      setStatusNotice(`Moving order ${order.Order_Number || ""} to ${normalizedTask}`);
+      setStatusNotice(`Moving ${orderNo(order)} to ${normalizedTask}`);
 
       try {
         const response = await statusApi.updateStatus(id, normalizedTask);
@@ -693,7 +694,7 @@ export default function AllOrder() {
       >
         <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <SwapHorizIcon fontSize="small" />
-          {`Move Order #${mobileMoveOrder?.Order_Number || ""}`}
+          {`Move ${orderNo(mobileMoveOrder)}`}
         </DialogTitle>
 
         <DialogContent dividers>

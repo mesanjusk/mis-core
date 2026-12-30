@@ -12,7 +12,9 @@ const https = require('https');
 
 // Signing in to Google with the stored token, Gemini reading a bill, and photos of
 // items: sanjusk.in already shows the items of this database.
-const ALLOWED_HOSTS = new Set(['oauth2.googleapis.com', 'generativelanguage.googleapis.com', 'api.cloudinary.com']);
+const ALLOWED_HOSTS = new Set(['oauth2.googleapis.com', 'generativelanguage.googleapis.com', 'api.cloudinary.com',
+  // This server itself: an approved edit is sent to its own routes (routes/Approvals.js).
+  '127.0.0.1']);
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 const isTestMode = () => String(process.env.TEST_MODE || '').trim().toLowerCase() === 'true';

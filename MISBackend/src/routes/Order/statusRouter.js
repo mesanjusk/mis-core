@@ -53,6 +53,7 @@ router.post("/tasks/bulk-stage", async (req, res) => {
     const result = await bulkMoveOrderStages({
       orderIds: req.body?.orderIds,
       stage: req.body?.stage,
+      user: req.user?.userName || "",
     });
     return res.status(200).json(result);
   } catch (error) {

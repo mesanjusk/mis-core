@@ -101,4 +101,4 @@ const requireCancelPermission = async (req, res, next) => {
   return requirePermission('canDeleteOrders')(req, res, next);
 };
 
-module.exports = { requirePermission, requireCancelPermission };
+module.exports = { loadPermissions, requirePermission, requireCancelPermission };

@@ -21,7 +21,7 @@ import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
 import QrCodeScannerRoundedIcon from '@mui/icons-material/QrCodeScannerRounded';
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded';
 import PropTypes from 'prop-types';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { FullscreenAddFormLayout, compactCardSx, compactFieldSx } from '../Components/ui';
 import { fetchCustomers } from '../services/customerService';
 import { addTransaction } from '../services/transactionService';
@@ -353,7 +353,6 @@ export default function UpiPayment({ onClose }) {
 
   return (
     <>
-      <Toaster position="top-center" reverseOrder={false} />
 
       <Dialog open={resumeDialogOpen} onClose={() => setResumeDialogOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>Did the UPI payment complete?</DialogTitle>

@@ -2,8 +2,8 @@
 //
 // The website keeps its cart orders in this same database (web_cart_orders).
 // Once a minute:
-//   1. each new one becomes an MIS order, made by the same function as the New
-//      Order screen, and is marked with the MIS order number;
+//   1. each new one becomes an MIS enquiry (E-12), made by the same function as
+//      the New Order screen. Staff convert it, which gives it an order number;
 //   2. news from the customer (proof approved, note…) is copied to the MIS order;
 //   3. the MIS stage and total are written back, so the customer's order page
 //      follows the work without anyone updating the website.
@@ -22,6 +22,7 @@ const { DESIGN_FIELDS, activeOptions, designOf, loadWeddingParent } = require(".
 const { buildCustomerPhoneQuery } = require("./whatsappIdentityService");
 const { listCards } = require("../utils/weddingCardItems");
 const { moneyOf, orderBody, orderLine, websiteInfo, websiteStage } = require("../utils/websiteOrder");
+const { orderLabel } = require("../utils/orderNumbers");
 const logger = require("../utils/logger");
 
 const COLLECTION = "web_cart_orders";
@@ -77,7 +78,7 @@ async function linesFor(order) {
   });
 }
 
-const linkOf = (o) => ({ "mis.orderUuid": o.Order_uuid, "mis.orderNumber": o.Order_Number, "mis.stage": o.stage, "mis.linkedAt": new Date() });
+const linkOf = (o) => ({ "mis.orderUuid": o.Order_uuid, "mis.orderNumber": orderLabel(o), "mis.stage": o.stage, "mis.linkedAt": new Date() });
 
 /** Makes the MIS order for one website order. Returns its number, or null when another run has it. */
 async function importOne(orderUuid, now = new Date()) {
@@ -86,7 +87,7 @@ async function importOne(orderUuid, now = new Date()) {
     { $set: { "mis.claimedAt": now } }, { returnDocument: "after", includeResultMetadata: false },
   );
   if (!claimed) return null;
-  let made = await Orders.findOne({ "website.orderUuid": orderUuid }).select("Order_uuid Order_Number stage").lean();
+  let made = await Orders.findOne({ "website.orderUuid": orderUuid }).select("Order_uuid Order_Number Enquiry_Number stage").lean();
   if (!made) {
     const customer = await customerFor({ name: claimed.customer?.name, mobile: claimed.customer?.mobile });
     const body = orderBody(claimed, { customerUuid: customer.Customer_uuid, items: await linesFor(claimed) });
@@ -96,7 +97,7 @@ async function importOne(orderUuid, now = new Date()) {
     made = data.result;
   }
   await cart().updateOne({ orderUuid }, { $set: linkOf(made) });
-  return made.Order_Number;
+  return orderLabel(made);
 }
 
 async function importNew() {
@@ -121,7 +122,7 @@ async function syncLinked(now = new Date()) {
     .project({ "lines.print": 0, "lines.options": 0, idempotencyKey: 0, guestKey: 0 }).sort({ createdAt: -1 }).limit(500).toArray();
   if (!linked.length) return 0;
   const orders = await Orders.find({ Order_uuid: { $in: linked.map((o) => o.mis.orderUuid) } })
-    .select("Order_uuid Order_Number Customer_uuid stage Items.Amount extraCharges billStatus manualBillStatus website").lean();
+    .select("Order_uuid Order_Number Enquiry_Number Customer_uuid stage Items.Amount extraCharges billStatus manualBillStatus website").lean();
   const byUuid = new Map(orders.map((o) => [o.Order_uuid, o]));
   let changed = 0;
   for (const web of linked) {
@@ -136,12 +137,12 @@ async function syncLinked(now = new Date()) {
       await Orders.updateOne({ _id: order._id }, { $set: set });
     }
     const { amount, paid } = moneyOf(order), stage = websiteStage(order.stage);
-    const moved = order.stage !== web.mis.stage;
-    if (!moved && web.mis.amount === amount && web.mis.paid === paid) continue;
+    const moved = order.stage !== web.mis.stage, number = orderLabel(order);
+    if (!moved && web.mis.orderNumber === number && web.mis.amount === amount && web.mis.paid === paid) continue;
     changed += 1;
     // `updatedAt` stays: it marks what the customer or website staff changed.
     await cart().updateOne({ orderUuid: web.orderUuid }, {
-      $set: { "mis.stage": order.stage, "mis.amount": amount, "mis.paid": paid, "mis.syncedAt": now, ...(moved && stage !== web.stage ? { stage, stageUpdatedAt: now } : {}) },
+      $set: { "mis.stage": order.stage, "mis.orderNumber": number, "mis.amount": amount, "mis.paid": paid, "mis.syncedAt": now, ...(moved && stage !== web.stage ? { stage, stageUpdatedAt: now } : {}) },
       ...(moved && stage !== web.stage ? { $push: { stageHistory: { $each: [{ stage, note: "", by: "MIS", at: now }], $slice: -200 } } } : {}),
     });
   }

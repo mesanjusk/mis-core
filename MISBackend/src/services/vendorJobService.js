@@ -315,7 +315,7 @@ async function upsertVendorJob(input = {}) {
  */
 async function deleteStaleVendorJobs(orderUuid, touchedJobIds = []) {
   if (!orderUuid) return;
-  const existingJobs = await ProductionJob.find({ "linkedOrders.orderUuid": orderUuid }).lean();
+  const existingJobs = await ProductionJob.find({ "linkedOrders.orderUuid": orderUuid, order_key: { $in: ["", null] } }).lean();
   const touchedSet = new Set(touchedJobIds.map(String));
   const staleJobs = existingJobs.filter((job) => !touchedSet.has(String(job._id)));
   if (!staleJobs.length) return;

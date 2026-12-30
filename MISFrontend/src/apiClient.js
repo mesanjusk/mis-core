@@ -1,4 +1,5 @@
 import axios from "axios";
+import toast from "react-hot-toast";
 import { getStoredToken, clearStoredToken } from "./utils/authStorage";
 import { IS_LOCALHOST, SERVER_URL } from "./utils/serverAddress";
 
@@ -131,8 +132,22 @@ client.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+// An admin's edit that waits for the super admin. It is not saved, so the page
+// must not treat it as saved: it gets an error with the reason, and this message
+// takes the place of the page's own "failed" one.
+const waitForApproval = (response) => {
+  const message = response.data.message;
+  setTimeout(() => { toast.dismiss(); toast(message, { id: 'approval', icon: '⏳', duration: 6000 }); }, 120);
+  const error = new Error(message);
+  error.response = response;
+  error.config = response.config;
+  return Promise.reject(error);
+};
+
 client.interceptors.response.use(
   (response) => {
+    if (response.status === 202 && response.data?.pendingApproval) return waitForApproval(response);
+
     const config = response?.config || {};
     const method = String(config.method || "get").toLowerCase();
 

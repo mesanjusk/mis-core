@@ -128,7 +128,7 @@ function driveFileRef(fileId, fileName) {
 
 /** Get the next order number using the shared counter. */
 async function nextOrderNumber() {
-  const lastOrder = await Orders.findOne({}, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
+  const lastOrder = await Orders.findOne({ Order_Number: { $gt: 0 } }, { Order_Number: 1 }).sort({ Order_Number: -1 }).lean();
   const seed = Number(lastOrder?.Order_Number || 0);
   await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: seed } }, { upsert: true });
   const updated = await Counter.findByIdAndUpdate(

@@ -5,6 +5,7 @@ const Users = require('../repositories/users');
 const Usertasks = require('../repositories/usertask');
 const Customers = require('../repositories/customer');
 const { getPendingOrdersForUser } = require('../services/orderTaskService');
+const { isEnquiry, orderLabel } = require('../utils/orderNumbers');
 const logger = require('../utils/logger');
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
@@ -65,7 +66,7 @@ const buildOrderTaskRow = (order, userName = '') => {
   return {
     id: String(order?._id || order?.Order_uuid || order?.Order_Number || ''),
     source: 'order',
-    title: `Order #${order?.Order_Number || '-'}`,
+    title: isEnquiry(order) ? `Enquiry ${orderLabel(order)}` : `Order #${order?.Order_Number || '-'}`,
     subtitle: order?.Customer_name || order?.customerName || '',
     taskName: latestStatusTask?.Task || order?.stage || 'Design',
     assignedTo:
@@ -77,7 +78,7 @@ const buildOrderTaskRow = (order, userName = '') => {
     status: latestStatusTask?.Task || order?.stage || 'pending',
     dueDate: normalizedDueDate,
     overdue: Boolean(normalizedDueDate && normalizedDueDate.getTime() < Date.now()),
-    orderNumber: order?.Order_Number || null,
+    orderNumber: orderLabel(order),
     remark: order?.Remark || order?.orderNote || '',
     raw: order,
   };
@@ -175,8 +176,8 @@ const getDashboardSummary = async (req, res) => {
         Orders.aggregate([
           {
             $facet: {
-              todayOrders: [{ $match: { createdAt: { $gte: from, $lte: to } } }, { $count: 'count' }],
-              pendingOrders: [{ $match: { stage: { $nin: ['delivered', 'paid'] } } }, { $count: 'count' }],
+              todayOrders: [{ $match: { Order_Number: { $gt: 0 }, createdAt: { $gte: from, $lte: to } } }, { $count: 'count' }],
+              pendingOrders: [{ $match: { Order_Number: { $gt: 0 }, stage: { $nin: ['delivered', 'paid', 'lost', 'cancelled'] } } }, { $count: 'count' }],
             },
           },
         ]),
@@ -185,7 +186,7 @@ const getDashboardSummary = async (req, res) => {
           { $group: { _id: null, revenue: { $sum: { $ifNull: ['$Total_Debit', 0] } } } },
         ]),
         Orders.aggregate([
-          { $match: { billStatus: { $ne: 'paid' } } },
+          { $match: { Order_Number: { $gt: 0 }, billStatus: { $ne: 'paid' } } },
           { $group: { _id: null, pendingPayments: { $sum: { $ifNull: ['$Amount', 0] } } } },
         ]),
         Attendance.aggregate([
@@ -208,8 +209,8 @@ const getDashboardSummary = async (req, res) => {
         // Enquiry count needs only today's stage/status, not every full order
         // since the beginning of the business.
         Orders.find(
-          { createdAt: { $gte: from, $lte: to } },
-          { createdAt: 1, Status: 1, stage: 1 },
+          { $or: [{ enquiryDate: { $gte: from, $lte: to } }, { createdAt: { $gte: from, $lte: to } }] },
+          { createdAt: 1, enquiryDate: 1, Status: 1, stage: 1 },
         ).lean(),
       ]);
 
@@ -221,6 +222,7 @@ const getDashboardSummary = async (req, res) => {
     const todayDelivery = Number(todayDeliveredCount || 0);
 
     const todayEnquiry = (allOrders || []).filter((order) => {
+      if (order?.enquiryDate) return order.enquiryDate >= from && order.enquiryDate <= to;
       const createdAt = normalizeDateValue(order?.createdAt);
       if (!createdAt || createdAt < from || createdAt > to) return false;
       return isEnquiryLike(order);
