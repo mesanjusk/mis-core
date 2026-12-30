@@ -259,7 +259,7 @@ router.get('/resolve', requireAuth, async (req, res) => {
     if (!settings.networkShareRoot) {
       return res.status(409).json({
         success: false,
-        message: 'Network file share is not configured in Admin → Network Files.',
+        message: 'Network file share is not configured in Advance → Network Files.',
         result: { settings },
       });
     }

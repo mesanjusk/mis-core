@@ -29,152 +29,168 @@ import { ACCOUNT_ROLES, ADMIN_ROLES, OFFICE_ROLES } from './roles';
  * Each page has one entry. The home tabs are listed under Home by the sidebar;
  * add forms open from their report, and the groups, ledger accounts and
  * payment modes from Master Lists.
+ *
+ * The group labels are permission keys: `permissions.sidebarGroups` stores a
+ * list of them per user (Advance → User Permissions). Renaming one, or moving a
+ * page to another group, changes what people can see. Where a page shows in the
+ * sidebar is set in PRIMARY_NAV below, and changes nobody's access.
  */
 export const SIDEBAR_GROUPS = [
   {
     label: 'Overview',
     items: [
-      { label: 'Dashboard', path: ROUTES.HOME, icon: <DashboardRoundedIcon fontSize="small" />, roles: ['all'], section: 'home' },
+      { label: 'Dashboard', path: ROUTES.HOME, icon: <DashboardRoundedIcon fontSize="small" />, roles: ['all'] },
     ],
   },
   {
     label: 'Attendance Report',
     items: [
-      { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
     ],
   },
   {
     label: 'Orders Reports',
     items: [
-      { label: 'Purchase Orders', path: ROUTES.PURCHASE_ORDERS, icon: <RequestQuoteRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Post-Print Jobs', path: ROUTES.POST_PRINTING_JOBS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: OFFICE_ROLES, section: 'production' },
-      { label: 'Vendors / Freelancers', path: ROUTES.VENDORS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Deliveries', path: ROUTES.REPORTS_DELIVERY, icon: <LocalShippingRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff'], section: 'orders' },
-      { label: 'Invoices', path: ROUTES.INVOICES_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff', 'Accounts'], section: 'orders' },
-      { label: 'Bills Report', path: ROUTES.REPORTS_BILLS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
+      { label: 'Purchase Orders', path: ROUTES.PURCHASE_ORDERS, icon: <RequestQuoteRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Post-Print Jobs', path: ROUTES.POST_PRINTING_JOBS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: OFFICE_ROLES },
+      { label: 'Vendors / Freelancers', path: ROUTES.VENDORS, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Deliveries', path: ROUTES.REPORTS_DELIVERY, icon: <LocalShippingRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff'] },
+      { label: 'Invoices', path: ROUTES.INVOICES_LIST, icon: <ReceiptLongRoundedIcon fontSize="small" />, roles: ['Admin', 'Owner', 'OfficeStaff', 'Accounts'] },
+      { label: 'Bills Report', path: ROUTES.REPORTS_BILLS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
     ],
   },
   {
     label: 'Accounts & UPI',
     items: [
-      { label: 'Opening Balance', path: ROUTES.OPENING_BALANCE, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'OB Upload (CSV)', path: ROUTES.OPENING_BALANCE_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Bank Reconciliation', path: ROUTES.BANK_RECONCILIATION, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
+      { label: 'Opening Balance', path: ROUTES.OPENING_BALANCE, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'OB Upload (CSV)', path: ROUTES.OPENING_BALANCE_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Bank Reconciliation', path: ROUTES.BANK_RECONCILIATION, icon: <AccountBalanceRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
     ],
   },
   {
     label: 'Account Reports',
     items: [
-      { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <QrCodeScannerRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Record Expense', path: ROUTES.ADD_PAYABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Record Income', path: ROUTES.ADD_RECEIVABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Trial Balance', path: ROUTES.TRIAL_BALANCE, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
-      { label: 'Ledger', path: ROUTES.LEDGER, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
+      { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <QrCodeScannerRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Record Expense', path: ROUTES.ADD_PAYABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Record Income', path: ROUTES.ADD_RECEIVABLE, icon: <PaymentsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Trial Balance', path: ROUTES.TRIAL_BALANCE, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
+      { label: 'Ledger', path: ROUTES.LEDGER, icon: <MenuBookRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
     ],
   },
   {
     label: 'Collection Reports',
     items: [
-      { label: 'Aging Report', path: ROUTES.AGING_REPORT, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES, section: 'money' },
+      { label: 'Aging Report', path: ROUTES.AGING_REPORT, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ACCOUNT_ROLES },
     ],
   },
   {
     label: 'Dashboard Reports',
     items: [
-      // Profit and the item/order/vendor/employee splits, under Admin in the
-      // sidebar. Margins and per-person figures, so Admin and Owner only;
+      // Profit and the item/order/vendor/employee splits.
+      // Margins and per-person figures, so Admin and Owner only;
       // the page checks again for itself and the API enforces it regardless.
-      { label: 'Business Reports', path: ROUTES.REPORTS_BUSINESS, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Customers Report', path: ROUTES.REPORTS_CUSTOMERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'orders' },
-      { label: 'Items Report', path: ROUTES.REPORTS_ITEMS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
+      { label: 'Business Reports', path: ROUTES.REPORTS_BUSINESS, icon: <InsightsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Customers Report', path: ROUTES.REPORTS_CUSTOMERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Items Report', path: ROUTES.REPORTS_ITEMS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       // Photos, designs, add-ons and website details are part of the item (Add Item, Items Report).
-      { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'production' },
-      { label: 'Excel Upload', path: ROUTES.EXCEL_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      { label: 'Rate Card Master', path: ROUTES.RATE_CARD_MASTER, icon: <CalculateRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Excel Upload', path: ROUTES.EXCEL_UPLOAD, icon: <UploadFileRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
     ],
   },
   {
     label: 'WhatsApp',
     items: [
-      { label: 'WhatsApp Cloud', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" />, roles: ['all'], section: 'communicate' },
+      { label: 'WhatsApp Cloud', path: ROUTES.WHATSAPP, icon: <ChatRoundedIcon fontSize="small" />, roles: ['all'] },
     ],
   },
   {
     label: 'Admin',
     items: [
-      { label: 'Master Lists', path: ROUTES.MASTER_LISTS, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Business Profile', path: ROUTES.ADMIN_BUSINESS_PROFILE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Network Files', path: ROUTES.ADMIN_NETWORK_FILES, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      { label: 'Master Lists', path: ROUTES.MASTER_LISTS, icon: <Inventory2RoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Business Profile', path: ROUTES.ADMIN_BUSINESS_PROFILE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Network Files', path: ROUTES.ADMIN_NETWORK_FILES, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       // Not gated on the gmail module: this is where Gmail gets connected.
-      { label: 'Gmail Accounts', path: ROUTES.GMAIL_ACCOUNTS, icon: <AlternateEmailRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Approvals', path: ROUTES.APPROVALS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Test and go live', path: ROUTES.GO_LIVE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'User Permissions', path: ROUTES.ADMIN_USER_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
-      { label: 'Group Permissions', path: ROUTES.ADMIN_GROUP_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES, section: 'admin' },
+      { label: 'Gmail Accounts', path: ROUTES.GMAIL_ACCOUNTS, icon: <AlternateEmailRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Approvals', path: ROUTES.APPROVALS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Test and go live', path: ROUTES.GO_LIVE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'User Permissions', path: ROUTES.ADMIN_USER_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Group Permissions', path: ROUTES.ADMIN_GROUP_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
     ],
   },
 ];
 
 /**
- * The primary navigation: six headings, over the same groups and routes.
+ * The sidebar: its headings, and the pages under each in the order shown.
  *
- * This is a regrouping of menu entries, not a change to what any of them does.
- * Every `section` above points at one of these; no route moved, no component
- * changed, and every old URL still resolves.
- *
- * Why sections rather than renamed groups: a group's `label` is a permission
- * key. `permissions.sidebarGroups` stores an allowlist of these labels per
- * user, and Admin → User Permissions writes them. Renaming a group would
- * silently invalidate every stored allowlist and change what people can see.
- * So the group labels stay exactly as they were — they now render as
- * sub-headings inside a heading — and `section` is additive metadata.
- *
- * `legacy` carries the dropdown names this heading replaces, so a user who had
- * hidden "Accounts" still has "Money" hidden rather than having their
- * preference silently reset.
+ * `showGroups` prints the group labels as small headings, for a long list.
  */
 export const PRIMARY_NAV = [
   {
     label: 'Home',
     section: 'home',
-    // A direct link, not a dropdown: there is one destination behind it.
+    // Opens Home itself; the sidebar lists the home tabs before these pages.
     directPath: ROUTES.HOME,
-    legacy: [],
+    pages: [ROUTES.HOME, ROUTES.APPROVALS, ROUTES.WHATSAPP],
   },
   {
-    label: 'Orders',
-    section: 'orders',
-    legacy: ['Orders'],
+    label: 'Reports',
+    section: 'reports',
+    showGroups: true,
+    pages: [
+      ROUTES.ATTENDANCE_REPORT, ROUTES.REPORTS_USERS, ROUTES.REPORTS_TEAM,
+      ROUTES.PURCHASE_ORDERS, ROUTES.POST_PRINTING_JOBS, ROUTES.REPORTS_DELIVERY, ROUTES.INVOICES_LIST, ROUTES.REPORTS_BILLS,
+      ROUTES.DAY_BOOK, ROUTES.BANK_RECONCILIATION,
+      ROUTES.UPI_PAYMENT, ROUTES.ADD_PAYABLE, ROUTES.ADD_RECEIVABLE, ROUTES.TRIAL_BALANCE, ROUTES.LEDGER,
+      ROUTES.AGING_REPORT,
+      ROUTES.REPORTS_BUSINESS, ROUTES.REPORTS_CUSTOMERS, ROUTES.REPORTS_ITEMS,
+    ],
   },
   {
-    label: 'Production',
-    section: 'production',
-    legacy: [],
+    label: 'Master',
+    section: 'master',
+    pages: [ROUTES.MASTER_LISTS, ROUTES.RATE_CARD_MASTER, ROUTES.VENDORS, ROUTES.OPENING_BALANCE, ROUTES.OPENING_BALANCE_UPLOAD],
   },
   {
-    label: 'Money',
-    section: 'money',
-    legacy: ['Accounts'],
-  },
-  {
-    label: 'Communicate',
-    section: 'communicate',
-    legacy: ['WhatsApp', 'Social', 'Call Logs'],
+    label: 'Advance',
+    section: 'advance',
+    pages: [ROUTES.ADMIN_API, ROUTES.GMAIL_ACCOUNTS, ROUTES.ADMIN_NETWORK_FILES, ROUTES.ADMIN_USER_PERMISSIONS, ROUTES.EXCEL_UPLOAD],
   },
   {
     label: 'Admin',
     section: 'admin',
-    legacy: ['Admin', 'Reports', 'Operations'],
+    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
   },
 ];
 
-/** Every menu item carrying a given section, with its group label attached. */
+/**
+ * Headings the sidebar had before, with the pages under them. Someone may have
+ * hidden one of these; its pages stay hidden until it is switched on again.
+ */
+export const OLD_HEADINGS = (() => {
+  const orders = [ROUTES.REPORTS_DELIVERY, ROUTES.INVOICES_LIST, ROUTES.REPORTS_CUSTOMERS];
+  const money = [
+    ROUTES.REPORTS_BILLS, ROUTES.OPENING_BALANCE, ROUTES.OPENING_BALANCE_UPLOAD, ROUTES.DAY_BOOK, ROUTES.BANK_RECONCILIATION,
+    ROUTES.UPI_PAYMENT, ROUTES.ADD_PAYABLE, ROUTES.ADD_RECEIVABLE, ROUTES.TRIAL_BALANCE, ROUTES.LEDGER, ROUTES.AGING_REPORT,
+  ];
+  const production = [ROUTES.PURCHASE_ORDERS, ROUTES.POST_PRINTING_JOBS, ROUTES.VENDORS, ROUTES.REPORTS_ITEMS, ROUTES.RATE_CARD_MASTER];
+  return { Orders: orders, Production: production, Money: money, Accounts: money, Communicate: [ROUTES.WHATSAPP], WhatsApp: [ROUTES.WHATSAPP] };
+})();
+
+/** The headings a person can switch on or off: today's, and any older one still hidden. */
+export const headingChoices = (hidden = []) => [
+  ...PRIMARY_NAV.map((entry) => entry.label),
+  ...Object.keys(OLD_HEADINGS).filter((label) => hidden.includes(label)),
+];
+
+const ALL_ITEMS = SIDEBAR_GROUPS.flatMap((group) => group.items.map((item) => ({ ...item, groupLabel: group.label })));
+
+/** The menu entry of a page, with its group label attached. */
+export const itemForPath = (path) => ALL_ITEMS.find((item) => item.path === path);
+
+/** Every menu item under a heading, in the order shown. */
 export const itemsForSection = (section) =>
-  SIDEBAR_GROUPS.flatMap((group) =>
-    group.items
-      .filter((item) => item.section === section)
-      .map((item) => ({ ...item, groupLabel: group.label }))
-  );
+  (PRIMARY_NAV.find((entry) => entry.section === section)?.pages || []).map(itemForPath);

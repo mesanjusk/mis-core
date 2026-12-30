@@ -297,7 +297,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   );
 }
 
-// Shares the same Admin → Network Files resolver and Windows misfile://
+// Shares the same Advance → Network Files resolver and Windows misfile://
 // opener used by Orders. Opens the selected Drive file's containing folder.
 export function FileLocalFolderButton({ file }) {
   const [opening, setOpening] = useState(false);
@@ -315,8 +315,8 @@ export function FileLocalFolderButton({ file }) {
       const target = getWorkflowLocalFolderPath(data.result);
       if (!target) {
         throw new Error(data?.result?.driveLookupFailed
-          ? 'Drive folder could not be resolved. Check the Drive connection in Admin → Network Files.'
-          : 'A mapped local folder was not found. Check Admin → Network Files share root and Drive anchor.');
+          ? 'Drive folder could not be resolved. Check the Drive connection in Advance → Network Files.'
+          : 'A mapped local folder was not found. Check Advance → Network Files share root and Drive anchor.');
       }
       await copyPathToClipboard(target); // Fallback if the Windows protocol handler is not installed.
       if (!launchMisFileUrl(target, { select: false })) throw new Error('Could not open the local folder.');

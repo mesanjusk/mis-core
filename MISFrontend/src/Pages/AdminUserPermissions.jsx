@@ -13,9 +13,7 @@ import WidgetsRoundedIcon from '@mui/icons-material/WidgetsRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import toast from 'react-hot-toast';
 import axios from '../apiClient';
-import { PRIMARY_NAV, SIDEBAR_GROUPS } from '../constants/sidebarMenu';
-
-const TOP_NAV_ITEMS = PRIMARY_NAV.map((entry) => entry.label);
+import { SIDEBAR_GROUPS, headingChoices } from '../constants/sidebarMenu';
 
 const DEFAULT_PERMISSIONS = {
   sidebarGroups: [],
@@ -296,7 +294,7 @@ function UserPermissionPanel({ user, onSaved }) {
       {tab === 3 && (
         <Box>
           <Stack spacing={1}>
-            {TOP_NAV_ITEMS.map((label) => {
+            {headingChoices(perms.topNavHidden || []).map((label) => {
               const isHidden = (perms.topNavHidden || []).includes(label);
               return (
                 <Paper

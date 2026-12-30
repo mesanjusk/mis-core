@@ -633,7 +633,7 @@ MessagesPanel.propTypes = {
   search: PropTypes.string,
   // Data source for the inbox. Defaults to the direct WhatsApp Cloud service;
   // Home → Inbox passes the SanjuSK-backed service so it reads and sends
-  // through the account configured under Admin → API.
+  // through the account configured under Advance → WhatsApp API.
   service: PropTypes.shape({
     getMessages: PropTypes.func.isRequired,
     sendTextMessage: PropTypes.func.isRequired,

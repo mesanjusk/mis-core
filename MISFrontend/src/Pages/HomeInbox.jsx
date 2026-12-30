@@ -29,7 +29,7 @@ export default function HomeInbox({ search }) {
     const refreshConnectionStatus = async () => {
       try {
         // The Inbox account is the SanjuSK WhatsApp account configured under
-        // Admin → API — never the direct-Meta account. A valid status payload
+        // Advance → WhatsApp API — never the direct-Meta account. A valid status payload
         // (a phone number id / display number) means that account is live.
         const res = await fetchSanjuskInboxStatus();
         const data = res?.data?.data || res?.data || {};
@@ -46,7 +46,7 @@ export default function HomeInbox({ search }) {
         // 409 = no SanjuSK key saved yet: tell the admin where to set it up.
         const notConfigured = err?.response?.status === 409;
         setConnectionState(notConfigured ? 'disconnected' : 'error');
-        setConnectionStatus(notConfigured ? 'Not configured (Admin → API)' : 'Unavailable');
+        setConnectionStatus(notConfigured ? 'Not configured (Advance → WhatsApp API)' : 'Unavailable');
       }
     };
 

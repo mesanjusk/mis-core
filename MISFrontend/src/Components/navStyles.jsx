@@ -1,8 +1,7 @@
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
-import PrecisionManufacturingRoundedIcon from '@mui/icons-material/PrecisionManufacturingRounded';
-import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
-import ForumRoundedIcon from '@mui/icons-material/ForumRounded';
+import SummarizeRoundedIcon from '@mui/icons-material/SummarizeRounded';
+import Inventory2RoundedIcon from '@mui/icons-material/Inventory2Rounded';
+import TuneRoundedIcon from '@mui/icons-material/TuneRounded';
 import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 
 /** Shared by the sidebar and the top bar. */
@@ -10,10 +9,9 @@ export const NAVBAR_HEIGHT = 56;
 
 export const SECTION_ICONS = {
   home: <HomeRoundedIcon fontSize="small" />,
-  orders: <ReceiptLongRoundedIcon fontSize="small" />,
-  production: <PrecisionManufacturingRoundedIcon fontSize="small" />,
-  money: <PaymentsRoundedIcon fontSize="small" />,
-  communicate: <ForumRoundedIcon fontSize="small" />,
+  reports: <SummarizeRoundedIcon fontSize="small" />,
+  master: <Inventory2RoundedIcon fontSize="small" />,
+  advance: <TuneRoundedIcon fontSize="small" />,
   admin: <AdminPanelSettingsRoundedIcon fontSize="small" />,
 };
 

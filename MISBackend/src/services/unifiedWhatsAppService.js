@@ -146,7 +146,7 @@ async function sendWhatsAppText({ to, body, source = '', force = false }) {
   // (meta.sanjusk.in). Direct Meta sending remains retired.
   if (!(await sanjusk.isConfigured())) {
     throw new Error(
-      'WhatsApp sending is not configured: save a SanjuSK API key under Admin → API.'
+      'WhatsApp sending is not configured: save a SanjuSK API key under Advance → WhatsApp API.'
     );
   }
 

@@ -85,7 +85,7 @@ router.get('/messages', requireAuth, getMessages);
 
 // ---------- SanjuSK inbox ----------
 // The Home → Inbox tab reads its WhatsApp account, conversations and send path
-// from the SanjuSK API configured under Admin → API — never the direct-Meta
+// from the SanjuSK API configured under Advance → WhatsApp API — never the direct-Meta
 // account. These are separate from the admin-only /api/sanjusk/* config routes:
 // they expose no credential and are usable by any authenticated staff member,
 // exactly like the existing /messages and /send-text routes.

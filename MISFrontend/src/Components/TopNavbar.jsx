@@ -59,7 +59,7 @@ function flattenMenu(sections) {
     for (const item of section.items) {
       if (seen.has(item.path)) continue;
       seen.add(item.path);
-      out.push({ ...item, trail: `${section.label} › ${item.groupLabel}` });
+      out.push({ ...item, trail: section.showGroups ? `${section.label} › ${item.groupLabel}` : section.label });
     }
   }
   return out;
@@ -171,7 +171,7 @@ const OTHER_PAGES = [
   { path: '/customers', label: 'Customer' },
 ];
 
-/** Where the current page sits, e.g. "Money" and "Ledger". */
+/** Where the current page sits, e.g. "Reports" and "Ledger". */
 export function currentPageTitle(sections, pathname, homeTab) {
   if (pathname === ROUTES.HOME) return { section: 'Home', label: homeTab || 'Home' };
   const current = findCurrentItem(sections, pathname);

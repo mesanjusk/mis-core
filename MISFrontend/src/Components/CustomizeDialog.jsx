@@ -18,14 +18,12 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { SIDEBAR_GROUPS } from '../constants/sidebarMenu.jsx';
+import { SIDEBAR_GROUPS, headingChoices } from '../constants/sidebarMenu.jsx';
 import { useNavCustomize } from '../hooks/useNavCustomize';
 import { useAuth } from '../context/AuthContext';
 import { fetchMobileVisibilitySettings, saveMobileVisibilitySettings } from '../services/mobileVisibilityService';
 import { fetchCustomerGroups, fetchCustomers } from '../services/customerService';
 import axios from '../apiClient.js';
-
-const TOP_NAV_ITEMS = ['Orders', 'Accounts', 'Reports', 'WhatsApp', 'Admin'];
 
 const DEFAULT_MOBILE_SETTINGS = {
   defaultHidden: true,
@@ -148,7 +146,7 @@ export default function CustomizeDialog({ open, onClose }) {
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
               Choose which headings appear in the left sidebar.
             </Typography>
-            {TOP_NAV_ITEMS.map((label) => (
+            {headingChoices([...(prefs.topNavHidden || []), ...(draft.topNavHidden || [])]).map((label) => (
               <FormControlLabel
                 key={label}
                 control={<Switch size="small" checked={!(draft.topNavHidden || []).includes(label)} onChange={() => toggleTopNav(label)} />}

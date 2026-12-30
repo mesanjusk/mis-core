@@ -188,7 +188,7 @@ const resolveCredentials = async ({ requireEnabled = true } = {}) => {
   const config = await loadRawConfig();
 
   if (!config.apiKeyEncrypted) {
-    throw new AppError('No SanjuSK API key is saved. Add one under Admin → API.', 409);
+    throw new AppError('No SanjuSK API key is saved. Add one under Advance → WhatsApp API.', 409);
   }
   if (requireEnabled && !config.enabled) {
     throw new AppError('The SanjuSK integration is turned off.', 409);
@@ -202,7 +202,7 @@ const resolveCredentials = async ({ requireEnabled = true } = {}) => {
     // This is configuration state, not a server crash. Returning 409 also
     // prevents monitoring/UI from reporting it as an unexplained 500.
     throw new AppError(
-      'The saved SanjuSK API key was encrypted with an older server key. Re-enter the API key under Admin → API.',
+      'The saved SanjuSK API key was encrypted with an older server key. Re-enter the API key under Advance → WhatsApp API.',
       409
     );
   }
@@ -311,7 +311,7 @@ const isConfigured = async () => {
 };
 
 /**
- * The inbound webhook signing secret saved from Admin → API, or '' if none is
+ * The inbound webhook signing secret saved from Advance → WhatsApp API, or '' if none is
  * stored/usable. The webhook verifier can then fall back to the env secret.
  */
 const getWebhookSecret = async () => {

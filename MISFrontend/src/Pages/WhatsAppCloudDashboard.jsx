@@ -35,7 +35,7 @@ const navItems = [
   { key: 'settings',         label: 'Settings' },
 ];
 
-// The chats of the SanjuSK account (Admin → WhatsApp API); Chats are the direct Meta account's.
+// The chats of the SanjuSK account (Advance → WhatsApp API); Chats are the direct Meta account's.
 const sanjuskNavItem = { key: 'sanjusk', label: 'SanjuSK Chats' };
 
 const adminNavItems = [

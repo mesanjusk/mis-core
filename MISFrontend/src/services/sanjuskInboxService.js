@@ -7,7 +7,7 @@ import { uploadToCloudinary } from './whatsappCloudService';
 
 /**
  * A drop-in data source for MessagesPanel that is backed entirely by the
- * SanjuSK WhatsApp API configured under Admin → API — never the direct-Meta
+ * SanjuSK WhatsApp API configured under Advance → WhatsApp API — never the direct-Meta
  * account. It matches the shape MessagesPanel already expects from
  * whatsappCloudService (getMessages / sendTextMessage / sendMediaMessage), so
  * the same web-style inbox UI works unchanged against SanjuSK.
