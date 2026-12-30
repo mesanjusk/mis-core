@@ -7,6 +7,14 @@
 > the parts about the website's settings and about switching the servers still apply.
 > The old MIS stays available for old records.
 
+## Testing and going live
+
+Admin > Test and go live does both. While testing, the new MIS has its own database, uses
+only Google Drive folders it made itself, and sends WhatsApp only to the test numbers.
+**Remove test data and go live** clears what was entered, starts all numbers from 1 and ends
+test mode; the server restarts for it. `TEST_MODE=true` stays set on the server: it marks
+the new MIS, and the database remembers that it is live.
+
 ## Simplest way: from the trial server
 
 No address leaves Render. On the trial service (`mis-core`, with `TEST_MODE=true`)

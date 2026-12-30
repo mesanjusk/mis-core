@@ -1,6 +1,6 @@
 const express = require("express");
 const router = express.Router();
-const { isTestMode } = require("../utils/testMode");
+const { isNewMis } = require("../utils/testMode");
 const GoogleDriveToken = require("../repositories/googleDriveToken");
 const { requireAuth } = require("../middleware/auth");
 const { requireAdmin } = require("../middleware/authorize");
@@ -193,7 +193,8 @@ router.get("/status", requireAuth, async (req, res) => {
 
     return res.json({
       success: true,
-      testMode: isTestMode(),
+      // The new MIS works without Drive: signing in never waits for it.
+      testMode: isNewMis(),
       ...status,
     });
   } catch (error) {

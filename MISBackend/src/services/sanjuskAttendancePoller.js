@@ -124,6 +124,8 @@ async function pollOnce() {
   running = true;
 
   try {
+    // No WhatsApp key saved yet: nothing to read, and nothing wrong.
+    if (!(await sanjusk.isConfigured())) return 0;
     // Attendance only needs fresh inbound commands. Do not warm the full Inbox
     // history here: walking thousands of old messages can exhaust the provider
     // rate limit before we ever reach a new START/HI message.
