@@ -3,24 +3,19 @@
 @tailwind utilities;
 
 :root {
-  --crm-primary: #26323a;
-  --crm-primary-dark: #141b20;
-  --crm-secondary: #5a666d;
-  --crm-accent: #5d6d77;
-  --crm-bg: #f3f4f5;
-  --crm-bg-soft: #e7eaec;
+  --crm-primary: #2b78b8;
+  --crm-primary-dark: #1f5f96;
+  --crm-secondary: #5b6b7b;
+  --crm-accent: #8cc0e8;
+  --crm-bg: #f5f7fa;
+  --crm-bg-soft: #eaf4fc;
   --crm-surface: #ffffff;
-  --crm-surface-soft: #f3f4f5;
-  --crm-border: #d7dcdf;
+  --crm-surface-soft: #f5f7fa;
+  --crm-border: #e1e7ee;
   --crm-text: #1a2332;
   --crm-muted: #52687a;
   --crm-sidebar: #ffffff;
-  --crm-sidebar-2: #e7eaec;
-  --wa-bg: #efeae2;
-  --wa-panel: #ffffff;
-  --wa-header: #f0f2f5;
-  --wa-green: #25d366;
-  --wa-green-dark: #128c7e;
+  --crm-sidebar-2: #eaf4fc;
   font-family: Inter, 'Segoe UI', Roboto, Arial, sans-serif;
 }
 
@@ -90,14 +85,14 @@ textarea.form-control,
 .form-select:focus {
   outline: none;
   border-color: var(--crm-primary);
-  box-shadow: 0 0 0 4px rgba(38, 50, 58, 0.14);
+  box-shadow: 0 0 0 3px rgba(43, 120, 184, 0.14);
   background-color: #fff;
 }
 
 .btn,
 button.btn {
   border-radius: 12px;
-  font-weight: 800;
+  font-weight: 700;
   min-height: 36px;
 }
 
@@ -113,23 +108,23 @@ table.table,
   border-radius: 16px;
   overflow: hidden;
   font-size: 12.5px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+  box-shadow: none;
 }
 
 .table th,
 .table td,
 table th,
 table td {
-  border-bottom: 1px solid #e8eff5;
+  border-bottom: 1px solid var(--crm-border);
   padding: 8px 10px;
   vertical-align: middle;
 }
 
 .table th,
 table th {
-  background: #f8fafc;
+  background: var(--crm-surface-soft);
   color: var(--crm-muted);
-  font-weight: 850;
+  font-weight: 700;
   white-space: nowrap;
   position: sticky;
   top: 0;
@@ -138,22 +133,21 @@ table th {
 
 .table tbody tr:hover,
 table tbody tr:hover {
-  background: rgba(38, 50, 58, 0.035);
+  background: rgba(43, 120, 184, 0.035);
 }
 
 .card,
 .modal-content {
-  background: linear-gradient(180deg, rgba(255,255,255,0.98), rgba(248,250,252,0.94));
+  background: var(--crm-surface);
   border: 1px solid var(--crm-border);
   border-radius: 18px;
-  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.07);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 .modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(15, 23, 42, 0.55);
-  backdrop-filter: blur(4px);
+  background: rgba(43, 62, 82, 0.32);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -190,7 +184,7 @@ table tbody tr:hover {
 }
 
 .whatsapp-wallpaper {
-  background-color: var(--wa-bg);
+  background-color: var(--crm-bg);
   background-image:
     radial-gradient(rgba(17, 27, 33, 0.045) 1px, transparent 1px),
     radial-gradient(rgba(17, 27, 33, 0.03) 1px, transparent 1px);

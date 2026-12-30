@@ -522,7 +522,7 @@ function BankStmtEntryRow({ entry, onAssign, onConfirm, onReject, ledgerAccounts
     <TableRow
       hover
       sx={{
-        bgcolor: entry.entry_status === 'rejected' ? 'error.50' : '#ede7f6',
+        bgcolor: entry.entry_status === 'rejected' ? 'error.50' : 'grey.100',
         opacity: entry.entry_status === 'rejected' ? 0.5 : 1,
       }}
     >
@@ -622,7 +622,7 @@ function BankStmtEntryRow({ entry, onAssign, onConfirm, onReject, ledgerAccounts
             {entry.account_assigned && (
               <Tooltip title="Confirm & post to ledger">
                 <Button
-                  size="small" variant="contained" color="secondary"
+                  size="small" variant="contained"
                   onClick={() => onConfirm(entry.statement_uuid, entry.entry_uuid)}
                   sx={{ minWidth: 0, px: 1, py: 0.2, fontSize: 11, height: 22 }}
                 >
@@ -663,7 +663,7 @@ function BankStmtSection({ entries, onAssign, onConfirm, onReject, ledgerAccount
         <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2, borderColor: 'secondary.light' }}>
           <Table size="small">
             <TableHead>
-              <TableRow sx={{ bgcolor: '#ede7f6' }}>
+              <TableRow sx={{ bgcolor: 'grey.100' }}>
                 <TableCell sx={{ fontWeight: 700, width: 90 }}>Date</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Description</TableCell>
                 <TableCell align="right" sx={{ fontWeight: 700 }}>Amount</TableCell>
@@ -693,7 +693,7 @@ function BankStmtSection({ entries, onAssign, onConfirm, onReject, ledgerAccount
   return (
     <Paper
       variant="outlined"
-      sx={{ p: 1.25, borderRadius: 2.5, borderColor: 'secondary.main', bgcolor: '#fdf5ff', mb: 2 }}
+      sx={{ p: 1.25, borderRadius: 2.5, borderColor: 'divider', bgcolor: 'background.default', mb: 2 }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
         <Box>

@@ -11,14 +11,14 @@ vi.mock('../context/AuthContext', () => ({
 
 function Bar() {
   const { pathname, search } = useLocation();
-  const { tabs, activeTab, isHome } = useHomeTabsBar();
-  return <><HomeTabsBar tabs={tabs} activeTab={activeTab} isHome={isHome} /><output>{pathname + search}</output></>;
+  const { tabs, activeTab } = useHomeTabsBar();
+  return <><HomeTabsBar tabs={tabs} activeTab={activeTab} /><output>{pathname + search}</output></>;
 }
 const renderAt = (path) => render(<MemoryRouter initialEntries={[path]}><Bar /></MemoryRouter>);
 
 beforeEach(() => sessionStorage.clear());
 
-describe('home tabs in the top navbar', () => {
+describe('home tabs row', () => {
   test('a tab opens from any page and is then highlighted', () => {
     renderAt('/accounts/ledger');
     expect(screen.queryByRole('tab', { selected: true })).toBeNull();

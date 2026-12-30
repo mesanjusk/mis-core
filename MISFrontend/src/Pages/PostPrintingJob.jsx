@@ -26,9 +26,10 @@ import {
 import { fetchPayments } from '../services/paymentService';
 import axios from '../apiClient';
 import { paymentNames } from '../utils/masterLists';
+import { COLORS } from '../theme';
 
-const TONE = '#16a34a';
-const TONE2 = '#15803d';
+const TONE = COLORS.primary;
+const TONE2 = COLORS.primaryDark;
 
 const JOB_TYPES = [
   { value: 'lamination',    label: 'Lamination' },
@@ -85,7 +86,7 @@ function JobSlip({ job, onClose }) {
         .sub { text-align: center; color: #666; margin-bottom: 16px; }
         table { width: 100%; border-collapse: collapse; margin-top: 12px; }
         td, th { border: 1px solid #ccc; padding: 6px 10px; }
-        th { background: #f3e8ff; }
+        th { background: ${COLORS.surface}; }
         .sig { margin-top: 40px; display: flex; justify-content: space-between; }
         .sig div { border-top: 1px solid #333; width: 40%; text-align: center; padding-top: 4px; }
       </style>
@@ -191,7 +192,7 @@ export default function PostPrintingJob() {
   const kpis = useMemo(() => [
     { label: 'Total Jobs', value: jobs.length, tone: TONE },
     { label: 'In Progress', value: jobs.filter((j) => j.status === 'in_progress').length, tone: '#b45309' },
-    { label: 'Completed', value: jobs.filter((j) => j.status === 'completed').length, tone: '#0f766e' },
+    { label: 'Completed', value: jobs.filter((j) => j.status === 'completed').length, tone: COLORS.secondary },
     { label: 'Payable', value: money(payables.reduce((s, v) => s + Number(v.balance || 0), 0)), tone: '#dc2626', isAmount: true },
   ], [jobs, payables]);
 

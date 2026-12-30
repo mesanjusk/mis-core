@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import WorkflowWidget from '../Components/dashboard/WorkflowWidget';
 import { getVisibleHomeTabs, HOME_TAB_PRELOADERS, HOME_TAB_STORAGE_KEY, resolveHomeTab } from './homeTabs';
 
-/** The home tabs' content. The tabs themselves are in the top navbar (HomeTabsBar). */
+/** The home tabs' content. The tabs themselves are in the sidebar, or in HomeTabsBar on phones. */
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();

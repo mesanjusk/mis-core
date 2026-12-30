@@ -237,8 +237,7 @@ const BillCard = React.memo(function BillCard({
       <Box sx={{ p: 0.65, display: "flex", gap: 0.4, alignItems: "center" }}>
         <Button
           size="small"
-          variant="contained"
-          color={paid ? "success" : "warning"}
+          variant={paid ? "outlined" : "contained"}
           startIcon={<ReceiptLongIcon sx={{ fontSize: 15 }} />}
           onClick={(e) => {
             e.stopPropagation();
@@ -1219,8 +1218,7 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
                 <Tooltip title="Export loaded bills as PDF">
                   <Button
                     size="small"
-                    variant="contained"
-                    color="error"
+                    variant="outlined"
                     startIcon={<PictureAsPdfIcon />}
                     onClick={exportPDF}
                     sx={{ borderRadius: 1.5, textTransform: "none", fontWeight: 800 }}

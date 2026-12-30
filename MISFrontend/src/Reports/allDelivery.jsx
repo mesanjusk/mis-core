@@ -859,7 +859,7 @@ export default function AllDelivery() {
               <Stack direction="row" spacing={1}>
                 <Tooltip title="Export as PDF">
                   <Button
-                    variant="contained" color="error" size="small"
+                    variant="outlined" size="small"
                     startIcon={<PictureAsPdfIcon />}
                     onClick={exportPDF}
                     sx={{ borderRadius: 2, textTransform: "none", fontWeight: 800 }}
@@ -955,7 +955,7 @@ export default function AllDelivery() {
               No delivered orders found{selectedDate ? ` for ${fmtDate(selectedDate)}` : ""}.
             </Typography>
           ) : (
-            <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems="flex-start">
+            <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems={{ xs: "stretch", lg: "flex-start" }}>
               {/* ── Section 1: Deliveries (IN) ── */}
               <Paper variant="outlined" sx={{ borderRadius: 3, flex: 1, minWidth: 0 }}>
                 <Stack
@@ -1057,7 +1057,7 @@ export default function AllDelivery() {
                         <Stack direction="row" spacing={0.5}>
                           <Tooltip title="Export ₹99 bills as PDF">
                             <Button
-                              variant="outlined" color="error" size="small"
+                              variant="outlined" size="small"
                               startIcon={<PictureAsPdfIcon />}
                               onClick={exportPDF99}
                               sx={{ borderRadius: 2, textTransform: "none", fontWeight: 700, py: 0.25, fontSize: "0.7rem" }}

@@ -245,7 +245,7 @@ export default function InvoicesList() {
               </Paper>
 
               {/* Share link */}
-              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, bgcolor: '#fff8f8' }}>
+              <Paper variant="outlined" sx={{ p: 1.5, borderRadius: 2, bgcolor: 'background.default' }}>
                 <Typography variant="caption" color="text.secondary" display="block" mb={0.5}>Share Link</Typography>
                 <Typography variant="caption" sx={{ wordBreak: 'break-all', color: 'error.dark' }}>
                   {shareUrl(preview)}
@@ -256,7 +256,7 @@ export default function InvoicesList() {
               <Stack spacing={1}>
                 <Button
                   fullWidth variant="contained" startIcon={<ContentCopyRoundedIcon />}
-                  sx={{ bgcolor: '#1976d2', borderRadius: 2 }}
+                  sx={{ bgcolor: 'primary.main', borderRadius: 2 }}
                   onClick={() => copyLink(preview)}
                 >
                   Copy Link

@@ -470,8 +470,8 @@ export default function UpdateDelivery({
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-        <div className="bg-white p-6 rounded shadow-md w-full max-w-3xl relative">
+      <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] z-[1250] flex items-center justify-center p-2">
+        <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-3xl max-h-[95vh] overflow-y-auto relative">
           <div className="relative mb-4 pr-12">
   <h2 className="text-xl font-bold">
     {mode === "edit" ? `#${order.Order_Number || "—"} — Invoice` : "New Delivery"}

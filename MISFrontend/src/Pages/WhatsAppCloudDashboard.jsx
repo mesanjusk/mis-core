@@ -144,23 +144,23 @@ export default function WhatsAppCloudDashboard() {
             minHeight: 0,
             overflow: 'hidden',
             borderRadius: 1.5,
-            bgcolor: '#111b21',
+            bgcolor: 'background.paper',
           }}
         >
           <Box
             sx={{
               width: 220,
-              borderRight: '1px solid rgba(255,255,255,0.08)',
-              bgcolor: '#111b21',
-              color: '#e9edef',
+              borderRight: '1px solid var(--crm-border)',
+              bgcolor: 'background.paper',
+              color: 'text.primary',
               p: 1.5,
               display: { xs: 'none', md: 'block' },
             }}
           >
-            <Typography variant="subtitle1" fontWeight={700} color="#e9edef">
+            <Typography variant="subtitle1" fontWeight={700} color="text.primary">
               WhatsApp
             </Typography>
-            <Typography variant="caption" color="rgba(233,237,239,0.72)">
+            <Typography variant="caption" color="text.secondary">
               Web-style workspace
             </Typography>
 
@@ -172,7 +172,7 @@ export default function WhatsAppCloudDashboard() {
               sx={{
                 mt: 1.25,
                 '& .MuiTabs-flexContainer': { gap: 0.75 },
-                '& .MuiTabs-indicator': { left: 0, width: 3, borderRadius: 4, bgcolor: '#25d366' },
+                '& .MuiTabs-indicator': { left: 0, width: 3, borderRadius: 4, bgcolor: 'primary.main' },
               }}
             >
               {visibleNavItems.map((item) => (
@@ -192,10 +192,10 @@ export default function WhatsAppCloudDashboard() {
                     py: 0.9,
                     borderRadius: 1.5,
                     minHeight: 38,
-                    color: '#cfd4d8',
+                    color: 'text.secondary',
                     '&.Mui-selected': {
-                      bgcolor: '#202c33',
-                      color: '#25d366',
+                      bgcolor: 'action.selected',
+                      color: 'primary.main',
                     },
                   }}
                 />
@@ -203,7 +203,7 @@ export default function WhatsAppCloudDashboard() {
             </Tabs>
           </Box>
 
-          <Stack sx={{ minWidth: 0, flex: 1, bgcolor: '#f0f2f5' }}>
+          <Stack sx={{ minWidth: 0, flex: 1, bgcolor: 'background.default' }}>
             <FilterToolbar>
               <TextField
                 value={search}
@@ -261,23 +261,23 @@ export default function WhatsAppCloudDashboard() {
                   display: { xs: 'flex', md: 'none' },
                   minHeight: 34,
                   mt: 0.25,
-                  '& .MuiTabs-indicator': { height: 2, borderRadius: 2, bgcolor: '#25d366' },
+                  '& .MuiTabs-indicator': { height: 2, borderRadius: 2, bgcolor: 'primary.main' },
                   '& .MuiTab-root': {
                     minHeight: 34,
                     px: 1.25,
                     py: 0.5,
                     minWidth: 'fit-content',
                     borderRadius: 999,
-                    border: '1px solid #d1d7db',
+                    border: '1px solid var(--crm-border)',
                     textTransform: 'none',
                     fontWeight: 600,
                     fontSize: '0.78rem',
                     mr: 0.75,
                   },
                   '& .MuiTab-root.Mui-selected': {
-                    color: '#0f172a',
-                    bgcolor: '#86efac',
-                    borderColor: '#25d366',
+                    color: 'primary.dark',
+                    bgcolor: 'action.selected',
+                    borderColor: 'primary.main',
                   },
                 }}
               >

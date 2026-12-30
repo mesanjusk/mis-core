@@ -525,7 +525,7 @@ function Preview({ form, shown, categories, onClose }) {
   }, [onClose]);
   const tiers = b.quantityPricing.filter(t => t.minQty && t.price);
   return (
-    <div className="fixed inset-0 z-[1400] flex items-start justify-center overflow-y-auto bg-black/50 p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-[1400] flex items-start justify-center overflow-y-auto bg-[rgba(43,62,82,0.32)] p-4" onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-modal="true" aria-label="Product preview" className="w-full max-w-4xl rounded-2xl bg-white p-5 shadow-2xl">
         <div className="mb-3 flex items-center justify-between">
           <p className="text-sm text-gray-500">Preview of unsaved changes — how customers will see this product</p>

@@ -47,8 +47,10 @@ export default function FullscreenAddFormLayout({
       sx={{
         position: 'fixed',
         inset: 0,
-        width: '100vw',
-        height: '100vh',
+        // Beside the menu and below the top bar on wide screens (set in Layout);
+        // the whole screen on phones and inside popups.
+        left: 'var(--sidebar-width, 0px)',
+        top: 'var(--topbar-height, 0px)',
         zIndex: (theme) => theme.zIndex.modal - 1,
         bgcolor: 'background.default',
         overflowY: 'auto',
@@ -61,7 +63,7 @@ export default function FullscreenAddFormLayout({
         onSubmit={onSubmit}
         sx={{
           width: '100%',
-          minHeight: '100vh',
+          minHeight: '100%',
           maxWidth: 560,
           mx: 'auto',
           pb: { xs: 10, sm: 11 },
@@ -72,7 +74,7 @@ export default function FullscreenAddFormLayout({
         </Stack>
 
         <Paper
-          elevation={6}
+          variant="outlined"
           sx={{
             position: 'sticky',
             bottom: { xs: 8, sm: 10 },

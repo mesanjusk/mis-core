@@ -522,7 +522,7 @@ export default function OrderUpdate({
   const closeInvoice = () => setShowInvoice(false);
 
   return (
-    <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center overflow-auto">
+    <div className="fixed inset-0 bg-[rgba(43,62,82,0.32)] z-[1250] flex items-center justify-center overflow-auto p-2">
       {/* Modal container: bounded height + internal scroll */}
       <div className="bg-white w-full max-w-3xl rounded-xl shadow-xl relative max-h-[90vh] overflow-hidden">
         {/* ✅ Top-right Close button */}
@@ -702,7 +702,7 @@ export default function OrderUpdate({
                 Update Job Status
               </label>
               <select
-                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#25d366]"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 value={values.Task}
                 onChange={(e) => handleChangeTask(e.target.value)}
               >
@@ -721,7 +721,7 @@ export default function OrderUpdate({
                 id="advanceCheckbox"
                 checked={isAdvanceChecked}
                 onChange={handleAdvanceCheckboxChange}
-                className="h-4 w-4 text-[#25d366] focus:ring-[#25d366] border-gray-300 rounded"
+                className="h-4 w-4 text-blue-600 focus:ring-blue-600 border-gray-300 rounded"
               />
               <label htmlFor="advanceCheckbox" className="text-gray-700">
                 Update Date
@@ -735,7 +735,7 @@ export default function OrderUpdate({
                 </label>
                 <input
                   type="date"
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[#25d366]"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-600"
                   value={values.Delivery_Date}
                   onChange={(e) =>
                     setValues((v) => ({ ...v, Delivery_Date: e.target.value }))
@@ -767,7 +767,7 @@ export default function OrderUpdate({
                           type="checkbox"
                           checked={checked}
                           onChange={() => !loading && toggleStep(tg)}
-                          className="accent-[#25D366]"
+                          className="accent-blue-600"
                           disabled={loading}
                         />
                         <span>{name}</span>
@@ -787,7 +787,7 @@ export default function OrderUpdate({
                 disabled={!canSubmit || saving}
                 className={`flex-1 text-white font-medium py-2 rounded-lg transition ${
                   canSubmit && !saving
-                    ? "bg-[#25d366] hover:bg-[#128c7e]"
+                    ? "bg-blue-600 hover:bg-blue-700"
                     : "bg-gray-300 cursor-not-allowed"
                 }`}
               >
@@ -812,7 +812,7 @@ export default function OrderUpdate({
               <button
                 type="button"
                 onClick={openInvoice}
-                className="flex-1 border border-gray-300 hover:border-[#25d366] text-gray-700 hover:text-[#128c7e] font-medium py-2 rounded-lg transition"
+                className="flex-1 border border-gray-300 hover:border-blue-600 text-gray-700 hover:text-blue-700 font-medium py-2 rounded-lg transition"
               >
                 Preview Invoice
               </button>

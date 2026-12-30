@@ -23,10 +23,10 @@ import { ROUTES } from './routes';
  * (user prefs and admin permissions), so they must not be renamed.
  */
 export const QUICK_ACTIONS = [
-  { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" />, color: 'primary' },
-  { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <PaymentsRoundedIcon fontSize="small" />, color: 'warning' },
-  { label: 'Cash & Bank', path: ROUTES.CASH_BANK, icon: <ReceiptLongRoundedIcon fontSize="small" />, color: 'error' },
-  { label: 'Attendance', path: ROUTES.ATTENDANCE_REPORT, icon: <PeopleRoundedIcon fontSize="small" />, color: 'secondary' },
+  { label: 'Day Book', path: ROUTES.DAY_BOOK, icon: <MenuBookRoundedIcon fontSize="small" /> },
+  { label: 'UPI Payment', path: ROUTES.UPI_PAYMENT, icon: <PaymentsRoundedIcon fontSize="small" /> },
+  { label: 'Cash & Bank', path: ROUTES.CASH_BANK, icon: <ReceiptLongRoundedIcon fontSize="small" /> },
+  { label: 'Attendance', path: ROUTES.ATTENDANCE_REPORT, icon: <PeopleRoundedIcon fontSize="small" /> },
 ];
 
 export const QUICK_LINKS = [

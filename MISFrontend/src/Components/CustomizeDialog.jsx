@@ -153,7 +153,7 @@ export default function CustomizeDialog({ open, onClose }) {
       <DialogTitle sx={{ pb: 0, fontWeight: 800 }}>Customize</DialogTitle>
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 3 }} variant="scrollable" scrollButtons="auto">
-        <Tab label="Top Navbar" />
+        <Tab label="Sidebar" />
         <Tab label="Menu Items" />
         <Tab label="Quick Menu" />
         <Tab label="More Pages" />
@@ -163,11 +163,11 @@ export default function CustomizeDialog({ open, onClose }) {
       <Divider />
 
       <DialogContent sx={{ pt: 1.5, minHeight: 380, maxHeight: '60vh', overflowY: 'auto' }}>
-        {/* ── Top Navbar ── */}
+        {/* ── Sidebar headings ── */}
         {tab === 0 && (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose which dropdown menus appear in the top navigation bar.
+              Choose which headings appear in the left sidebar.
             </Typography>
             {TOP_NAV_ITEMS.map((label) => (
               <FormControlLabel
@@ -180,11 +180,11 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Menu Items (top navbar entries) ── */}
+        {/* ── Menu Items (sidebar entries) ── */}
         {tab === 1 && (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose which pages appear inside the top navigation menus.
+              Choose which pages appear under the sidebar headings.
             </Typography>
             {SIDEBAR_GROUPS.map((group) => (
               <Box key={group.label} sx={{ mb: 2 }}>
@@ -208,11 +208,11 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Quick menu (navbar) ── */}
+        {/* ── Quick menu (top bar) ── */}
         {tab === 2 && (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose what appears in the navbar&apos;s Quick menu.
+              Choose what appears in the top bar&apos;s Quick menu.
             </Typography>
             <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
               Quick Actions
@@ -247,7 +247,7 @@ export default function CustomizeDialog({ open, onClose }) {
         {tab === 3 && (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose which links appear under &quot;More pages&quot; in the navbar&apos;s Quick menu.
+              Choose which links appear under &quot;More pages&quot; in the top bar&apos;s Quick menu.
             </Typography>
             {QUICK_PAGES.map((link) => (
               <FormControlLabel

@@ -38,8 +38,8 @@ export default function ChatHeader({ conversation, isLoading, onRefresh, windowO
         px: 1.5,
         py: 1,
         minHeight: 59,
-        bgcolor: '#f0f2f5',
-        borderBottom: '1px solid #e9edef',
+        bgcolor: 'background.paper',
+        borderBottom: '1px solid var(--crm-border)',
         flexShrink: 0,
       }}
     >
@@ -52,7 +52,7 @@ export default function ChatHeader({ conversation, isLoading, onRefresh, windowO
         <ArrowBackRoundedIcon fontSize="small" />
       </IconButton>
 
-      <Avatar sx={{ bgcolor: '#25d366', width: 40, height: 40, fontSize: 14 }}>
+      <Avatar sx={{ bgcolor: 'primary.main', width: 40, height: 40, fontSize: 14 }}>
         {getInitials(name)}
       </Avatar>
 

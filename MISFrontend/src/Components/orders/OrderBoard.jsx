@@ -16,12 +16,12 @@ import AccessTimeRoundedIcon from '@mui/icons-material/AccessTimeRounded';
 // matches any order (this was already true, silently, for 'post_printing'
 // before this stage list was expanded).
 const GROUPS = [
-  { title: 'New Orders',    keys: ['enquiry', 'quoted', 'approved'], color: '#6366f1' },
-  { title: 'In Design',     keys: ['newdesign', 'olddesign', 'approval', 'hold', 'customer', 'readytoprint'], color: '#0ea5e9' },
-  { title: 'Printing',      keys: ['print'],                         color: '#f59e0b' },
-  { title: 'Post Printing', keys: ['fitting', 'bindpacking'],        color: '#8b5cf6' },
-  { title: 'Ready',         keys: ['ready'],                         color: '#10b981' },
-  { title: 'Delivered',     keys: ['delivered', 'paid'],             color: '#22c55e' },
+  { title: 'New Orders',    keys: ['enquiry', 'quoted', 'approved'], color: '#a9cdf0' },
+  { title: 'In Design',     keys: ['newdesign', 'olddesign', 'approval', 'hold', 'customer', 'readytoprint'], color: '#8cc0e8' },
+  { title: 'Printing',      keys: ['print'],                         color: '#4f9ad3' },
+  { title: 'Post Printing', keys: ['fitting', 'bindpacking'],        color: '#2b78b8' },
+  { title: 'Ready',         keys: ['ready'],                         color: '#1f5f96' },
+  { title: 'Delivered',     keys: ['delivered', 'paid'],             color: '#8a99a8' },
 ];
 
 // Keys are normalized (to match the normalize(stage) lookup below), but
@@ -79,7 +79,7 @@ function OrderCard({ order, onView, onMove, isDragging, dragHandlers, onTouchSel
           : '0 1px 4px rgba(15,23,42,0.06)',
         transition: 'opacity 0.15s, box-shadow 0.15s, border-color 0.15s',
         userSelect: 'none',
-        borderLeft: `4px solid ${due.color === 'error' ? '#ef4444' : due.color === 'warning' ? '#f59e0b' : '#3b82f6'}`,
+        borderLeft: `4px solid ${due.color === 'error' ? '#ef4444' : due.color === 'warning' ? '#f59e0b' : '#8cc0e8'}`,
         '&:hover': { boxShadow: '0 3px 12px rgba(15,23,42,0.1)' },
       }}
     >
@@ -226,14 +226,14 @@ function KanbanColumn({ group, orders, dragHandlers, onView, onMove, touchSelect
       >
         <Stack direction="row" alignItems="center" spacing={0.75}>
           <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: group.color }} />
-          <Typography variant="caption" fontWeight={800} sx={{ color: group.color }}>
+          <Typography variant="caption" fontWeight={800} color="text.primary">
             {group.title}
           </Typography>
         </Stack>
         <Chip
           size="small"
           label={orders.length}
-          sx={{ height: 18, fontSize: '0.65rem', fontWeight: 800, bgcolor: alpha(group.color, 0.15), color: group.color }}
+          sx={{ height: 18, fontSize: '0.65rem', fontWeight: 800, bgcolor: alpha(group.color, 0.2), color: 'text.primary' }}
         />
       </Stack>
 
