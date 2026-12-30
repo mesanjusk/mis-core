@@ -1,0 +1,31 @@
+import { expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+const { get, auth } = vi.hoisted(() => ({ get: vi.fn(), auth: { userName: 'Asha', isAdmin: true } }));
+vi.mock('../../apiClient', () => ({ default: { get } }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
+import DesignFilesWidget from './DesignFilesWidget';
+
+const open = (config, isAdmin = true) => {
+  auth.isAdmin = isAdmin;
+  get.mockImplementation(async (url) => ({ data: url.includes('config-check') ? config : {} }));
+  render(<MemoryRouter><DesignFilesWidget /></MemoryRouter>);
+};
+
+it('sends an admin of the new MIS to Test and go live', async () => {
+  open({ configured: false, ownFolders: true });
+  expect(await screen.findByRole('link', { name: 'Set up Google Drive' })).toHaveAttribute('href', '/admin/go-live');
+  expect(screen.queryByText('DRIVE_DAILY_FOLDER_ID')).not.toBeInTheDocument();
+});
+
+it('tells other staff to ask the admin', async () => {
+  open({ configured: false, ownFolders: true }, false);
+  expect(await screen.findByText(/ask the admin/)).toBeInTheDocument();
+  expect(screen.queryByRole('link')).not.toBeInTheDocument();
+});
+
+it('names the server setting where the folders come from it', async () => {
+  open({ configured: false, ownFolders: false });
+  expect(await screen.findByText('DRIVE_DAILY_FOLDER_ID')).toBeInTheDocument();
+});

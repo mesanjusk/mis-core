@@ -31,7 +31,9 @@ import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import ViewKanbanRoundedIcon from '@mui/icons-material/ViewKanbanRounded';
 import FolderSharedRoundedIcon from '@mui/icons-material/FolderSharedRounded';
+import { Link as RouterLink } from 'react-router-dom';
 import axios from '../../apiClient';
+import { ROUTES } from '../../constants/routes';
 import ClientFoldersDialog from './ClientFoldersDialog';
 import { useAuth } from '../../context/AuthContext';
 import { assignDesignFile, moveDesignFileOrderToPrint, scanDesignFiles } from '../../services/designFileService';
@@ -92,7 +94,8 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [intake, setIntake] = useState(null);
   const [loading, setLoading] = useState(archiveOnly);
   const [error, setError] = useState('');
-  const [configMissing, setConfigMissing] = useState(false);
+  // '' when the folders are set, else where they are to be set: 'goLive' or 'server'.
+  const [configMissing, setConfigMissing] = useState('');
   const [archiveConfigured, setArchiveConfigured] = useState(false);
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [activeTab, setActiveTab] = useState(() => (
@@ -119,10 +122,11 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const load = useCallback(async () => {
     setLoading(true); setError('');
     try {
-      const cfgRes = await axios.get('/api/design-files/config-check');
+      const cfgRes = await axios.get('/api/design-files/config-check', { cache: false });
       setArchiveConfigured(!!cfgRes.data?.archiveConfigured);
       if (archiveOnly) return;
-      if (!cfgRes.data?.configured) { setConfigMissing(true); return; }
+      setConfigMissing(cfgRes.data?.configured ? '' : cfgRes.data?.ownFolders ? 'goLive' : 'server');
+      if (!cfgRes.data?.configured) return;
       const res = await scanDesignFiles(true);
       setData(res.data);
       setSelectedIds(new Set());
@@ -223,8 +227,14 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
           <Box>
             <Typography variant="subtitle2" fontWeight={600}>Design Files Tracker</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              Add <code>DRIVE_DAILY_FOLDER_ID</code> to your Render environment variables.
+              {configMissing === 'goLive'
+                ? <>This MIS has no Google Drive folders yet. It makes its own, so that its order numbers do not mix with those of the old MIS. {isAdmin ? 'Connect Google Drive and press “Make the folders”.' : 'Please ask the admin to make them.'}</>
+                : <>Add <code>DRIVE_DAILY_FOLDER_ID</code> to your Render environment variables.</>}
             </Typography>
+            <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+              {configMissing === 'goLive' && isAdmin && <Button size="small" variant="contained" component={RouterLink} to={ROUTES.GO_LIVE}>Set up Google Drive</Button>}
+              <Button size="small" disabled={loading} onClick={load}>Check again</Button>
+            </Stack>
           </Box>
         </Stack>
       </Box>

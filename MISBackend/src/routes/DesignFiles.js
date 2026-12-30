@@ -57,6 +57,7 @@ const { normalizePhone } = require('../utils/phone');
 const { updateOrderStage } = require('../services/orderLifecycleService');
 const { customerGroupsFor } = require('../utils/listMeanings');
 const { ORDER_STAGES } = require('../constants/orderStages');
+const { isNewMis } = require('../utils/testMode');
 const { AppSetting } = require('../repositories/appSetting');
 const logger = require('../utils/logger');
 const DesignIntake = require('../services/designIntakeService');
@@ -171,6 +172,8 @@ router.get('/config-check', (_req, res) => {
   return res.json({
     configured: !!process.env.DRIVE_DAILY_FOLDER_ID,
     archiveConfigured: !!process.env.DRIVE_ARCHIVE_FOLDER_ID,
+    // The new MIS uses only the folders made in Test and go live, never the Render settings.
+    ownFolders: isNewMis(),
   });
 });
 
