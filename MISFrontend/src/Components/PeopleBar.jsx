@@ -2,12 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, ButtonBase, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
 import { useAuth } from '../context/AuthContext';
 import { ADMIN_ROLES, isRoleAllowed, normalizeRoleKey } from '../constants/roles';
 import { fetchPendingTasksOverview } from '../services/orderService';
 import { fetchUsertasks, isOpenTask, isOverdueTask } from '../services/taskService';
 import { fetchUsers } from '../services/userService';
+import { fetchAttendanceForDay } from '../services/attendanceService';
+import { indiaToday } from '../utils/indiaToday';
 import { useReloadOnChange } from '../hooks/useReloadOnChange';
 import { shortDate } from '../utils/orderNo';
 import PendingOrders from './orders/PendingOrders';
@@ -20,7 +21,7 @@ const key = (name) => String(name || '').trim().toLowerCase();
  * first, then whoever else holds orders: nobody, the customer or a vendor.
  */
 export function pendingByPerson(users, byUser, tasks) {
-  const people = new Map(users.filter((u) => u.User_name).map((u) => [key(u.User_name), { name: u.User_name, user: true, orders: [], tasks: [] }]));
+  const people = new Map(users.filter((u) => u.User_name).map((u) => [key(u.User_name), { name: u.User_name, uuid: u.User_uuid, user: true, orders: [], tasks: [] }]));
   for (const group of byUser) {
     if (!people.has(key(group.userName))) people.set(key(group.userName), { name: group.userName, user: false, orders: [], tasks: [] });
     people.get(key(group.userName)).orders.push(...group.tasks);
@@ -31,26 +32,36 @@ export function pendingByPerson(users, byUser, tasks) {
     .sort((a, b) => Number(b.user) - Number(a.user) || b.count - a.count || a.name.localeCompare(b.name));
 }
 
-function PersonCard({ person, onClick }) {
+// Soft shades, one per person: card, border, text.
+const SHADES = [
+  ['#E3F0FB', '#B5D5F0', '#1F5F96'], ['#EDE7F9', '#CFC2EE', '#5B4596'], ['#FDEBDD', '#F3CDB0', '#935223'], ['#E0F4EE', '#B0DDD0', '#23695A'],
+  ['#FCF4D4', '#EBDA98', '#77610F'], ['#FBE6EF', '#F0BFD3', '#96365F'], ['#DFF3F7', '#ABDAE4', '#1F6675'], ['#EEF1E0', '#D0D8AE', '#59662A'],
+];
+const PLAIN = ['#F5F7FA', '#D9E0E7', '#5B6B7B'];
+const PRESENCE = { true: ['success.main', 'present today'], false: ['error.main', 'absent today'] };
+
+function PersonCard({ person, present, shade, onClick }) {
   const { name, count, late } = person;
+  const [bg, border, color] = shade || PLAIN;
+  const [dot, presence] = PRESENCE[present] || [];
+  const label = [`${count} pending`, late && `${late} late`, presence].filter(Boolean).join(', ');
   return (
-    <ButtonBase onClick={onClick} aria-label={`${name}: ${count} pending${late ? `, ${late} late` : ''}`} title={late ? `${late} late` : undefined}
-      sx={(t) => ({
-        flex: { xs: '0 0 auto', md: '1 0 84px' }, flexDirection: 'column', minWidth: { xs: 76, md: 'max-content' }, maxWidth: { xs: 132, md: 190 }, height: 42, px: 1.25, borderRadius: 2, border: '1px solid',
-        borderColor: count ? alpha(t.palette.primary.main, 0.45) : 'divider',
-        bgcolor: count ? alpha(t.palette.primary.main, 0.08) : 'background.default',
-        color: count ? 'primary.dark' : 'text.secondary',
-        '&:hover': { borderColor: 'primary.main' },
-      })}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, maxWidth: '100%' }}>
-        <Box sx={{ width: 6, height: 6, borderRadius: '50%', flexShrink: 0, bgcolor: late ? 'error.main' : count ? 'primary.main' : 'text.disabled' }} />
+    <ButtonBase onClick={onClick} aria-label={`${name}: ${label}`} title={label}
+      sx={{
+        flex: { xs: '0 0 auto', md: '1 0 84px' }, flexDirection: 'column', minWidth: { xs: 76, md: 'max-content' }, maxWidth: { xs: 132, md: 190 }, height: 42, px: 1.25, borderRadius: 2,
+        border: '1px solid', borderColor: border, bgcolor: bg, color, '&:hover': { borderColor: color },
+      }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.6, maxWidth: '100%' }}>
+        {dot && <Box sx={{ width: 10, height: 10, borderRadius: '50%', flexShrink: 0, bgcolor: dot, border: '1.5px solid #fff' }} />}
         <Typography noWrap sx={{ maxWidth: 130, fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4, lineHeight: 1.3 }}>{name}</Typography>
       </Box>
-      <Typography sx={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1.15 }}>{count}</Typography>
+      <Typography sx={{ fontSize: '1rem', fontWeight: 800, lineHeight: 1.15 }}>
+        {count}{late > 0 && <Box component="span" sx={{ ml: 0.5, fontSize: '0.62rem', fontWeight: 700, color: 'error.main' }}>{late} late</Box>}
+      </Typography>
     </ButtonBase>
   );
 }
-PersonCard.propTypes = { person: PropTypes.object.isRequired, onClick: PropTypes.func.isRequired };
+PersonCard.propTypes = { person: PropTypes.object.isRequired, present: PropTypes.bool, shade: PropTypes.array, onClick: PropTypes.func.isRequired };
 
 /** Everyone's pending work, as small cards in the top bar. A card opens the list. */
 export default function PeopleBar() {
@@ -59,9 +70,14 @@ export default function PeopleBar() {
   const isAdmin = isRoleAllowed(ADMIN_ROLES, normalizeRoleKey(userGroup || ''));
   const [people, setPeople] = useState(null);
   const [failed, setFailed] = useState(false);
+  // Who marked attendance today; null while it is not known.
+  const [attended, setAttended] = useState(null);
   const [shown, setShown] = useState('');
 
   const load = useCallback(async () => {
+    fetchAttendanceForDay(indiaToday())
+      .then((res) => setAttended(new Set((res.data?.result || []).filter((r) => r.User?.length).map((r) => r.Employee_uuid))))
+      .catch(() => setAttended(null));
     try {
       const [users, overview, tasks] = await Promise.all([fetchUsers(), fetchPendingTasksOverview(), fetchUsertasks()]);
       // Orders are open to everyone, as on the board; other people's own tasks only to admins.
@@ -76,7 +92,10 @@ export default function PeopleBar() {
   const person = useMemo(() => people?.find((p) => p.name === shown), [people, shown]);
   const users = (people || []).filter((p) => p.user);
   const others = (people || []).filter((p) => !p.user && p.count);
-  const card = (p) => <PersonCard key={p.name} person={p} onClick={() => setShown(p.name)} />;
+  // By name, so that a person keeps their colour when the order of the cards changes.
+  const names = users.map((p) => p.name).sort((a, b) => a.localeCompare(b));
+  const card = (p) => <PersonCard key={p.name} person={p} present={p.user && attended ? attended.has(p.uuid) : undefined}
+    shade={p.user ? SHADES[names.indexOf(p.name) % SHADES.length] : undefined} onClick={() => setShown(p.name)} />;
 
   if (!people) return failed ? <Button size="small" onClick={load}>Load pending work</Button> : null;
   return (

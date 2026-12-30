@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import { Stack } from '@mui/material';
@@ -10,10 +11,11 @@ import { homeTabPath } from './homeTabPath';
 export default function WorkflowHome({ active = true, showBoard = true, showTeam = true }) {
   const navigate = useNavigate();
   const { userName } = useAuth();
+  const [toolbar, setToolbar] = useState(null);
   return (
     <Stack spacing={1.5}>
-      <DashboardHome active={active} onTeam={showTeam ? () => navigate(homeTabPath('teamFollowup')) : undefined} />
-      {showBoard && userName && <WorkflowWidget />}
+      <DashboardHome active={active} onHome actionsSlot={toolbar} onTeam={showTeam ? () => navigate(homeTabPath('teamFollowup')) : undefined} />
+      {showBoard && userName && <WorkflowWidget actionsRef={setToolbar} />}
     </Stack>
   );
 }
