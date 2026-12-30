@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import PropTypes from 'prop-types';
-import api from '../../apiClient.js';
+import { sendAll } from '../../utils/photoUpload';
+import { uploadWebsiteImage } from './websiteDetailsApi';
 
 const btn = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40';
 
@@ -17,22 +18,11 @@ export default function UploadButton({ purpose = 'display', label, disabled, max
   async function upload(files) {
     const list = [...files].slice(0, max);
     if (!list.length) return;
-    const done = [];
-    try {
-      for (let i = 0; i < list.length; i += 1) {
-        setProgress(`Uploading ${i + 1} of ${list.length}…`);
-        const body = new FormData();
-        body.append('file', list[i]);
-        const { data } = await api.post('/api/website-items/uploads?purpose=' + purpose, body);
-        done.push(data.result);
-      }
-    } catch (e) {
-      onError?.(e?.response?.data?.message || 'A file could not be uploaded. Please try again.');
-    } finally {
-      setProgress('');
-      if (input.current) input.current.value = '';
-      if (done.length) onUploaded(done);
-    }
+    const { done, error } = await sendAll(list, (f) => uploadWebsiteImage(f, purpose), (n, of) => setProgress(`Uploading: ${n} of ${of} done`));
+    setProgress('');
+    if (input.current) input.current.value = '';
+    if (error) onError?.(error?.response?.data?.message || 'A file could not be uploaded. Please try again.');
+    if (done.length) onUploaded(done);
   }
 
   return (

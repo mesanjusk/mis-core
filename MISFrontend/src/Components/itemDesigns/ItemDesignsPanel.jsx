@@ -2,7 +2,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import useInfiniteScroll from '../../hooks/useInfiniteScroll';
-import WebsiteDetailsButton from '../websiteDetails/WebsiteDetailsButton';
 import { move } from './designModel';
 
 // Photos, designs and add-ons of one MIS item or wedding card number, opened from
@@ -27,8 +26,9 @@ function Badge({ status }) {
 }
 Badge.propTypes = { status: PropTypes.string };
 
-/** card: a wedding card number ("M:501"). Without it, the Wedding Card item lists its cards. */
-export default function ItemDesignsPanel({ itemUuid, card: startCard = '', onEditing }) {
+/** section 'designs': only the designs, inside the item window, which has its own tabs.
+    card: a wedding card number ("M:501"). Without it, the Wedding Card item lists its cards. */
+export default function ItemDesignsPanel({ itemUuid, card: startCard = '', section = '', onEditing }) {
   const [nav, setNav] = useState({ card: startCard, design: '', tab: 'designs' });
   const { card, tab } = nav;
   const open = nav.design; // designUuid, 'new', 'many', or 'own': the card's own photos and status
@@ -101,7 +101,7 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', onEdi
 
   const wedding = Boolean(data?.item?.wedding);
   const title = data?.item?.title || '';
-  const tabs = (
+  const tabs = !section && (
     <div role="tablist" aria-label="Designs or add-ons" className="mb-4 inline-flex rounded-xl border border-gray-200 bg-gray-50 p-1">
       {[['designs', 'Designs and photos'], ['addons', 'Add-ons']].map(([k, t]) => (
         <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setNav({ card, design: '', tab: k })}
@@ -125,15 +125,15 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', onEdi
       {card && !startCard && <button type="button" className="mb-2 text-sm font-semibold text-violet-700 hover:underline" onClick={() => go({ card: '' })}>← All wedding cards</button>}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">{data?.item?.title || 'Designs'}</h2>
+          <h2 className="text-lg font-bold text-gray-900">{section && !card ? 'Designs' : data?.item?.title || 'Designs'}</h2>
           <p className="text-sm text-gray-500">
             {rows.length} {wedding ? 'card' : 'design'}{rows.length === 1 ? '' : 's'}{needs ? ` · ${needs} need photos` : ''}
+            {!wedding && !card && section && ' · Different artworks of this item, each its own product on sanjusk.in'}
             {wedding && ' · Open a card to add its designs. Card numbers and prices are in Rate Calculator.'}
           </p>
         </div>
         {!wedding && data && <div className="flex flex-wrap gap-2">
-          {card ? <button type="button" onClick={() => go({ design: 'own' })} className={btn}>Card photos and show/hide</button>
-            : <WebsiteDetailsButton itemUuid={itemUuid} itemName={title} className={btn} />}
+          {card && <button type="button" onClick={() => go({ design: 'own' })} className={btn}>Card photos and show/hide</button>}
           <button type="button" onClick={() => go({ design: 'new' })} className={btn}>+ Add one design</button>
           <button type="button" onClick={() => go({ design: 'many' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add many designs</button>
         </div>}
@@ -186,4 +186,4 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', onEdi
   );
 }
 
-ItemDesignsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, onEditing: PropTypes.func };
+ItemDesignsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, section: PropTypes.string, onEditing: PropTypes.func };
