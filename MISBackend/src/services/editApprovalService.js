@@ -37,6 +37,7 @@ const RULES = [
   ["PUT", "/item-designs/:id", "Design", card],
   ["PUT", "/item-options/:id", "Add-on", { model: "itemOption", filter: byId("optionUuid"), name: (d) => d.name }],
   ["PUT", "/item-prices/for-item/:id", "Prices of the item", { model: "items", filter: byId("Item_uuid"), name: (d) => d.Item_name, from: {} }],
+  ["PUT", "/website-items/:id/visibility", "Item on the website", { model: "items", filter: byId("Item_uuid"), name: (d) => d.Item_name, from: {} }],
   ["PUT", "/website-items/:id", "Website details", { model: "items", filter: byId("Item_uuid"), name: (d) => d.Item_name, from: {} }],
   ["PUT", "/rate-cards/wedding-cards/subcategories/:id", "Wedding card group", card],
   ["DELETE", "/rate-cards/wedding-cards/subcategories/:id", "Delete wedding card group", card],
