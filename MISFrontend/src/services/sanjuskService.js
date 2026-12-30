@@ -1,7 +1,7 @@
 import apiClient from '../apiClient';
 
 /**
- * Admin → API: the SanjuSK WhatsApp integration.
+ * Advance → WhatsApp API: the SanjuSK WhatsApp integration.
  *
  * Every call goes through the MIS backend rather than to meta.sanjusk.in
  * directly. That is deliberate: the API key is a live sending credential, so
@@ -25,7 +25,7 @@ export const sendSanjuskTestMessage = (payload) => apiClient.post('/api/sanjusk/
 
 /**
  * Home → Inbox: reads the WhatsApp account, conversations and send path from
- * the SanjuSK API configured under Admin → API.
+ * the SanjuSK API configured under Advance → WhatsApp API.
  *
  * These hit /api/whatsapp/sanjusk/* rather than the admin-only /api/sanjusk/*
  * config routes, so any authenticated staff member with the Inbox widget can

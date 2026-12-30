@@ -148,7 +148,7 @@ export default function AllOrdersList() {
       try { shareRoot = await loadNetworkFileSettings(); } catch { /* handled below */ }
     }
     if (!shareRoot) {
-      toast.error('Network folder is not configured. Ask Admin to set Admin → Network Files.');
+      toast.error('Network folder is not configured. Ask Admin to set Advance → Network Files.');
       return;
     }
 

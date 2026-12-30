@@ -7,8 +7,8 @@ import { ROUTES } from './routes';
  * Where a menu entry lives decides whether anyone ever finds it.
  *
  * The sidebar is the application's only menu. Each heading in
- * `PRIMARY_NAV` opens every item whose `section` matches it, so an item with a
- * missing or misspelled section can only be reached by typing its URL.
+ * `PRIMARY_NAV` lists its pages, so a page missing there can only be reached
+ * by typing its URL.
  */
 
 const SECTIONS = PRIMARY_NAV.map((def) => def.section);
@@ -27,9 +27,9 @@ describe('the sidebar', () => {
 });
 
 describe('every menu item', () => {
-  it('belongs to a sidebar section', () => {
-    const orphans = allItems.filter((item) => !SECTIONS.includes(item.section)).map((item) => item.label);
-    expect(orphans).toEqual([]);
+  it('is under a sidebar heading', () => {
+    const listed = PRIMARY_NAV.flatMap((def) => def.pages);
+    expect(allItems.filter((item) => !listed.includes(item.path)).map((item) => item.label)).toEqual([]);
   });
 
   it('has a path and a label', () => {
@@ -43,8 +43,8 @@ describe('every menu item', () => {
 });
 
 describe('Business Reports', () => {
-  it('sits under the Admin heading', () => {
-    const paths = itemsForSection('admin').map((item) => item.path);
+  it('sits under the Reports heading', () => {
+    const paths = itemsForSection('reports').map((item) => item.path);
     expect(paths).toContain(ROUTES.REPORTS_BUSINESS);
   });
 
@@ -76,8 +76,8 @@ describe('one entry per page', () => {
 });
 
 describe('pages added to the menu', () => {
-  it('lists Gmail Accounts under Admin', () => {
-    expect(itemsForSection('admin').map((i) => i.path)).toContain(ROUTES.GMAIL_ACCOUNTS);
+  it('lists the settings pages under Advance, in the agreed order', () => {
+    expect(itemsForSection('advance').map((i) => i.label)).toEqual(['WhatsApp API', 'Gmail Accounts', 'Network Files', 'User Permissions', 'Excel Upload']);
   });
 
   it('has no separate website, order board, task, email or call log pages', () => {

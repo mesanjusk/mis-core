@@ -5,7 +5,7 @@ import { usePermission } from '../hooks/usePermission';
  * Renders its children (an export/download button, or a group of them) only
  * when the current user holds the `canExportData` permission. Admins/owners
  * always pass; other users are hidden the button unless an admin granted the
- * flag on Admin → User Permissions.
+ * flag on Advance → User Permissions.
  *
  * This is a UX layer only. Export in this app is generated client-side from
  * data already loaded into the page, so hiding the button is the enforcement

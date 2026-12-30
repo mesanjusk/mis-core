@@ -84,6 +84,42 @@ PageLink.propTypes = {
   onClick: PropTypes.func.isRequired,
 };
 
+/** Under Home: Workflow and Dashboard, then the other home tabs, Approvals and the chats. */
+function HomeLinks({ homeTabs, items, currentPath, onNavigate }) {
+  const first = ['workflow', 'dashboard'];
+  const top = first.map((id) => homeTabs.tabs.find((tab) => tab.id === id)).filter(Boolean);
+  const rest = homeTabs.tabs.filter((tab) => !first.includes(tab.id));
+  const pages = items.filter((item) => item.path !== ROUTES.HOME);
+  const tabLink = ({ id, label, icon: Icon }) => (
+    <PageLink
+      key={id}
+      label={label}
+      icon={<Icon />}
+      selected={homeTabs.activeTab === id}
+      // Between home tabs replace, so Back leaves Home in one step.
+      onClick={() => onNavigate(homeTabPath(id), { replace: homeTabs.isHome })}
+    />
+  );
+
+  return (
+    <>
+      {top.map(tabLink)}
+      {rest.length + pages.length > 0 && <Typography sx={{ ...groupHeadingSx, px: 1.5 }}>Reports</Typography>}
+      {rest.map(tabLink)}
+      {pages.map((item) => (
+        <PageLink key={item.path} label={item.label} icon={item.icon} selected={currentPath === item.path} onClick={() => onNavigate(item.path)} />
+      ))}
+    </>
+  );
+}
+
+HomeLinks.propTypes = {
+  homeTabs: PropTypes.shape({ tabs: PropTypes.array.isRequired, activeTab: PropTypes.string, isHome: PropTypes.bool }).isRequired,
+  items: PropTypes.array.isRequired,
+  currentPath: PropTypes.string,
+  onNavigate: PropTypes.func.isRequired,
+};
+
 /** The whole menu: headings that open in place, with the home tabs under Home. */
 function SidebarMenu({ mini = false, onNavigate, onExpand }) {
   const { pathname } = useLocation();
@@ -108,7 +144,7 @@ function SidebarMenu({ mini = false, onNavigate, onExpand }) {
             else onExpand();
             return;
           }
-          if (section.directPath && !active) onNavigate(section.directPath);
+          if (section.directPath && pathname !== section.directPath) onNavigate(section.directPath);
           else setExpanded(isOpen ? null : section.section);
         };
 
@@ -140,31 +176,21 @@ function SidebarMenu({ mini = false, onNavigate, onExpand }) {
             </Tooltip>
             <Collapse in={isOpen} timeout="auto" unmountOnExit>
               <Box sx={{ ml: 2.5, pl: 0.75, py: 0.5, borderLeft: '1px solid', borderColor: 'divider' }}>
-                {section.section === 'home'
-                  ? homeTabs.tabs.map(({ id, label, icon: Icon }) => (
-                    <PageLink
-                      key={id}
-                      label={label}
-                      icon={<Icon />}
-                      selected={homeTabs.activeTab === id}
-                      // Between home tabs replace, so Back leaves Home in one step.
-                      onClick={() => onNavigate(homeTabPath(id), { replace: homeTabs.isHome })}
-                    />
-                  ))
-                  : section.groups.map((group) => (
-                    <Box key={group.label}>
-                      {section.groups.length > 1 && <Typography sx={{ ...groupHeadingSx, px: 1.5 }}>{group.label}</Typography>}
-                      {group.items.map((item) => (
-                        <PageLink
-                          key={item.path}
-                          label={item.label}
-                          icon={item.icon}
-                          selected={match?.item.path === item.path}
-                          onClick={() => onNavigate(item.path)}
-                        />
-                      ))}
-                    </Box>
-                  ))}
+                {section.section === 'home' && <HomeLinks homeTabs={homeTabs} items={section.items} currentPath={match?.item.path} onNavigate={onNavigate} />}
+                {section.section !== 'home' && section.groups.map((group) => (
+                  <Box key={group.label}>
+                    {section.showGroups && section.groups.length > 1 && <Typography sx={{ ...groupHeadingSx, px: 1.5 }}>{group.label}</Typography>}
+                    {group.items.map((item) => (
+                      <PageLink
+                        key={item.path}
+                        label={item.label}
+                        icon={item.icon}
+                        selected={match?.item.path === item.path}
+                        onClick={() => onNavigate(item.path)}
+                      />
+                    ))}
+                  </Box>
+                ))}
               </Box>
             </Collapse>
           </Box>

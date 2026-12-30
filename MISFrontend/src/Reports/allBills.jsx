@@ -548,7 +548,7 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
       }
 
       if (!shareRoot) {
-        toast.error("Network folder is not configured. Ask Admin to set Admin → Network Files.");
+        toast.error("Network folder is not configured. Ask Admin to set Advance → Network Files.");
         return;
       }
 

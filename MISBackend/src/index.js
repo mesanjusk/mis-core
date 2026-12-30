@@ -208,7 +208,7 @@ app.use("/api/upi", UpiPayments);
 app.use("/api/business-control", BusinessOps);
 app.use("/api/business-profile", BusinessProfile);
 app.use("/api/network-files", NetworkFileSettings);
-// Admin → API: the SanjuSK WhatsApp integration. The inbound half is not here
+// Advance → WhatsApp API: the SanjuSK WhatsApp integration. The inbound half is not here
 // — SanjuSK pushes to /webhook/metabsp, which authenticates by HMAC.
 app.use("/api/sanjusk", SanjuskApi);
 app.use("/api/public-invoices", PublicInvoiceRouter);

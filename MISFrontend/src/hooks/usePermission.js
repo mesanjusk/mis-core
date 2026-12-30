@@ -2,7 +2,7 @@ import { useAuth } from '../context/AuthContext';
 
 /**
  * Read a per-user permission flag (the ones an admin toggles on the
- * Admin → User Permissions screen: canCreateOrders, canEditOrders,
+ * Advance → User Permissions screen: canCreateOrders, canEditOrders,
  * canDeleteOrders, canViewReports, canViewAccounts, canExportData).
  *
  * Defaulting rule matches the backend (middleware/requirePermission.js) and the

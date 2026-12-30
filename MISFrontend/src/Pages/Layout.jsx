@@ -30,7 +30,7 @@ import CustomizeDialog from '../Components/CustomizeDialog';
 import axios from '../apiClient';
 import { startGoogleDriveConnect } from '../utils/googleDriveConnect';
 import { ROUTES } from '../constants/routes';
-import { itemsForSection } from '../constants/sidebarMenu';
+import { itemForPath } from '../constants/sidebarMenu';
 import { visibleSectionItems } from '../constants/navVisibility';
 import { normalizeRoleKey } from '../constants/roles';
 import { pathMatches } from '../hooks/useNavMenu';
@@ -124,25 +124,23 @@ export default function Layout() {
   //
   // Five slots is the practical maximum for a bottom bar, so it carries what a
   // phone user actually works in; the rest is one tap away in the menu. A home
-  // tab or page this user may not open is left out, or its section's first
-  // page takes its place.
+  // tab or page this user may not open is left out, or the next page
+  // of its kind takes its place.
   const { permissions, userGroup } = useAuth();
   const roleKey = normalizeRoleKey(userGroup || localStorage.getItem('User_group') || '');
 
   const mobileTabs = useMemo(() => {
     const context = { roleKey, allowedGroups: permissions?.sidebarGroups || [] };
     const homeTab = (id) => homeTabs.tabs.some((tab) => tab.id === id);
-    const page = (section, preferred) => {
-      const items = visibleSectionItems(itemsForSection(section), context);
-      return (items.find((item) => item.path === preferred) || items[0])?.path;
-    };
+    // The first of these pages this user may open.
+    const page = (...paths) => visibleSectionItems(paths.map(itemForPath), context)[0]?.path;
     return [
       // A named tab: plain /home reopens the last one, which may be another button's.
       { id: 'home', label: 'Home', icon: <HomeRoundedIcon />, path: homeTabPath(homeTabs.tabs[0]?.id) },
       { id: 'my-work', label: 'My Work', icon: <AssignmentRoundedIcon />, path: homeTab('teamFollowup') && MY_TASKS_PATH },
-      { id: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: homeTab('orders') ? homeTabPath('orders') : page('orders') },
-      { id: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: page('money', ROUTES.LEDGER) },
-      { id: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: page('communicate', ROUTES.WHATSAPP) },
+      { id: 'orders', label: 'Orders', icon: <ReceiptLongRoundedIcon />, path: homeTab('orders') ? homeTabPath('orders') : page(ROUTES.REPORTS_DELIVERY, ROUTES.INVOICES_LIST, ROUTES.REPORTS_CUSTOMERS) },
+      { id: 'money', label: 'Money', icon: <PaymentsRoundedIcon />, path: page(ROUTES.LEDGER, ROUTES.DAY_BOOK, ROUTES.AGING_REPORT, ROUTES.REPORTS_BILLS) },
+      { id: 'communicate', label: 'Chat', icon: <ChatRoundedIcon />, path: page(ROUTES.WHATSAPP) },
     ].filter((tab) => tab.path);
   }, [roleKey, permissions, homeTabs.tabs]);
 

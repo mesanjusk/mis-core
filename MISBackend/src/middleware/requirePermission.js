@@ -1,6 +1,6 @@
 /**
  * Per-user permission enforcement — the server-side half of the permission
- * flags an admin toggles on the Admin → User Permissions screen
+ * flags an admin toggles on the Advance → User Permissions screen
  * (see MISFrontend/src/Pages/AdminUserPermissions.jsx and the `permissions`
  * sub-document in repositories/users.js).
  *

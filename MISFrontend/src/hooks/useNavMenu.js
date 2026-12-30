@@ -1,14 +1,13 @@
 import { useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { PRIMARY_NAV, itemsForSection } from '../constants/sidebarMenu';
+import { OLD_HEADINGS, PRIMARY_NAV, itemsForSection } from '../constants/sidebarMenu';
 import { normalizeRoleKey } from '../constants/roles';
 import { visibleSectionItems } from '../constants/navVisibility';
 import { useNavCustomize, isTopNavItemVisible, isMenuItemVisible } from './useNavCustomize';
 
 /**
  * Group a flat list of section items back under their original group labels,
- * preserving order. The group labels are permission keys, so they are shown as
- * sub-headings inside a section rather than renamed.
+ * preserving order. A section with `showGroups` prints them as sub-headings.
  */
 export function groupItems(items) {
   const groups = [];
@@ -53,16 +52,13 @@ export function useNavMenu() {
     const adminHiddenItems = permissions?.menuHidden || [];
     const context = { roleKey, allowedGroups };
 
-    return PRIMARY_NAV.filter((def) => {
-      // A heading is hidden if it, or any older dropdown name it replaced, was
-      // hidden — consolidating the menu must not un-hide what someone hid.
-      const names = [def.label, ...(def.legacy || [])];
-      if (names.some((name) => adminHiddenSections.includes(name))) return false;
-      return names.every((name) => isTopNavItemVisible(prefs, name));
-    })
+    const isHidden = (label) => adminHiddenSections.includes(label) || !isTopNavItemVisible(prefs, label);
+    const oldHidden = new Set(Object.keys(OLD_HEADINGS).filter(isHidden).flatMap((label) => OLD_HEADINGS[label]));
+
+    return PRIMARY_NAV.filter((def) => !isHidden(def.label))
       .map((def) => {
         const items = visibleSectionItems(itemsForSection(def.section), context).filter(
-          (item) => !adminHiddenItems.includes(item.path) && isMenuItemVisible(prefs, item.path),
+          (item) => !oldHidden.has(item.path) && !adminHiddenItems.includes(item.path) && isMenuItemVisible(prefs, item.path),
         );
         return { ...def, items, groups: groupItems(items) };
       })

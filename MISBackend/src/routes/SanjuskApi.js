@@ -6,7 +6,7 @@ const { requireAdminOrOwner } = require('../middleware/authorize');
 const sanjusk = require('../services/sanjuskApiService');
 
 /**
- * Admin → API: the SanjuSK WhatsApp integration.
+ * Advance → WhatsApp API: the SanjuSK WhatsApp integration.
  *
  * Every route here is tier-4 admin only (requireAdminOrOwner, not
  * requireAdmin — a manager should not be able to read or replace the

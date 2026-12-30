@@ -37,7 +37,7 @@ import {
 } from '../services/sanjuskService';
 
 /**
- * Admin → API: connect MIS to the SanjuSK WhatsApp API.
+ * Advance → WhatsApp API: connect MIS to the SanjuSK WhatsApp API.
  *
  * MIS could already *receive* from SanjuSK — /webhook/metabsp has verified
  * the HMAC signature and fed messages into the inbound pipeline for a while —

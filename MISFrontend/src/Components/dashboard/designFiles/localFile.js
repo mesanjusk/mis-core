@@ -5,7 +5,7 @@ import { copyPathToClipboard, launchMisFileUrl } from '../../../utils/localFileL
 import { getWorkflowLocalFilePath } from '../workflowLocalFolder';
 
 // In My Computer, a file's name opens the file itself from this PC's synced
-// Drive folder (Admin → Network Files share root + the Windows misfile://
+// Drive folder (Advance → Network Files share root + the Windows misfile://
 // opener). Elsewhere names stay plain text.
 export const LocalOpenContext = createContext(false);
 
@@ -18,8 +18,8 @@ export async function openLocalFile(file) {
     const target = getWorkflowLocalFilePath(data.result);
     if (!target) {
       throw new Error(data?.result?.driveLookupFailed
-        ? 'Drive folder could not be resolved. Check the Drive connection in Admin → Network Files.'
-        : 'The file was not found on this PC. Check Admin → Network Files share root and Drive anchor.');
+        ? 'Drive folder could not be resolved. Check the Drive connection in Advance → Network Files.'
+        : 'The file was not found on this PC. Check Advance → Network Files share root and Drive anchor.');
     }
     await copyPathToClipboard(target); // Fallback if the Windows protocol handler is not installed.
     if (!launchMisFileUrl(target, { select: false })) throw new Error('Could not open the file.');

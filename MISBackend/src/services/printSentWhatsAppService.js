@@ -109,7 +109,7 @@ async function syncVendor(id, now = new Date()) {
     await AppSetting.updateOne(active, { $set: updates });
   } catch (error) {
     const status = error.statusCode || error.status;
-    const message = [401, 403, 409].includes(status) ? 'Check the WhatsApp connection in Admin → API.'
+    const message = [401, 403, 409].includes(status) ? 'Check the WhatsApp connection in Advance → WhatsApp API.'
       : 'WhatsApp sync failed. MIS will retry automatically.';
     await AppSetting.updateOne(active, { $set: { 'value.syncError': message } });
   } finally {

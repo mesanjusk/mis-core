@@ -39,7 +39,7 @@ const { customerGroupName } = require('../utils/listMeanings');
 const ensureSanjuskConfigured = async () => {
   if (!(await sanjusk.isConfigured())) {
     throw new AppError(
-      'WhatsApp sending is not configured: save a SanjuSK API key under Admin → API.',
+      'WhatsApp sending is not configured: save a SanjuSK API key under Advance → WhatsApp API.',
       503
     );
   }
@@ -921,7 +921,7 @@ const verifyWebhook = (req, res) => {
 };
 
 // The signing secret is resolved by the caller (DB-managed value from
-// Admin → API, falling back to the METABSP_WEBHOOK_SECRET env var) and passed
+// Advance → WhatsApp API, falling back to the METABSP_WEBHOOK_SECRET env var) and passed
 // in, so this stays a pure function of (request, secret).
 const verifyMetabspSignature = (req, secret) => {
   if (!secret) return false;
@@ -1391,7 +1391,7 @@ const handleRecordedMetabspEvent = async (body) => {
 const metabspWebhookReceive = async (req, res) => {
   const body = req.body || {};
 
-  // Secret is managed from Admin → API (stored encrypted in the DB); fall back
+  // Secret is managed from Advance → WhatsApp API (stored encrypted in the DB); fall back
   // to the METABSP_WEBHOOK_SECRET env var so env-based deployments still work.
   let webhookSecret = '';
   try {

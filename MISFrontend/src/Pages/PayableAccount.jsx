@@ -430,7 +430,7 @@ export default function PayableAccount() {
     }
 
     if (!shareRoot) {
-      toast.error('Network folder is not configured. Ask Admin to set Admin → Network Files.');
+      toast.error('Network folder is not configured. Ask Admin to set Advance → Network Files.');
       return;
     }
 
@@ -998,7 +998,7 @@ export default function PayableAccount() {
                               title={
                                 localShareRoot
                                   ? 'Open synced/local Printing folder'
-                                  : 'Open local folder (Admin → Network Files must be configured)'
+                                  : 'Open local folder (Advance → Network Files must be configured)'
                               }
                             >
                               <IconButton
