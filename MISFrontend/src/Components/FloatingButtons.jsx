@@ -6,18 +6,14 @@ import AddCircleOutlineRoundedIcon from '@mui/icons-material/AddCircleOutlineRou
 import AddShoppingCartRoundedIcon from '@mui/icons-material/AddShoppingCartRounded';
 import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import PaymentsRoundedIcon from '@mui/icons-material/PaymentsRounded';
-import NotificationsActiveRoundedIcon from '@mui/icons-material/NotificationsActiveRounded';
 import AddTaskRoundedIcon from '@mui/icons-material/AddTaskRounded';
-import AddCardRoundedIcon from '@mui/icons-material/AddCardRounded';
 
 /* Icon map keyed by action label */
 const ACTION_ICONS = {
   'New Order': <AddShoppingCartRoundedIcon fontSize="small" />,
   'Receipt':   <ReceiptLongRoundedIcon fontSize="small" />,
   'Payment':   <PaymentsRoundedIcon fontSize="small" />,
-  'Followup':  <NotificationsActiveRoundedIcon fontSize="small" />,
   'Task':      <AddTaskRoundedIcon fontSize="small" />,
-  'Add UPI':   <AddCardRoundedIcon fontSize="small" />,
 };
 
 export default function FloatingButtons({ buttonsList = [] }) {

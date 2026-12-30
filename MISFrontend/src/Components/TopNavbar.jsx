@@ -5,7 +5,6 @@ import {
   AppBar,
   Avatar,
   Box,
-  Button,
   ButtonBase,
   Chip,
   Dialog,
@@ -18,7 +17,6 @@ import {
   ListItemText,
   Menu,
   MenuItem,
-  Popover,
   TextField,
   Toolbar,
   Tooltip,
@@ -33,16 +31,13 @@ import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import DashboardCustomizeRoundedIcon from '@mui/icons-material/DashboardCustomizeRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
-import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 
 import { useAuth } from '../context/AuthContext';
 import { ROUTES } from '../constants/routes';
 import { findCurrentItem, pathMatches, useNavMenu } from '../hooks/useNavMenu';
-import { useNavCustomize } from '../hooks/useNavCustomize';
-import { QUICK_ACTIONS, QUICK_LINKS, QUICK_PAGES, visibleQuickEntries } from '../constants/quickActions';
-import { SIDEBAR_GROUPS } from '../constants/sidebarMenu';
+import { homeTabPath } from '../Pages/homeTabPath';
 import { useDashboardCustomize } from '../Pages/Layout';
-import { NAVBAR_HEIGHT, SECTION_ICONS, groupHeadingSx, kbdSx } from './navStyles';
+import { NAVBAR_HEIGHT, SECTION_ICONS, kbdSx } from './navStyles';
 import AttendanceStatus from './dashboard/AttendanceStatus';
 import HomeTabsBar from './HomeTabsBar';
 import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
@@ -51,36 +46,6 @@ import { LIVE_RELEASE } from '../utils/liveRelease';
 export function shouldShowGlobalBack(pathname) {
   return ![ROUTES.HOME, ROUTES.DASHBOARD].includes(pathname);
 }
-
-/** One link inside the Quick menu. */
-function MenuLink({ item, selected, onSelect }) {
-  return (
-    <MenuItem
-      dense
-      selected={selected}
-      onClick={() => onSelect(item.path)}
-      sx={(t) => ({
-        fontSize: '0.82rem',
-        fontWeight: selected ? 700 : 500,
-        gap: 1.1,
-        borderRadius: 1.5,
-        mx: 0.5,
-        py: 0.7,
-        '&.Mui-selected': { bgcolor: alpha(t.palette.primary.main, 0.08), color: t.palette.primary.main },
-        '&.Mui-selected:hover': { bgcolor: alpha(t.palette.primary.main, 0.12) },
-      })}
-    >
-      <Box sx={{ color: selected ? 'primary.main' : 'text.secondary', display: 'flex', fontSize: 16 }}>{item.icon}</Box>
-      {item.label}
-    </MenuItem>
-  );
-}
-
-MenuLink.propTypes = {
-  item: PropTypes.shape({ path: PropTypes.string, label: PropTypes.string, icon: PropTypes.node }).isRequired,
-  selected: PropTypes.bool,
-  onSelect: PropTypes.func.isRequired,
-};
 
 /** Every reachable page in one flat list, for quick-find. */
 function flattenMenu(sections) {
@@ -191,173 +156,16 @@ QuickFind.propTypes = {
   onNavigate: PropTypes.func.isRequired,
 };
 
-const ALL_MENU_PATHS = new Set(SIDEBAR_GROUPS.flatMap((g) => g.items.map((i) => i.path)));
-
-/**
- * Resolve the Quick menu (former right sidebar and footer) for the signed-in
- * user. A page that is in the main menu but hidden from this user there (role,
- * group or hidden-item rules) is hidden here too.
- */
-function useQuickMenu(sections) {
-  const { permissions } = useAuth();
-  const { prefs } = useNavCustomize();
-  return useMemo(() => {
-    const visibleMenuPaths = new Set(sections.flatMap((s) => [s.directPath, ...s.items.map((i) => i.path)]));
-    const isPathBlocked = (path) => ALL_MENU_PATHS.has(path) && !visibleMenuPaths.has(path);
-    const base = { isPathBlocked };
-    const actions = visibleQuickEntries(QUICK_ACTIONS, {
-      ...base,
-      adminHidden: permissions?.rightActionsHidden || [],
-      userHidden: prefs.rightActionsHidden || [],
-    });
-    const links = visibleQuickEntries(QUICK_LINKS, {
-      ...base,
-      adminHidden: permissions?.rightLinksHidden || [],
-      userHidden: prefs.rightLinksHidden || [],
-    });
-    const shown = new Set([...actions, ...links].map((e) => e.path));
-    const pages = visibleQuickEntries(QUICK_PAGES, {
-      ...base,
-      adminHidden: permissions?.footerHidden || [],
-      userHidden: prefs.footerHidden || [],
-      excludePaths: shown,
-    });
-    return { actions, links, pages };
-  }, [sections, permissions, prefs]);
-}
-
-/** "Quick" button: one-click actions as tiles, shortcuts and more pages. */
-function QuickMenu({ actions, links, pages, pathname, onNavigate }) {
-  const [anchorEl, setAnchorEl] = useState(null);
-  const open = Boolean(anchorEl);
-  if (!actions.length && !links.length && !pages.length) return null;
-
-  const close = () => setAnchorEl(null);
-  const run = (entry) => {
-    close();
-    onNavigate(entry.path);
-  };
-
-  return (
-    <>
-      <Tooltip title="Quick actions and shortcuts">
-        <Button
-          aria-label="Quick menu"
-          aria-haspopup="true"
-          aria-expanded={open ? 'true' : undefined}
-          onClick={(e) => setAnchorEl(e.currentTarget)}
-          startIcon={<BoltRoundedIcon fontSize="small" />}
-          sx={(t) => ({
-            textTransform: 'none',
-            fontWeight: 700,
-            fontSize: '0.78rem',
-            height: 34,
-            px: { xs: 0.75, md: 1.25 },
-            minWidth: 0,
-            borderRadius: 2,
-            color: t.palette.primary.main,
-            bgcolor: alpha(t.palette.primary.main, open ? 0.14 : 0.08),
-            '& .MuiButton-startIcon': { mr: { xs: 0, md: 0.5 } },
-            '&:hover': { bgcolor: alpha(t.palette.primary.main, 0.14) },
-          })}
-        >
-          <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>Quick</Box>
-        </Button>
-      </Tooltip>
-      <Popover
-        open={open}
-        anchorEl={anchorEl}
-        onClose={close}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-        PaperProps={{
-          sx: {
-            width: 340,
-            maxWidth: 'calc(100vw - 16px)',
-            borderRadius: 2.5,
-            border: '1px solid',
-            borderColor: 'divider',
-            boxShadow: '0 12px 32px rgba(15, 23, 42, 0.12)',
-            mt: 0.75,
-          },
-        }}
-      >
-        {!!actions.length && (
-          <Box sx={{ p: 1.25 }}>
-            <Typography sx={{ ...groupHeadingSx, px: 0.5, pt: 0 }}>Actions</Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 0.75 }}>
-              {actions.map((a) => (
-                <ButtonBase
-                  key={a.label}
-                  onClick={() => run(a)}
-                  sx={(t) => {
-                    const c = t.palette.primary.main;
-                    return {
-                      flexDirection: 'column',
-                      gap: 0.5,
-                      py: 1.1,
-                      px: 0.5,
-                      borderRadius: 2,
-                      border: `1px solid ${alpha(c, 0.18)}`,
-                      bgcolor: alpha(c, 0.06),
-                      color: c,
-                      transition: 'background 0.15s, transform 0.15s',
-                      '&:hover': { bgcolor: alpha(c, 0.12), transform: 'translateY(-1px)' },
-                    };
-                  }}
-                >
-                  {a.icon}
-                  <Typography sx={{ fontSize: '0.7rem', fontWeight: 700, color: 'text.primary', textAlign: 'center', lineHeight: 1.15 }}>
-                    {a.label}
-                  </Typography>
-                </ButtonBase>
-              ))}
-            </Box>
-          </Box>
-        )}
-        {!!actions.length && !!links.length && <Divider />}
-        {!!links.length && (
-          <Box sx={{ py: 0.75 }}>
-            <Typography sx={{ ...groupHeadingSx, pt: 0.25 }}>Shortcuts</Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              {links.map((l) => (
-                <MenuLink key={l.label} item={l} selected={pathMatches(pathname, l.path)} onSelect={() => run(l)} />
-              ))}
-            </Box>
-          </Box>
-        )}
-        {(!!actions.length || !!links.length) && !!pages.length && <Divider />}
-        {!!pages.length && (
-          <Box sx={{ py: 0.75 }}>
-            <Typography sx={{ ...groupHeadingSx, pt: 0.25 }}>More pages</Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
-              {pages.map((l) => (
-                <MenuLink key={l.label} item={l} selected={pathMatches(pathname, l.path)} onSelect={() => run(l)} />
-              ))}
-            </Box>
-          </Box>
-        )}
-      </Popover>
-    </>
-  );
-}
-
-QuickMenu.propTypes = {
-  actions: PropTypes.array.isRequired,
-  links: PropTypes.array.isRequired,
-  pages: PropTypes.array.isRequired,
-  pathname: PropTypes.string.isRequired,
-  onNavigate: PropTypes.func.isRequired,
-};
-
 /** Pages that are opened from a button or a list, not from the menu. */
 const OTHER_PAGES = [
   { path: ROUTES.ORDERS_NEW, label: 'New Order' },
   { path: ROUTES.RECEIPT, label: 'Receipt' },
   { path: ROUTES.PAYMENT, label: 'Payment' },
   { path: ROUTES.TASKS_NEW, label: 'New Task' },
-  { path: ROUTES.REPORTS_ORDERS, label: 'Orders Board' },
-  { path: ROUTES.POST_PRINTING_CONTROL, label: 'Post Print' },
+  { path: ROUTES.ADD_CUSTOMER, label: 'Add Customer' },
+  { path: ROUTES.ADD_ITEM, label: 'Add Item' },
+  { path: ROUTES.ADD_USER, label: 'Add User' },
+  { path: ROUTES.DIARY_UPLOAD, label: 'Diary Upload' },
   { path: '/orderUpdate', label: 'Order' },
   { path: '/updateDelivery', label: 'Delivery' },
   { path: '/customers', label: 'Customer' },
@@ -380,12 +188,10 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
   const homeTabs = useHomeTabsBar();
-  const quick = useQuickMenu(sections);
   const quickFindEntries = useMemo(() => [
+    ...homeTabs.tabs.map(({ id, label, icon: Icon }) => ({ path: homeTabPath(id), label, icon: <Icon fontSize="small" />, trail: 'Home' })),
     ...flattenMenu(sections),
-    ...quick.actions.map((a) => ({ ...a, trail: 'Quick action' })),
-    ...quick.pages.map((p) => ({ ...p, trail: 'More pages' })),
-  ].filter((e, i, all) => all.findIndex((x) => x.path === e.path) === i), [sections, quick.actions, quick.pages]);
+  ], [sections, homeTabs.tabs]);
 
   useEffect(() => {
     if (!userName) navigate(ROUTES.LOGIN);
@@ -473,15 +279,6 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
             <SearchRoundedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-
-        {/* Quick actions & shortcuts (formerly the right sidebar) */}
-        <QuickMenu
-          actions={quick.actions}
-          links={quick.links}
-          pages={quick.pages}
-          pathname={pathname}
-          onNavigate={navigate}
-        />
 
         {/* Attendance — start/end day, next to the user's name */}
         <Box sx={{ display: { xs: 'none', sm: 'flex' }, mx: 0.5 }}>

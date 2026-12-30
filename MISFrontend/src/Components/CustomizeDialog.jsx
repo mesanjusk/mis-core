@@ -25,8 +25,7 @@ import { fetchMobileVisibilitySettings, saveMobileVisibilitySettings } from '../
 import { fetchCustomerGroups, fetchCustomers } from '../services/customerService';
 import axios from '../apiClient.js';
 
-import { QUICK_ACTION_LABELS as RIGHT_ACTIONS, QUICK_LINK_LABELS as RIGHT_LINKS, QUICK_PAGES } from '../constants/quickActions';
-const TOP_NAV_ITEMS = ['Attendance', 'Orders', 'Accounts', 'Reports', 'WhatsApp', 'Admin'];
+const TOP_NAV_ITEMS = ['Orders', 'Accounts', 'Reports', 'WhatsApp', 'Admin'];
 
 const DEFAULT_MOBILE_SETTINGS = {
   defaultHidden: true,
@@ -99,28 +98,10 @@ export default function CustomizeDialog({ open, onClose }) {
       return { ...prev, menuHidden: hidden.includes(path) ? hidden.filter((p) => p !== path) : [...hidden, path] };
     });
 
-  const toggleRightAction = (label) =>
-    setDraft((prev) => {
-      const hidden = prev.rightActionsHidden || [];
-      return { ...prev, rightActionsHidden: hidden.includes(label) ? hidden.filter((l) => l !== label) : [...hidden, label] };
-    });
-
-  const toggleRightLink = (label) =>
-    setDraft((prev) => {
-      const hidden = prev.rightLinksHidden || [];
-      return { ...prev, rightLinksHidden: hidden.includes(label) ? hidden.filter((l) => l !== label) : [...hidden, label] };
-    });
-
   const toggleTopNav = (label) =>
     setDraft((prev) => {
       const hidden = prev.topNavHidden || [];
       return { ...prev, topNavHidden: hidden.includes(label) ? hidden.filter((l) => l !== label) : [...hidden, label] };
-    });
-
-  const toggleFooter = (label) =>
-    setDraft((prev) => {
-      const hidden = prev.footerHidden || [];
-      return { ...prev, footerHidden: hidden.includes(label) ? hidden.filter((l) => l !== label) : [...hidden, label] };
     });
 
 
@@ -155,8 +136,6 @@ export default function CustomizeDialog({ open, onClose }) {
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ px: 3 }} variant="scrollable" scrollButtons="auto">
         <Tab label="Sidebar" />
         <Tab label="Menu Items" />
-        <Tab label="Quick Menu" />
-        <Tab label="More Pages" />
         {isAdmin && <Tab label="Mobile Numbers" />}
       </Tabs>
 
@@ -208,60 +187,8 @@ export default function CustomizeDialog({ open, onClose }) {
           </Box>
         )}
 
-        {/* ── Quick menu (top bar) ── */}
-        {tab === 2 && (
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose what appears in the top bar&apos;s Quick menu.
-            </Typography>
-            <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-              Quick Actions
-            </Typography>
-            <Box sx={{ pl: 1, mt: 0.25, mb: 2 }}>
-              {RIGHT_ACTIONS.map((label) => (
-                <FormControlLabel
-                  key={label}
-                  control={<Switch size="small" checked={!(draft.rightActionsHidden || []).includes(label)} onChange={() => toggleRightAction(label)} />}
-                  label={<Typography variant="body2">{label}</Typography>}
-                  sx={{ display: 'flex', mx: 0, my: 0.2 }}
-                />
-              ))}
-            </Box>
-            <Typography variant="caption" fontWeight={800} color="text.disabled" sx={{ textTransform: 'uppercase', letterSpacing: 0.8 }}>
-              Shortcuts
-            </Typography>
-            <Box sx={{ pl: 1, mt: 0.25 }}>
-              {RIGHT_LINKS.map((label) => (
-                <FormControlLabel
-                  key={`link-${label}`}
-                  control={<Switch size="small" checked={!(draft.rightLinksHidden || []).includes(label)} onChange={() => toggleRightLink(label)} />}
-                  label={<Typography variant="body2">{label}</Typography>}
-                  sx={{ display: 'flex', mx: 0, my: 0.2 }}
-                />
-              ))}
-            </Box>
-          </Box>
-        )}
-
-        {/* ── More pages (Quick menu, formerly the footer) ── */}
-        {tab === 3 && (
-          <Box>
-            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
-              Choose which links appear under &quot;More pages&quot; in the top bar&apos;s Quick menu.
-            </Typography>
-            {QUICK_PAGES.map((link) => (
-              <FormControlLabel
-                key={link.label}
-                control={<Switch size="small" checked={!(draft.footerHidden || []).includes(link.label)} onChange={() => toggleFooter(link.label)} />}
-                label={<Typography variant="body2">{link.label}</Typography>}
-                sx={{ display: 'flex', mx: 0, my: 0.2 }}
-              />
-            ))}
-          </Box>
-        )}
-
         {/* ── Mobile Number Visibility (admin only) ── */}
-        {tab === 4 && isAdmin && (
+        {tab === 2 && isAdmin && (
           <Box>
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1.5 }}>
               Control whether customer and staff mobile numbers are visible to non-admin users. Admins always see full numbers.

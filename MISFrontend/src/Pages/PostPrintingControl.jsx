@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -116,7 +117,7 @@ const JOB_TYPE_LABEL = {
 
 const JOB_STATUS_COLOR = { draft: 'default', in_progress: 'warning', completed: 'success', cancelled: 'error' };
 
-export default function PostPrintingControl() {
+export default function PostPrintingControl({ canAddJobs = false }) {
   const navigate = useNavigate();
   const [allOrders, setAllOrders] = useState([]);
   const [vendorPayable, setVendorPayable] = useState([]);
@@ -236,7 +237,7 @@ export default function PostPrintingControl() {
       <Paper elevation={0} sx={{ p: { xs: 1.25, md: 2 }, borderRadius: 4, border: '1px solid', borderColor: 'divider' }}>
         <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} justifyContent="space-between" gap={1.5}>
           <Box>
-            <Typography variant="h5" fontWeight={900} color="primary.main">Post Printing Control</Typography>
+            <Typography variant="h5" fontWeight={900} color="primary.main">Orders in post-printing</Typography>
             <Typography variant="body2" color="text.secondary">Printing done → Post Design Team assigns contractors → Finishing → Ready → Delivery</Typography>
           </Box>
           <Button startIcon={loading ? <CircularProgress size={16} /> : <RefreshRoundedIcon />} onClick={load} variant="contained" sx={{ borderRadius: 2.5 }}>
@@ -281,11 +282,11 @@ export default function PostPrintingControl() {
                     )}
                   </Stack>
                   <Stack direction="row" spacing={0.75}>
-                    <ActionButton
+                    {canAddJobs && <ActionButton
                       title="Add Post-Print Job"
                       icon={<StorefrontRoundedIcon fontSize="small" />}
                       onClick={() => navigate(`${ROUTES.POST_PRINTING_JOBS}?order=${order.Order_uuid}`)}
-                    />
+                    />}
                     <ActionButton
                       title="Mark Ready"
                       icon={<CheckCircleRoundedIcon fontSize="small" />}
@@ -313,7 +314,7 @@ export default function PostPrintingControl() {
                   </Stack>
                 ) : (
                   <Typography variant="caption" color="text.secondary" fontStyle="italic">
-                    No post-print jobs assigned yet. Click the contractor icon to add one.
+                    No post-print jobs assigned yet.{canAddJobs && ' Click the contractor icon to add one.'}
                   </Typography>
                 )}
               </Paper>
@@ -449,3 +450,5 @@ export default function PostPrintingControl() {
     </Box>
   );
 }
+
+PostPrintingControl.propTypes = { canAddJobs: PropTypes.bool };

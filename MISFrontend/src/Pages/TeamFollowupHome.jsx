@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Box, LinearProgress, Stack, Tab, Tabs, Typography } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
 import { ADMIN_ROLES, canViewPrintSent, isRoleAllowed } from '../constants/roles';
@@ -15,11 +15,13 @@ const ADMIN_VIEWS = [
   ['mine', 'My Tasks'], ['settings', 'Print Settings'],
 ];
 
-export default function TeamFollowupHome({ active = true, gmailConnectionResult = '' }) {
+export default function TeamFollowupHome({ active = true, gmailConnectionResult = '', openView = null }) {
   const { permissions, userName } = useAuth();
   const role = useRoleKey();
   const isAdmin = isRoleAllowed(ADMIN_ROLES, role);
   const [selected, setSelected] = useState(gmailConnectionResult && isAdmin ? 'settings' : isAdmin ? 'orders' : 'mine');
+  // A link to one view, such as My Tasks; a new object for every visit.
+  useEffect(() => { if (openView?.id) setSelected(openView.id); }, [openView]);
   const visibleViews = ADMIN_VIEWS.filter(([id]) => (isAdmin
     ? id !== 'settings' || permissions?.canUseEmail !== false
     : id === 'mine' || (id === 'printSent' && canViewPrintSent(role))));

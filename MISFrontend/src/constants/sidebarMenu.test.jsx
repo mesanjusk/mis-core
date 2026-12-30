@@ -59,10 +59,19 @@ describe('Business Reports', () => {
   });
 });
 
-describe('Item master pages', () => {
-  it('are all reachable from the Production heading', () => {
-    const paths = itemsForSection('production').map((item) => item.path);
-    expect(paths).toEqual(expect.arrayContaining([ROUTES.ADD_ITEM, ROUTES.ITEM_GROUPS, ROUTES.REPORTS_ITEMS]));
+describe('one entry per page', () => {
+  const paths = allItems.map((item) => item.path);
+
+  it('leaves the home tabs to the Home heading', () => {
+    for (const path of ['/attendance', '/tasks/my', '/allOrdersList', '/reports/outstanding', '/rate-calculator', '/accounts/followups']) {
+      expect(paths).not.toContain(path);
+    }
+  });
+
+  it('leaves add forms to their report, and lists to Master Lists', () => {
+    for (const path of [ROUTES.ADD_CUSTOMER, ROUTES.ADD_ITEM, ROUTES.ADD_USER]) expect(paths).not.toContain(path);
+    expect(paths.filter((path) => path.startsWith(ROUTES.MASTER_LISTS))).toEqual([ROUTES.MASTER_LISTS]);
+    expect(paths).toEqual(expect.arrayContaining([ROUTES.REPORTS_CUSTOMERS, ROUTES.REPORTS_ITEMS, ROUTES.REPORTS_USERS]));
   });
 });
 

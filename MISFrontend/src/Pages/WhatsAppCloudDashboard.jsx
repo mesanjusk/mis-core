@@ -19,9 +19,11 @@ import { fetchWhatsAppStatus } from '../services/whatsappCloudService';
 import { parseApiError } from '../utils/parseApiError';
 import { ErrorState, FilterToolbar, LoadingSkeleton, SectionCard } from '../Components/ui';
 import WhatsAppProjectHub from '../Components/whatsappCloud/WhatsAppProjectHub';
+import { getVisibleHomeTabs } from './homeTabs';
 import { useAuth } from '../context/AuthContext';
 
 const MessagesPanel = lazy(() => import('../Components/whatsappCloud/MessagesPanel'));
+const SanjuskInbox = lazy(() => import('./HomeInbox'));
 const SendMessagePanel = lazy(() => import('../Components/whatsappCloud/SendMessagePanel'));
 const WhatsAppAttendanceSettings = lazy(() => import('../Components/whatsappCloud/WhatsAppAttendanceSettings'));
 const WhatsAppMessageTemplates = lazy(() => import('../Components/whatsappCloud/WhatsAppMessageTemplates'));
@@ -32,6 +34,9 @@ const navItems = [
   { key: 'messageTemplates', label: 'Message Text' },
   { key: 'settings',         label: 'Settings' },
 ];
+
+// The chats of the SanjuSK account (Admin → WhatsApp API); Chats are the direct Meta account's.
+const sanjuskNavItem = { key: 'sanjusk', label: 'SanjuSK Chats' };
 
 const adminNavItems = [
   { key: 'projectHub',      label: '🗂 Project Hub' },
@@ -47,15 +52,19 @@ const getFriendlyStatusError = (error) => {
 
 export default function WhatsAppCloudDashboard() {
   const isDesktop = useMediaQuery((theme) => theme.breakpoints.up('md'));
-  const { isSuperAdmin } = useAuth();
+  const { isSuperAdmin, permissions } = useAuth();
+  const canOpenInbox = getVisibleHomeTabs(permissions, { app: true }).some(({ id }) => id === 'inbox');
   const visibleNavItems = useMemo(
-    () => (isSuperAdmin ? [...navItems, ...adminNavItems] : navItems),
-    [isSuperAdmin],
+    () => [
+      navItems[0], ...(canOpenInbox ? [sanjuskNavItem] : []), ...navItems.slice(1),
+      ...(isSuperAdmin ? adminNavItems : []),
+    ],
+    [isSuperAdmin, canOpenInbox],
   );
   // ?tab=templates lets the retired standalone send page redirect
   // straight to the Templates tab here.
   const [searchParams] = useSearchParams();
-  const initialTab = ['inbox', 'templates', 'messageTemplates', 'settings'].includes(searchParams.get('tab'))
+  const initialTab = ['inbox', ...(canOpenInbox ? ['sanjusk'] : []), 'templates', 'messageTemplates', 'settings'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'inbox';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -115,6 +124,7 @@ export default function WhatsAppCloudDashboard() {
 
   const renderPanel = (tabKey) => {
     if (tabKey === 'inbox') return <MessagesPanel search={search} />;
+    if (tabKey === 'sanjusk') return <Box sx={{ height: '100%', p: 1 }}><SanjuskInbox search={search} /></Box>;
     if (tabKey === 'templates') return <SendMessagePanel />;
     if (tabKey === 'messageTemplates') return <WhatsAppMessageTemplates />;
     if (tabKey === 'projectHub' && isSuperAdmin) return <WhatsAppProjectHub />;

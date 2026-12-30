@@ -119,7 +119,7 @@ const HOME_TABS = [
   { id: 'dashboard', label: 'Dashboard', icon: DashboardRoundedIcon, Component: DashboardHome },
   { id: 'workflow', label: 'Workflow', icon: AssignmentRoundedIcon },
   { id: 'teamFollowup', label: 'Team Follow-up', icon: PeopleAltRoundedIcon, Component: TeamFollowup },
-  { id: 'inbox', label: 'Inbox', icon: ChatRoundedIcon, Component: HomeInbox },
+  { id: 'inbox', label: 'Inbox', icon: ChatRoundedIcon, Component: HomeInbox, appOnly: true },
   { id: 'dayBook', label: 'Day Book', icon: MenuBookRoundedIcon, Component: DayBookHome, requiresAccounts: true },
   { id: 'attendance', label: 'Attendance', icon: EventAvailableRoundedIcon, Component: AttendanceHome },
   { id: 'orders', label: 'Orders', icon: ListAltRoundedIcon, Component: AllOrders },
@@ -130,16 +130,17 @@ const HOME_TABS = [
   { id: 'pendingBills', label: 'Pending Bills', icon: ReceiptLongRoundedIcon, Component: PendingBills },
 ];
 
-export const HOME_TAB_PRELOADERS = [loadHomeInbox, loadDayBookLedger, loadAllAttandance, loadAllOrders, loadOutstandingReport, loadPayableAccount, loadRateCalculator, loadPaymentFollowup];
+export const HOME_TAB_PRELOADERS = [loadDayBookLedger, loadAllAttandance, loadAllOrders, loadOutstandingReport, loadPayableAccount, loadRateCalculator, loadPaymentFollowup];
 
 export const LEGACY_HOME_TAB_IDS = {
   quickLinks: 'workflow', recentAttendance: 'attendance', ordersBoard: 'orders',
   delivery: 'orders', bills: 'orders',
   transaction4D: 'dayBook', workflowAudit: 'workflow',
 };
-export function getVisibleHomeTabs(permissions) {
+/** `app`: also the tabs only the Workflow app has. On Home, the inbox is in WhatsApp Cloud. */
+export function getVisibleHomeTabs(permissions, { app = false } = {}) {
   const available = HOME_TABS.filter((tab) =>
-    !tab.requiresAccounts || permissions?.canViewAccounts !== false);
+    (app || !tab.appOnly) && (!tab.requiresAccounts || permissions?.canViewAccounts !== false));
   const configured = permissions?.allowedWidgets || [];
   if (!configured.length) return available;
   const allowed = new Set(configured.map((id) => LEGACY_HOME_TAB_IDS[id] || id));

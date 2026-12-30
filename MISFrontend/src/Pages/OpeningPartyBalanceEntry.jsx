@@ -22,7 +22,7 @@ import {
   buildOpeningBalancePayableParameters,
   buildOpeningBalanceReceivableParameters,
 } from '../constants/whatsappTemplates';
-import { ROUTES } from '../constants/routes';
+import { homeTabPath } from './homeTabPath';
 import { isOfficeRole, isSuperAdminRole } from '../constants/roles';
 import { isOfficeOrVendor } from '../utils/masterLists';
 
@@ -195,7 +195,7 @@ export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
 
         if (sendWhatsAppAfterSave) await sendWhatsApp(phoneNumber, customer);
 
-        navigate(ROUTES.REPORTS_ORDERS);
+        navigate(homeTabPath('workflow'));
       } else {
         toast.error('Failed to add Transaction');
       }

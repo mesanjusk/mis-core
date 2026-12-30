@@ -197,7 +197,7 @@ export default function WorkflowApp({
   const canManageDesign = usePermission('canManageDesignFiles');
   const { permissions } = useAuth();
   const roleKey = useRoleKey();
-  const homeTabs = useMemo(() => getVisibleHomeTabs(permissions), [permissions]);
+  const homeTabs = useMemo(() => getVisibleHomeTabs(permissions, { app: true }), [permissions]);
   const shortcuts = [
     homeTabs.some(({ id }) => id === 'workflow') && {
       id: 'designArchive', label: 'My Computer', icon: ComputerOutlined, Component: DesignArchive, props: { archiveOnly: true },
