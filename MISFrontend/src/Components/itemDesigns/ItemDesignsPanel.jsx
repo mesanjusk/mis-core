@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
 import useInfiniteScroll from '../../hooks/useInfiniteScroll';
+import AddDesigns from './AddDesigns';
 import { move } from './designModel';
 
 // Photos, designs and add-ons of one MIS item or wedding card number, opened from
@@ -11,7 +12,6 @@ import { move } from './designModel';
 
 const DesignEditor = lazy(() => import('./DesignEditor'));
 const AddOnsPanel = lazy(() => import('./AddOnsPanel'));
-const ManyDesigns = lazy(() => import('./ManyDesigns'));
 
 const btn = 'rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-40';
 const field = 'rounded-xl border border-gray-300 px-3 py-2 text-sm';
@@ -28,11 +28,13 @@ Badge.propTypes = { status: PropTypes.string };
 
 /** section 'designs': only the designs, inside the item window, which has its own tabs.
     card: a wedding card number ("M:501"). Without it, the Wedding Card item lists its cards. */
-export default function ItemDesignsPanel({ itemUuid, card: startCard = '', section = '', onEditing }) {
+export default function ItemDesignsPanel({ itemUuid, card: startCard = '', section = '', onEditing, onBusy }) {
   const [nav, setNav] = useState({ card: startCard, design: '', tab: 'designs' });
   const { card, tab } = nav;
-  const open = nav.design; // designUuid, 'new', 'many', or 'own': the card's own photos and status
+  const open = nav.design; // designUuid, or 'own': the card's own photos and status
+  const [adding, setAdding] = useState(false);
   useEffect(() => { onEditing?.(Boolean(open)); }, [open, onEditing]);
+  useEffect(() => { onBusy?.(adding); }, [adding, onBusy]);
   const [data, setData] = useState(null);
   const [state, setState] = useState('loading');
   const [notice, setNotice] = useState('');
@@ -77,20 +79,12 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', secti
     catch (e) { await loadDesigns(); setNotice(message(e, 'The order could not be saved.')); }
   }
 
-  if (open === 'many' && data) {
-    return (
-      <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening…</p>}>
-        <ManyDesigns itemUuid={itemUuid} cardRef={card} cardPhotos={data.photos} itemTitle={data.item?.title || 'this product'} existing={rows} onDone={() => go({})} />
-      </Suspense>
-    );
-  }
-
   if (open) {
     const [brand, code] = card.split(':');
     return (
       <div className="p-3">
         <Suspense fallback={<p role="status" className="p-4 text-gray-600">Opening the design…</p>}>
-          <DesignEditor key={open} itemUuid={itemUuid} designUuid={open === 'own' || open === 'new' ? '' : open} cardRef={open === 'own' ? '' : card}
+          <DesignEditor key={open} itemUuid={itemUuid} designUuid={open === 'own' ? '' : open} cardRef={open === 'own' ? '' : card}
             wedding={open === 'own' ? { brand, code } : null}
             onSaved={(d) => setNav({ card, design: open === 'own' ? 'own' : d.designUuid, tab: 'designs' })}
             onDone={() => go({})} />
@@ -132,13 +126,10 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', secti
             {wedding && ' · Open a card to add its designs. Card numbers and prices are in Rate Calculator.'}
           </p>
         </div>
-        {!wedding && data && <div className="flex flex-wrap gap-2">
-          {card && <button type="button" onClick={() => go({ design: 'own' })} className={btn}>Card photos and show/hide</button>}
-          <button type="button" onClick={() => go({ design: 'new' })} className={btn}>+ Add one design</button>
-          <button type="button" onClick={() => go({ design: 'many' })} className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">+ Add many designs</button>
-        </div>}
+        {!wedding && data && card && <button type="button" disabled={adding} onClick={() => go({ design: 'own' })} className={btn}>Card photos and show/hide</button>}
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
+      {!wedding && data && <AddDesigns key={card} itemUuid={itemUuid} cardRef={card} cardPhotos={data.photos} existing={rows} onBusy={setAdding} onAdded={loadDesigns} />}
+      <div className={'mb-3 flex-wrap gap-2 ' + (rows.length > 6 || wedding ? 'flex' : 'hidden')}>
         <input type="search" aria-label="Search designs" placeholder="Search by name or code" value={q} onChange={e => { setQ(e.target.value); setLimit(PAGE); }} className={field + ' min-w-[200px] flex-1'} />
         <select aria-label="Filter designs" value={filter} onChange={e => { setFilter(e.target.value); setLimit(PAGE); }} className={field}>
           <option value="all">All ({rows.length})</option>
@@ -180,10 +171,10 @@ export default function ItemDesignsPanel({ itemUuid, card: startCard = '', secti
       </div>
       {moreRow}
       {state === 'loading' && <p role="status" className="p-6 text-center text-gray-500">Loading designs…</p>}
-      {state === 'ready' && !shown.length && <p className="p-6 text-center text-gray-500">{rows.length ? 'Nothing matches.' : card ? 'No designs yet. Until you add one, sanjusk.in shows this card once, with its own photos.' : 'No designs yet. Add the first one.'}</p>}
+      {state === 'ready' && !shown.length && <p className="p-6 text-center text-gray-500">{rows.length ? 'Nothing matches.' : card ? 'No designs yet. sanjusk.in shows this card once, with its own photos.' : 'No designs yet.'}</p>}
       {state === 'error' && <p className="p-6 text-center"><button type="button" className={btn} onClick={loadDesigns}>Try again</button></p>}
     </div>
   );
 }
 
-ItemDesignsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, section: PropTypes.string, onEditing: PropTypes.func };
+ItemDesignsPanel.propTypes = { itemUuid: PropTypes.string.isRequired, card: PropTypes.string, section: PropTypes.string, onEditing: PropTypes.func, onBusy: PropTypes.func };
