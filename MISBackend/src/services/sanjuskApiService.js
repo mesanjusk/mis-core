@@ -3,6 +3,7 @@ const { AppSetting } = require('../repositories/appSetting');
 const { encrypt, decrypt } = require('../utils/crypto');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
+const { assertTestNumber } = require('../utils/testMode');
 
 /**
  * Client for the SanjuSK WhatsApp API (https://meta.sanjusk.in/api/v1).
@@ -213,6 +214,7 @@ const resolveCredentials = async ({ requireEnabled = true } = {}) => {
  * One place where a failed call becomes a message a human can act on.
  */
 const request = async ({ method, path, body, requireEnabled = true }) => {
+  if (path.startsWith('/send')) assertTestNumber(body?.phone);
   const { baseUrl, apiKey } = await resolveCredentials({ requireEnabled });
 
   try {

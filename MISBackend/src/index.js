@@ -9,7 +9,7 @@ if (missingEnvVars.length > 0) {
 }
 
 // Before anything that can call another service.
-const { isTestMode, installOutboundGuard } = require("./utils/testMode");
+const { installOutboundGuard, isTestMode } = require("./utils/testMode");
 if (isTestMode()) installOutboundGuard();
 
 const express = require("express");
@@ -17,6 +17,7 @@ const cors = require("cors");
 const mongoSanitize = require('express-mongo-sanitize');
 const helmet = require("helmet");
 const http = require("http");
+const goLive = require("./services/goLiveService");
 const connectDB = require("./config/mongo");
 const { getReadiness } = require("./utils/readiness");
 const compression = require("compression");
@@ -170,6 +171,9 @@ app.get("/ready", async (_req, res) => {
 });
 
 // ---------- API routes ----------
+// Test data is being removed: nothing may be saved for those seconds.
+app.use("/api", (_req, res, next) => (goLive.isClearing() ? res.status(503).json({ success: false, message: "MIS is getting ready. Try again in a minute." }) : next()));
+app.use("/api/go-live", require("./routes/GoLive"));
 // Edits: only admins, and only after the super admin approved them.
 app.use("/api", require("./middleware/editApproval"));
 app.use("/api/approvals", require("./routes/Approvals"));
@@ -245,9 +249,40 @@ app.use("/vendors", legacyRedirect("/api/vendors"));
 app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
 
 // ---------- Init DB + schedulers ----------
+const started = new Set();
+/** Starts the automatic jobs that are switched on. Called again when one more is switched on. */
+function startAutomation() {
+  const { live, drive, whatsapp } = goLive.opened();
+  const once = (name, on, run) => {
+    if (!on || started.has(name)) return;
+    started.add(name);
+    run();
+  };
+  if (isTestMode()) logger.warn({ drive, whatsapp }, "TEST_MODE is on: email is off; Drive and WhatsApp as chosen in Test and go live.");
+  once("drive", live || drive, () => {
+    require('./services/designIntakeService').initDesignIntake();
+    require('./services/designCoverageService').initDesignCoverage();
+    require('./services/earlyPrintFolderService').initEarlyPrintFolders();
+    require('./services/driveClientFolderService').initClientFolderSync();
+  });
+  once("whatsapp", live || whatsapp, () => {
+    initTaskDigestScheduler();
+    initProofFollowupScheduler();
+    initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });
+    require('./services/sanjuskAttendancePoller').initSanjuskAttendancePoller();
+    initInboundWebhookRetry();
+  });
+  once("live", live, () => {
+    initPrintSentSync();
+    initPrintSentWhatsAppSync();
+  });
+}
+goLive.onChange(startAutomation);
+
 (async () => {
   await require('./utils/copyOnStart').copyOnStart();
   await connectDB();
+  await goLive.start();
 
   // In test mode too: it only fills this database.
   require('./services/starterItemGroups').addStarterItemGroups()
@@ -256,23 +291,9 @@ app.use("/paymentfollowup", legacyRedirect("/api/paymentfollowup"));
     .then((added) => { if (added) logger.info({ added }, "Items with a work list added"); })
     .catch((err) => logger.warn({ err }, "Item groups could not be added"));
 
-  if (isTestMode()) {
-    logger.warn("TEST_MODE is on: no automatic jobs, no WhatsApp or email, no Drive changes.");
-    return;
-  }
-
-  initPrintSentSync();
-  initPrintSentWhatsAppSync();
-  require('./services/designIntakeService').initDesignIntake();
-  require('./services/designCoverageService').initDesignCoverage();
-  require('./services/earlyPrintFolderService').initEarlyPrintFolders();
-  require('./services/driveClientFolderService').initClientFolderSync();
-  initTaskDigestScheduler();
-  initProofFollowupScheduler();
-  initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });
-  require('./services/sanjuskAttendancePoller').initSanjuskAttendancePoller();
-  initInboundWebhookRetry();
+  // Orders of sanjusk.in only move between lists of this database.
   require('./services/websiteOrderService').initWebsiteOrderSync();
+  startAutomation();
 })();
 
 // ---------- Error handling ----------

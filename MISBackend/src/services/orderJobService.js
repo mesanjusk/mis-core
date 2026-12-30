@@ -20,6 +20,8 @@ const { ensureInHouseVendor } = require("./inHouseVendorService");
 const { nextProductionJobNumber, upsertVendorJob } = require("./vendorJobService");
 const { mapVendorJobType } = require("../utils/orderHelpers");
 const { isEnquiry } = require("../utils/orderNumbers");
+const { ORDER_STAGES, isClosedStage, normalizeLegacyStage } = require("../constants/orderStages");
+const logger = require("../utils/logger");
 
 const key = (v) => String(v ?? "").trim().toLowerCase();
 const money = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -115,6 +117,7 @@ async function updateJob(jobUuid, { vendorUuid, done, user = "" } = {}) {
   if (job.order_key.startsWith("work:")) {
     const { updateServiceWork } = require("./addonWorkService");
     await updateServiceWork({ orderId: job.order_uuid, workRowId: job.order_key.slice(5), vendorUuid, done, user });
+    if (done === true) await moveWithJobs(job.order_uuid, user);
     return ProductionJob.findOne({ job_uuid: job.job_uuid }).lean();
   }
   const set = {};
@@ -130,7 +133,36 @@ async function updateJob(jobUuid, { vendorUuid, done, user = "" } = {}) {
   const wasDone = job.status === "completed";
   Object.assign(set, { status: isDone ? "completed" : vendor ? "sent" : "draft", doneAt: isDone ? (wasDone ? job.doneAt : new Date()) : null, doneBy: isDone ? (wasDone ? job.doneBy : user) : "" });
   await ProductionJob.updateOne({ _id: job._id, billedAt: null }, { $set: set });
+  if (done === true) await moveWithJobs(job.order_uuid, user);
   return ProductionJob.findOne({ _id: job._id }).lean();
+}
+
+const STAGE_OF = [[/design/i, "new_design"], [/print/i, "print"], [/fram|fit|install|mount/i, "fitting"], [/lamin|cut|bind|pack|fold|crease/i, "bind_packing"]];
+const WAITING = new Set(["hold", "customer"]);
+/** The step of a job: "Flex Banner: Printing" is Printing, whatever the item is called. */
+const stageOfJob = (job) => {
+  const work = String(job.work_name || "").split(": ").pop();
+  return STAGE_OF.find(([name]) => name.test(work))?.[1] || "print";
+};
+
+/**
+ * A job was marked done, so nobody has to move the order as well: it goes to the
+ * stage of the first job still open, and to Ready when none is. Never backwards,
+ * and never when it is on hold or with the customer.
+ */
+async function moveWithJobs(orderUuid, user) {
+  const order = await Orders.findOne({ Order_uuid: orderUuid }).select("stage").lean();
+  const now = normalizeLegacyStage(order?.stage);
+  if (!order || isClosedStage(now) || WAITING.has(now)) return;
+  const open = await ProductionJob.find({ order_uuid: orderUuid, status: { $nin: ["completed", "cancelled"] } }).select("work_name").lean();
+  const at = (stage) => ORDER_STAGES.indexOf(stage);
+  const next = open.map(stageOfJob).sort((a, b) => at(a) - at(b))[0] || "ready";
+  if (at(next) <= at(now) || next === "new_design") return;
+  try {
+    await require("./orderLifecycleService").updateOrderStage({ orderId: String(order._id), stage: next, user });
+  } catch (err) {
+    logger.warn({ err: err.message, orderUuid }, "The order did not move with its job");
+  }
 }
 
 /** The order is delivered, so the work was done: staff need not tick each job. */

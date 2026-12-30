@@ -72,6 +72,7 @@ export const ROUTES = {
   ADMIN_NETWORK_FILES: '/admin/network-files',
   ADMIN_API: '/admin/api',
   APPROVALS: '/admin/approvals',
+  GO_LIVE: '/admin/go-live',
   ADMIN_USER_PERMISSIONS: '/admin/user-permissions',
   ADMIN_GROUP_PERMISSIONS: '/admin/group-permissions',
 };

@@ -27,8 +27,11 @@ const decodeUserId = (value) => {
 };
 
 async function createState({ purpose, user, returnTo = '', meta = null }) {
-  // Google sends the browser back to the live server, which would save the link there.
-  if (isTestMode()) throw new Error('Google accounts cannot be connected on a trial copy.');
+  // Only Drive, and only when Google sends the browser back to this server and
+  // not to the old one (goLiveService sets that address).
+  const own = process.env.RENDER_EXTERNAL_URL;
+  const comesBack = purpose === 'google_drive' && own && String(process.env.GOOGLE_REDIRECT_URI || '').startsWith(`${own}/`);
+  if (isTestMode() && !comesBack) throw new Error('Google accounts cannot be connected on a trial copy.');
   if (!purpose) throw new Error('OAuth state requires a purpose');
 
   const userId = String(user?.id || user?._id || user?.userId || '');

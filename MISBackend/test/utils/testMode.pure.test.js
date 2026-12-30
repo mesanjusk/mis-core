@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { assertAllowed, installOutboundGuard } = require('../../src/utils/testMode');
+const { assertAllowed, assertTestNumber, installOutboundGuard, isTestMode, setTestSettings } = require('../../src/utils/testMode');
 
 const blocked = { code: 'TEST_MODE_BLOCKED' };
 
@@ -43,16 +43,35 @@ test('item photos can be uploaded; look-alike and message hosts cannot', () => {
   }
 });
 
-test('no automatic job starts in test mode', () => {
+test('jobs that message people or change Drive start only when that service is on', () => {
   const index = fs.readFileSync(path.join(__dirname, '../../src/index.js'), 'utf8');
-  const guard = index.indexOf('if (isTestMode())');
-  expect(guard).toBeGreaterThan(-1);
-  for (const job of ['initPrintSentSync()', 'initPrintSentWhatsAppSync()', 'initDesignIntake()', 'initDesignCoverage()',
-    'initEarlyPrintFolders()', 'initClientFolderSync()', 'initTaskDigestScheduler()', 'initProofFollowupScheduler()',
-    'initAttendanceReminderScheduler(', 'initSanjuskAttendancePoller()', 'initWebsiteOrderSync()', '  initInboundWebhookRetry()']) {
-    expect(index.indexOf(job, guard)).toBeGreaterThan(guard);
-  }
+  const part = (from, to) => index.slice(index.indexOf(from), index.indexOf(to, index.indexOf(from)));
+  const jobs = {
+    [part('once("drive", live || drive', '\n  });')]: ['initDesignIntake()', 'initDesignCoverage()', 'initEarlyPrintFolders()', 'initClientFolderSync()'],
+    [part('once("whatsapp", live || whatsapp', '\n  });')]: ['initTaskDigestScheduler()', 'initProofFollowupScheduler()', 'initAttendanceReminderScheduler(', 'initSanjuskAttendancePoller()', 'initInboundWebhookRetry()'],
+    [part('once("live", live,', '\n  });')]: ['initPrintSentSync()', 'initPrintSentWhatsAppSync()'],
+  };
+  for (const [block, names] of Object.entries(jobs)) for (const name of names) expect(block).toContain(name);
   expect(index.indexOf('installOutboundGuard()')).toBeLessThan(index.indexOf('require("./config/mongo")'));
+});
+
+test('a service that is switched on opens its own host only, and WhatsApp only test numbers', () => {
+  process.env.TEST_MODE = 'true';
+  try {
+    expect(() => assertTestNumber('9000000001')).toThrow('Test mode');
+    setTestSettings({ whatsapp: true, testNumbers: ['9000000001'] });
+    expect(() => assertAllowed('POST', 'meta.sanjusk.in')).not.toThrow();
+    expect(() => assertAllowed('POST', 'www.googleapis.com')).toThrow('Test mode');
+    expect(() => assertTestNumber('+91 90000 00001')).not.toThrow();
+    for (const phone of ['9000000002', '', undefined]) expect(() => assertTestNumber(phone)).toThrow('Test mode');
+    expect(isTestMode()).toBe(true);
+    setTestSettings({ live: true });
+    expect(isTestMode()).toBe(false);
+    expect(() => assertTestNumber('9000000002')).not.toThrow();
+  } finally {
+    setTestSettings({ live: false, whatsapp: false, testNumbers: [] });
+    delete process.env.TEST_MODE;
+  }
 });
 
 test('a trial copy cannot start a Google connection, which would land on the live server', async () => {

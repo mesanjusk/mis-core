@@ -77,6 +77,7 @@ const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
 const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettings'));
 const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
 const Approvals = lazy(() => import('./Pages/Approvals'));
+const GoLive = lazy(() => import('./Pages/GoLive'));
 const AdminUserPermissions = lazy(() => import('./Pages/AdminUserPermissions'));
 const AdminGroupPermissions = lazy(() => import('./Pages/AdminGroupPermissions'));
 
@@ -202,6 +203,7 @@ export default function App() {
             <Route path={ROUTES.GMAIL_ACCOUNTS} element={adminOnly(<GmailAccounts />)} />
 
             <Route path={ROUTES.APPROVALS} element={adminOnly(<Approvals />)} />
+            <Route path={ROUTES.GO_LIVE} element={adminOnly(<GoLive />)} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />
