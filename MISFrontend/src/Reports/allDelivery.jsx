@@ -955,7 +955,7 @@ export default function AllDelivery() {
               No delivered orders found{selectedDate ? ` for ${fmtDate(selectedDate)}` : ""}.
             </Typography>
           ) : (
-            <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems="flex-start">
+            <Stack direction={{ xs: "column", lg: "row" }} spacing={2} alignItems={{ xs: "stretch", lg: "flex-start" }}>
               {/* ── Section 1: Deliveries (IN) ── */}
               <Paper variant="outlined" sx={{ borderRadius: 3, flex: 1, minWidth: 0 }}>
                 <Stack
