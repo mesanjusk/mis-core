@@ -25,6 +25,7 @@ import {
 } from '../services/vendorService';
 import { fetchPayments } from '../services/paymentService';
 import axios from '../apiClient';
+import { paymentNames } from '../utils/masterLists';
 
 const TONE = '#16a34a';
 const TONE2 = '#15803d';
@@ -134,7 +135,7 @@ export default function PostPrintingJob() {
   const [payables, setPayables] = useState([]);
   const [vendors, setVendors] = useState([]);
   const [orders, setOrders] = useState([]);
-  const [paymentModes, setPaymentModes] = useState(['Cash', 'Bank', 'UPI']);
+  const [paymentModes, setPaymentModes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
@@ -142,7 +143,7 @@ export default function PostPrintingJob() {
   const [form, setForm] = useState(emptyForm);
   const [slipJob, setSlipJob] = useState(null);
   const [payDialog, setPayDialog] = useState(null);
-  const [payForm, setPayForm] = useState({ amount: '', paymentMode: 'UPI', reference: '', narration: '' });
+  const [payForm, setPayForm] = useState({ amount: '', paymentMode: '', reference: '', narration: '' });
 
   const prefilledOrder = searchParams.get('order');
 
@@ -165,9 +166,7 @@ export default function PostPrintingJob() {
         setOrders(Array.isArray(rows) ? rows.filter((o) => ['fitting', 'bind_packing'].includes(o.stage)) : []);
       }
       if (pmRes.status === 'fulfilled') {
-        const modes = pmRes.value?.data?.result || pmRes.value?.data || [];
-        const names = modes.map((m) => m.Payment_name || m.Payment_mode || m.name || m).filter(Boolean);
-        if (names.length) setPaymentModes([...new Set([...names, 'Cash', 'Bank', 'UPI'])]);
+        setPaymentModes(paymentNames(pmRes.value));
       }
     } catch (err) {
       setMessage({ severity: 'error', text: err.message || 'Failed to load' });
@@ -268,7 +267,7 @@ export default function PostPrintingJob() {
 
   const openPayDialog = (vendor) => {
     setPayDialog(vendor);
-    setPayForm({ amount: String(vendor.balance || ''), paymentMode: paymentModes[0] || 'UPI', reference: '', narration: '' });
+    setPayForm({ amount: String(vendor.balance || ''), paymentMode: paymentModes[0] || '', reference: '', narration: '' });
   };
 
   const submitPayment = async () => {

@@ -18,6 +18,7 @@ import {
 } from '../utils/whatsapp.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
+import { isSuperAdminRole } from '../constants/roles';
 
 const todayISO = () => new Date().toLocaleDateString('en-CA');
 
@@ -84,7 +85,7 @@ export default function PaymentFollowup() {
   const inputLabelProps = { shrink: true };
 
   useEffect(() => {
-    setIsAdminUser(localStorage.getItem('User_group') === 'Admin User');
+    setIsAdminUser(isSuperAdminRole(localStorage.getItem('User_group') || ''));
 
     const loadCustomers = async () => {
       const normalizeNames = (arr) =>

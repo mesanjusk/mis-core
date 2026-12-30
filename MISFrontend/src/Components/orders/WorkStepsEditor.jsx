@@ -2,9 +2,8 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Button, Chip, IconButton, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import { useListNames } from '../../utils/masterLists';
 
-const COMMON = ['Design', 'Printing', 'Lamination', 'Cutting', 'Binding', 'Frame', 'Fitting', 'Packing'];
-const SETS = [['Design', 'Printing'], ['Design', 'Printing', 'Frame', 'Fitting']];
 const PER = [['flat', 'per job'], ['per_piece', 'per piece'], ['per_sqft', 'per sq ft'], ['per_running_ft', 'per running ft']];
 const key = (v) => String(v || '').trim().toLowerCase();
 const step = (name) => ({ name, usual: true, costType: 'none', costAmount: 0 });
@@ -12,6 +11,7 @@ const step = (name) => ({ name, usual: true, costType: 'none', costAmount: 0 });
 /** The work an item goes through. Each one is a tick box on the order. */
 export default function WorkStepsEditor({ value, onChange }) {
   const [other, setOther] = useState('');
+  const common = useListNames('item-work');
   const list = value || [];
   const add = (name) => { if (name.trim() && !list.some((s) => key(s.name) === key(name))) onChange([...list, step(name.trim())]); };
   const patch = (i, change) => onChange(list.map((s, at) => (at === i ? { ...s, ...change } : s)));
@@ -19,9 +19,6 @@ export default function WorkStepsEditor({ value, onChange }) {
     <Stack spacing={1}>
       <Typography variant="subtitle2">Work for this item</Typography>
       <Typography variant="caption" color="text.secondary">Shown as tick boxes on every order. The cost is optional: it fills in the vendor&apos;s bill for you.</Typography>
-      {!list.length && <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75}>
-        {SETS.map((set) => <Button key={set.length} type="button" size="small" variant="outlined" onClick={() => onChange(set.map(step))}>{set.join(', ')}</Button>)}
-      </Stack>}
       {list.map((s, i) => (
         <Stack key={s.name} direction="row" spacing={0.75} alignItems="center">
           <Typography variant="body2" sx={{ flex: 1, minWidth: 70 }}>{i + 1}. {s.name}</Typography>
@@ -34,7 +31,7 @@ export default function WorkStepsEditor({ value, onChange }) {
         </Stack>
       ))}
       <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.5} alignItems="center">
-        {COMMON.filter((n) => !list.some((s) => key(s.name) === key(n))).map((n) => <Chip key={n} size="small" variant="outlined" label={`+ ${n}`} onClick={() => add(n)} />)}
+        {common.filter((n) => !list.some((s) => key(s.name) === key(n))).map((n) => <Chip key={n} size="small" variant="outlined" label={`+ ${n}`} onClick={() => add(n)} />)}
         <TextField size="small" placeholder="Other work" value={other} onChange={(e) => setOther(e.target.value)} sx={{ width: 130 }} inputProps={{ 'aria-label': 'Other work' }}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(other); setOther(''); } }} />
         <Button type="button" size="small" disabled={!other.trim()} onClick={() => { add(other); setOther(''); }}>Add</Button>

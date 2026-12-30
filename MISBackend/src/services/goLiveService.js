@@ -138,7 +138,7 @@ async function requestGoLive({ word, keepCustomers = true, keepItems = true, tes
 }
 
 // Never cleared: who may sign in, what they may do, and how MIS is set up.
-const KEPT = new Set(["Users", "Usergroup", "AppSetting", "GoogleDriveToken", "GmailAccount", "Payment_mode", "Customergroup", "Taskgroup", "Itemgroup", "Accounts"]);
+const KEPT = new Set(["Users", "Usergroup", "AppSetting", "GoogleDriveToken", "GmailAccount", "Payment_mode", "Customergroup", "Taskgroup", "Itemgroup", "Accounts", "ListEntry"]);
 const CATALOGUE = ["Items", "ItemDesign", "ItemOption", "ItemPriceTable", "ItemWebProfile", "RateCard", "VendorMaster"];
 // Settings that remember work, not choices.
 const WORK_SETTINGS = ["automatic_design_intake_v1", "design_order_coverage", "scheduler_last_runs", "system_inbound_webhook_queue"];

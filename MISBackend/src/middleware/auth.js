@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
 const Users = require('../repositories/users');
+const { ensureFresh } = require('../utils/listMeanings');
 
 /** The bare JWT from an `Authorization: Bearer <token>` header. */
 const token = (authHeader) => authHeader.split(' ')[1];
@@ -47,6 +48,7 @@ const resolveSession = async (payload, req) => {
   const id = payload.id || payload._id || payload.userId;
   if (!id) throw invalidSession('Invalid token payload');
 
+  await ensureFresh();
   const user = await Users.findById(id)
     .select('User_name User_group permissions Session_version')
     .lean();

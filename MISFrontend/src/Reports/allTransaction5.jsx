@@ -5,6 +5,8 @@ import TransactionEditModal from '../Components/TransactionEditModal';
 import TransactionDocumentModal from '../Components/TransactionDocumentModal';
 import UpdateDelivery from '../Pages/updateDelivery';
 import { getVoucherInfo, isSalesInvoiceTransaction, pickPartyLeg } from '../utils/voucher';
+import { isSuperAdminRole } from '../constants/roles';
+import { isBankAccount } from '../utils/masterLists';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,7 +37,7 @@ export default function AllTransaction5() {
   const [docRow, setDocRow] = useState(null);
 
   const userRole = localStorage.getItem('User_group') || '';
-  const isAdmin  = userRole === 'Admin User';
+  const isAdmin  = isSuperAdminRole(userRole);
 
   const refreshTransactions = useCallback(async () => {
     try {
@@ -94,7 +96,7 @@ export default function AllTransaction5() {
   const cashOrBankUuids = useMemo(() => {
     const set = new Set();
     accounts.forEach((a) => { if (a.Account_uuid) set.add(a.Account_uuid); });
-    customers.forEach((c) => { if (c.Customer_group === 'Bank and Account') set.add(c.Customer_uuid); });
+    customers.forEach((c) => { if (isBankAccount(c)) set.add(c.Customer_uuid); });
     return set;
   }, [accounts, customers]);
 

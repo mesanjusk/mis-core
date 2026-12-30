@@ -22,6 +22,7 @@ const { cleanWorkSteps } = require("../utils/workSteps");
 const { uploadBuffer } = require("../utils/designCloudinary");
 const { isTestMode } = require("../utils/testMode");
 const logger = require("../utils/logger");
+const { customerGroupName } = require("../utils/listMeanings");
 
 const KEY = "sample_data";
 const refuse = (statusCode, message) => Object.assign(new Error(message), { statusCode });
@@ -62,7 +63,7 @@ async function addSamples(user = "") {
   const note = async (list, id) => { made[list].push(id); await AppSetting.updateOne({ key: KEY }, { $push: { [`value.${list}`]: id } }); return id; };
 
   try {
-    for (const name of CUSTOMERS) await Customers.create({ Customer_uuid: await note("customers", uuid()), Customer_name: name, Customer_group: "Customer", Tags: ["test"] });
+    for (const name of CUSTOMERS) await Customers.create({ Customer_uuid: await note("customers", uuid()), Customer_name: name, Customer_group: customerGroupName('regular'), Tags: ["test"] });
     for (const [name, groups] of VENDORS) await VendorMaster.create({ Vendor_uuid: await note("vendors", uuid()), Vendor_name: name, Vendor_type: "jobwork", Vendor_groups: groups });
 
     let photos = 0;

@@ -17,6 +17,7 @@ const { requireAuth } = require('../middleware/auth');
 const { requireAdminOrOwner } = require('../middleware/authorize');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 const { tierFor } = require('../utils/roleHierarchy');
+const { accessName, ensureFresh } = require('../utils/listMeanings');
 
 async function validateUserAccountLink(accountId, excludeUserId = null) {
   const cleanAccountId = String(accountId || '').trim();
@@ -63,6 +64,7 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
       return res.status(500).json({ status: "fail", message: "Server misconfiguration. Contact admin." });
     }
 
+    await ensureFresh();
     const user = await Users.findOne({ User_name });
     if (!user) return res.json({ status: "notexist" });
 
@@ -101,7 +103,9 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
       res.json({
         status: "exist",
         token: token,
-        userGroup: user.User_group,
+        // What the group works as: the screens decide by it, whatever its name.
+        userGroup: accessName(user.User_group),
+        groupName: user.User_group,
         userMobile: user.Mobile_number,
         permissions: user.permissions || {},
       });
@@ -182,6 +186,7 @@ router.get("/GetUserList", requireAuth, async (req, res) => {
 
     const userWithUsage = data.map((user) => ({
       ...user,
+      User_access: accessName(user.User_group),
       isUsed: allUsed.has(user.User_name),
       Allowed_Task_Groups: user.Allowed_Task_Groups || [],
     }));
@@ -397,6 +402,13 @@ router.delete('/DeleteUser/:userUuid', requireAuth, requireAdminOrOwner, async (
   try {
     const filters = [{ User_uuid: userUuid }];
     if (mongoose.isValidObjectId(userUuid)) filters.push({ _id: userUuid });
+
+    const target = await Users.findOne({ $or: filters }).select('User_name User_group').lean();
+    if (target) {
+      if (String(target._id) === String(req.user.id)) return res.status(409).json({ success: false, message: 'You cannot delete your own login.' });
+      const [order, entry] = await Promise.all([Order.exists({ 'Status.Assigned': target.User_name }), Transaction.exists({ Created_by: target.User_name })]);
+      if (order || entry) return res.status(409).json({ success: false, message: `${target.User_name} has orders or account entries, so the user cannot be deleted.` });
+    }
 
     const result = await Users.findOneAndDelete({ $or: filters });
     if (!result) {

@@ -34,7 +34,7 @@ function defaultsForGroup(name = '') {
 
 function GroupPermissionCard({ group, onSaved }) {
   const configured = group.modulePermissions && Object.keys(group.modulePermissions).length > 0;
-  const defaults = defaultsForGroup(group.User_group);
+  const defaults = defaultsForGroup(group.accessAs || group.User_group);
   const [perms, setPerms] = useState({ ...defaults, ...(group.modulePermissions || {}) });
   const [saving, setSaving] = useState(false);
 

@@ -21,6 +21,7 @@ import {
   Typography,
 } from '@mui/material';
 import { groupNames } from '../Components/itemDesigns/optionModel';
+import { useListNames } from '../utils/masterLists';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import WhatsAppAttendanceSettings from '../Components/whatsappCloud/WhatsAppAttendanceSettings';
 import {
@@ -33,6 +34,7 @@ import {
   fetchVendorLedger,
   fetchVendorMasters,
   fetchVendorSummary,
+  deleteVendorMaster,
   updateVendorMaster,
 } from '../services/vendorService';
 
@@ -103,7 +105,8 @@ function rowAmount(row) {
 }
 
 export default function VendorPage() {
-  const [tab, setTab] = useState('overview');
+  const services = useListNames('vendor-services');
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'overview');
   const [summary, setSummary] = useState(null);
   const [vendors, setVendors] = useState([]);
   const [jobs, setJobs] = useState([]);
@@ -190,6 +193,20 @@ export default function VendorPage() {
       setError(err?.response?.data?.message || 'Failed to save vendor.');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleVendorDelete = async (vendor) => {
+    if (!window.confirm(`Delete ${vendor.Vendor_name}?`)) return;
+    setError('');
+    setMessage('');
+    try {
+      await deleteVendorMaster(vendor.Vendor_uuid);
+      setMessage(`${vendor.Vendor_name} deleted.`);
+      if (selectedVendorUuid === vendor.Vendor_uuid) setSelectedVendorUuid('');
+      await loadAll();
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to delete vendor.');
     }
   };
 
@@ -306,7 +323,7 @@ export default function VendorPage() {
                           {(vendor.Vendor_groups || []).map((g) => <Chip key={g} size="small" variant="outlined" label={g} />)}
                           <Chip size="small" label={vendor.Raw_material_capable ? 'Raw Material' : 'Jobwork'} />
                         </Stack>
-                        <Button
+                        {vendor.source === 'customer' ? <Typography variant="caption" color="text.secondary">Kept in the customer list; edit or delete it there.</Typography> : <><Button
                           size="small"
                           onClick={() => {
                             setEditingVendorUuid(vendor.Vendor_uuid);
@@ -331,6 +348,7 @@ export default function VendorPage() {
                         >
                           Edit
                         </Button>
+                        <Button size="small" color="error" onClick={() => handleVendorDelete(vendor)}>Delete</Button></>}
                       </Stack>
                     </Paper>
                   </Grid>
@@ -444,8 +462,9 @@ export default function VendorPage() {
             <Grid item xs={12} md={4}><TextField fullWidth select label="Vendor type" value={vendorForm.vendor_type} onChange={(e) => setVendorForm((prev) => ({ ...prev, vendor_type: e.target.value }))}><MenuItem value="material">Material</MenuItem><MenuItem value="jobwork">Jobwork</MenuItem><MenuItem value="mixed">Mixed</MenuItem></TextField></Grid>
             <Grid item xs={12} md={4}><TextField fullWidth label="Opening balance" type="number" value={vendorForm.opening_balance} onChange={(e) => setVendorForm((prev) => ({ ...prev, opening_balance: e.target.value }))} /></Grid>
             <Grid item xs={12} md={4}><TextField fullWidth select label="Opening balance type" value={vendorForm.opening_balance_type} onChange={(e) => setVendorForm((prev) => ({ ...prev, opening_balance_type: e.target.value }))}><MenuItem value="none">None</MenuItem><MenuItem value="payable">Payable</MenuItem><MenuItem value="advance">Advance</MenuItem></TextField></Grid>
-            <Grid item xs={12} md={8}><Autocomplete multiple freeSolo autoSelect options={groupNames(vendors)} value={vendorForm.vendor_groups} onChange={(_e, value) => setVendorForm((prev) => ({ ...prev, vendor_groups: value }))} renderInput={(params) => <TextField {...params} label="Vendor groups (work this vendor does)" helperText="Choose or type, e.g. Lamination" />} /></Grid>
+            <Grid item xs={12} md={8}><Autocomplete multiple freeSolo autoSelect options={groupNames(vendors, services)} value={vendorForm.vendor_groups} onChange={(_e, value) => setVendorForm((prev) => ({ ...prev, vendor_groups: value }))} renderInput={(params) => <TextField {...params} label="Vendor groups (work this vendor does)" helperText="Choose or type, e.g. Lamination" />} /></Grid>
             <Grid item xs={12} md={4}><FormControlLabel control={<Checkbox checked={vendorForm.in_house} onChange={(e) => setVendorForm((prev) => ({ ...prev, in_house: e.target.checked }))} />} label="Our own shop (in house)" /></Grid>
+            <Grid item xs={12}><FormControlLabel control={<Checkbox checked={vendorForm.active} onChange={(e) => setVendorForm((prev) => ({ ...prev, active: e.target.checked }))} />} label="In use (untick to switch this vendor off)" /></Grid>
             <Grid item xs={12} md={6}><TextField fullWidth label="Payment terms" value={vendorForm.payment_terms} onChange={(e) => setVendorForm((prev) => ({ ...prev, payment_terms: e.target.value }))} /></Grid>
             <Grid item xs={12} md={6}><TextField fullWidth label="GST" value={vendorForm.gst} onChange={(e) => setVendorForm((prev) => ({ ...prev, gst: e.target.value }))} /></Grid>
             <Grid item xs={12}><TextField fullWidth label="Address" value={vendorForm.address} onChange={(e) => setVendorForm((prev) => ({ ...prev, address: e.target.value }))} /></Grid>

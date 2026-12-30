@@ -55,7 +55,7 @@ const { assignOrderToUser } = require('../services/orderTaskService');
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const { normalizePhone } = require('../utils/phone');
 const { updateOrderStage } = require('../services/orderLifecycleService');
-const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
+const { customerGroupsFor } = require('../utils/listMeanings');
 const { ORDER_STAGES } = require('../constants/orderStages');
 const { AppSetting } = require('../repositories/appSetting');
 const logger = require('../utils/logger');
@@ -905,7 +905,7 @@ router.post('/auto-scan-link', canManageDesignFiles, async (req, res) => {
     }
 
     const defaultAssignee = await Customers.findOne({
-      Customer_group: ACCOUNT_PAYABLE_GROUP,
+      Customer_group: customerGroupsFor('payable'),
       Customer_name: new RegExp(`^${DEFAULT_DESIGN_ASSIGNEE_NAME}$`, 'i'),
     }, { Customer_name: 1 }).lean();
 

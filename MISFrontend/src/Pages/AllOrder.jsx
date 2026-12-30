@@ -1,4 +1,5 @@
 import { orderNo } from '../utils/orderNo';
+import { accessOf } from '../utils/masterLists';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import axios from "../apiClient";
@@ -311,7 +312,7 @@ export default function AllOrder() {
       if (!order) return;
 
       const matchingUsers = allUsers.filter((user) =>
-        requiredGroups.includes(String(user?.User_group || "").trim())
+        requiredGroups.includes(accessOf(user))
       );
 
       if (!matchingUsers.length) {
@@ -386,7 +387,7 @@ export default function AllOrder() {
     const groups = pendingMove?.requiredGroups || [];
     if (!groups.length) return [];
     return allUsers.filter((user) =>
-      groups.includes(String(user?.User_group || "").trim())
+      groups.includes(accessOf(user))
     );
   }, [allUsers, pendingMove]);
 

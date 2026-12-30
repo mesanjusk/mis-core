@@ -19,7 +19,8 @@ const { isEnquiry, isEnquiryTask } = require("../../utils/orderNumbers");
 
 const DEFAULT_ORDER_ASSIGNEE = process.env.DEFAULT_ORDER_ASSIGNEE || "Sai";
 const OFFICE_USER_GROUP = "office user";
-const isOfficeUser = (user = {}) => normLower(user.User_group) === OFFICE_USER_GROUP;
+const { accessName, groupsWorkingAs } = require("../../utils/listMeanings");
+const isOfficeUser = (user = {}) => normLower(accessName(user.User_group)) === OFFICE_USER_GROUP;
 
 async function resolveAssignableUser(rawValue) {
   const value = norm(rawValue);
@@ -33,14 +34,14 @@ async function resolveAssignableUser(rawValue) {
 async function resolveDefaultOfficeAssignee() {
   const exact = await Users.findOne({
     User_name: new RegExp(`^${escapeRegex(DEFAULT_ORDER_ASSIGNEE)}$`, "i"),
-    User_group: /^Office User$/i,
+    User_group: groupsWorkingAs(/^\s*Office User\s*$/i),
   }).lean();
   if (exact) return exact;
   const anyGroup = await Users.findOne({
     User_name: new RegExp(`^${escapeRegex(DEFAULT_ORDER_ASSIGNEE)}$`, "i"),
   }).lean();
   if (anyGroup) return anyGroup;
-  return Users.findOne({ User_group: /^Office User$/i }).sort({ User_name: 1 }).lean();
+  return Users.findOne({ User_group: groupsWorkingAs(/^\s*Office User\s*$/i) }).sort({ User_name: 1 }).lean();
 }
 
 async function resolveOfficeAssignee(rawValue, { fallbackToDefault = false } = {}) {

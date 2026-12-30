@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 const UsergroupSchema=new mongoose.Schema({
     User_group_uuid: { type: String },
     User_group: { type: String, required: true },
+    // The role its members work as ("Admin User", "Office User"…), so the group
+    // can be renamed. Empty: the name itself is the role. See utils/listMeanings.
+    accessAs: { type: String, default: '', trim: true },
     // Group-level defaults for what members of this group may do from the
     // WhatsApp order-management commands. Left unset ("not configured") on
     // purpose — when absent, permissionService falls back to a role-tier

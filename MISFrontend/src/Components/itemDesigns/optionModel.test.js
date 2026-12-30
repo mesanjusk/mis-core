@@ -17,7 +17,7 @@ describe('option model', () => {
 
   it('lists each vendor group once and finds its vendors', () => {
     const vendors = [{ name: 'Ravi', groups: ['lamination', 'Foiling'] }, { name: 'Asha', groups: [] }];
-    expect(groupNames(vendors).filter((g) => /lamination|foiling/i.test(g))).toEqual(['Foiling', 'Lamination']);
+    expect(groupNames(vendors, ['Lamination', 'Printing']).filter((g) => /lamination|foiling/i.test(g))).toEqual(['Foiling', 'Lamination']);
     expect(vendorsIn(vendors, 'Lamination').map((v) => v.name)).toEqual(['Ravi']);
     expect(vendorsIn(vendors, '')).toHaveLength(2);
   });

@@ -25,6 +25,7 @@ import toast from 'react-hot-toast';
 import { FullscreenAddFormLayout, compactCardSx, compactFieldSx } from '../Components/ui';
 import { fetchCustomers } from '../services/customerService';
 import { addTransaction } from '../services/transactionService';
+import { isBankAccount } from '../utils/masterLists';
 
 const PENDING_PAYMENT_KEY = 'mis_pending_upi_payment';
 const PAYEE_VPA_KEY = 'mis_upi_payee_vpa';
@@ -91,7 +92,7 @@ export default function UpiPayment({ onClose }) {
           const customers = Array.isArray(res.data.result) ? res.data.result : [];
           setAllCustomerOptions(customers);
           setAccountCustomerOptions(
-            customers.filter((item) => item.Customer_group === 'Bank and Account'),
+            customers.filter((item) => isBankAccount(item)),
           );
         }
       })

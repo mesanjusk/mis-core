@@ -7,6 +7,7 @@ const Transaction = require("../repositories/transaction");
 const Order = require("../repositories/order");
 const { getCustomerTimeline } = require("../controllers/customerTimelineController");
 const logger = require('../utils/logger');
+const { CUSTOMER_PURPOSES, customerGroupName, customerPurpose } = require('../utils/listMeanings');
 const { postCustomerOpeningBalance } = require('../services/customerOpeningBalanceService');
 const { validate } = require('../middleware/validate');
 const schemas = require('../validation/writeSchemas');
@@ -117,7 +118,8 @@ router.post("/addCustomer", validate({ body: schemas.customer }), async (req, re
       Customer_name: name,
       Mobile_number: mobile,
       Email: S(Email || ''),
-      Customer_group,
+      // "payable": the group of people we pay, whatever it is called now.
+      Customer_group: CUSTOMER_PURPOSES[req.body.groupFor] ? customerGroupName(req.body.groupFor) : Customer_group,
       Status,
       Tags,
       PartyRoles: normalizePartyRoles(PartyRoles),
@@ -193,6 +195,7 @@ router.get("/GetCustomersList", async (req, res) => {
       const uuid = S(cust?.Customer_uuid);
       return {
         ...cust,
+        Group_purpose: customerPurpose(cust?.Customer_group),
         isUsed: uuid ? allUsed.has(uuid) : false,
       };
     });

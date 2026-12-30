@@ -5,6 +5,7 @@ const Usertasks = require('../repositories/usertask');
 const usertaskNumber = require('./usertaskNumberService');
 const VendorMaster = require('../repositories/vendorMaster');
 const logger = require('../utils/logger');
+const { groupsWorkingAs } = require('../utils/listMeanings');
 const { ORDER_STAGES } = require('../constants/orderStages');
 const { resolveOrderFilter } = require('../utils/orderFilter');
 const { updateOrderStage } = require('./orderLifecycleService');
@@ -14,7 +15,7 @@ async function autoAssignStep(step, order) {
   try {
     const users = await Users.find({
       $or: [
-        { User_group: new RegExp(step.autoAssignGroup, 'i') },
+        { User_group: groupsWorkingAs(new RegExp(step.autoAssignGroup, 'i')) },
         { Role: new RegExp(step.autoAssignGroup, 'i') },
       ],
     }).sort({ createdAt: 1 }).lean();

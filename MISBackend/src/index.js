@@ -183,6 +183,7 @@ app.use("/api/customers", Customers);
 app.use("/api/customergroup", Customergroup);
 app.use("/api/mobile-visibility", MobileVisibility);
 app.use("/api/taskgroup", Taskgroup);
+app.use("/api/masters", require("./routes/MasterLists"));
 app.use("/api/items", Items);
 app.use("/api/itemgroup", Itemgroup);
 app.use("/api/rate-cards/wedding-cards", WeddingCardCatalog);
@@ -289,7 +290,9 @@ goLive.onChange(startAutomation);
     .then((added) => { if (added) logger.info({ added }, "Item groups added"); })
     .then(() => require('./services/starterItemGroups').addStarterWorkItems())
     .then((added) => { if (added) logger.info({ added }, "Items with a work list added"); })
-    .catch((err) => logger.warn({ err }, "Item groups could not be added"));
+    .then(() => require('./services/masterListsService').prepareMasterLists())
+    .then((added) => { if (added) logger.info({ added }, "Names in use were added to the master lists"); })
+    .catch((err) => logger.warn({ err }, "The starting lists could not be filled"));
 
   // Orders of sanjusk.in only move between lists of this database.
   require('./services/websiteOrderService').initWebsiteOrderSync();

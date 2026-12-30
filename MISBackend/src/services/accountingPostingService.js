@@ -30,6 +30,7 @@ const {
 } = require('./accountRegistry');
 const { parseAmount } = require('../utils/money');
 const { atomically } = require('../utils/atomically');
+const { paymentAccount } = require('../utils/listMeanings');
 
 // ---------------------------------------------------------------------------
 // System account NAMES – used only as lookup keys, never stored raw in records.
@@ -107,6 +108,8 @@ function sourceWithSuffix(baseSource, suffix) {
 }
 
 function resolvePaymentAccountName(paymentMode = '') {
+  const chosen = paymentAccount(paymentMode);
+  if (chosen) return chosen;
   const n = String(paymentMode || '').trim().toLowerCase();
   if (n.includes('upi') || n.includes('phonepe') || n.includes('gpay') || n.includes('google pay') || n.includes('paytm')) {
     return SYSTEM_ACCOUNTS.UPI;

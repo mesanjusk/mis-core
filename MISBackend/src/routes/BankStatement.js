@@ -9,6 +9,7 @@ const Customer = require('../repositories/customer');
 const logger = require('../utils/logger');
 const { BUSINESS_SOURCES, upsertBalancedTransaction, reverseAndDeleteTransaction } = require('../services/accountingPostingService');
 const { suggestBankEntryMatches } = require('../services/bankEntryAiService');
+const { customerGroupsFor } = require('../utils/listMeanings');
 const {
   parseSbiPdfText,
   parseSbiTextFormat,
@@ -202,7 +203,7 @@ router.get('/', async (req, res) => {
 router.get('/ledger-accounts', async (_req, res) => {
   try {
     const docs = await Customer.find(
-      { Customer_group: 'Bank and Account' },
+      { Customer_group: customerGroupsFor('bank') },
       { Customer_name: 1, Customer_uuid: 1 }
     ).sort({ Customer_name: 1 }).lean();
 
@@ -229,7 +230,7 @@ router.put('/:uuid/ledger-account', async (req, res) => {
 
     const bankDoc = await Customer.findOne({
       Customer_uuid: ledger_account_uuid,
-      Customer_group: 'Bank and Account',
+      Customer_group: customerGroupsFor('bank'),
     }, { Customer_name: 1, Customer_uuid: 1 }).lean();
 
     if (!bankDoc || !bankDoc.Customer_name || /cash/i.test(bankDoc.Customer_name)) {

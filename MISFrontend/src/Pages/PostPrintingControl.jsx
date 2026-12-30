@@ -46,6 +46,7 @@ import {
 import { fetchPayments } from '../services/paymentService';
 import { fetchVendorMasters, fetchPostPrintOrderSummary } from '../services/vendorService';
 import { ROUTES } from '../constants/routes';
+import { paymentNames } from '../utils/masterLists';
 
 const POST_PRINT_STAGES = ['fitting', 'bind_packing'];
 
@@ -126,9 +127,9 @@ export default function PostPrintingControl() {
   const [selected, setSelected] = useState(null);
   const [dialog, setDialog] = useState(null);
   const [vendors, setVendors] = useState([]);
-  const [paymentModes, setPaymentModes] = useState(['Cash', 'Bank', 'UPI']);
+  const [paymentModes, setPaymentModes] = useState([]);
   const [vendorForm, setVendorForm] = useState({ vendorId: '', vendorName: '', amount: '', dueDate: '', workType: 'Job Work', jobMode: 'jobwork_only', note: '' });
-  const [vendorPayForm, setVendorPayForm] = useState({ amount: '', paymentMode: 'UPI', reference: '', narration: '' });
+  const [vendorPayForm, setVendorPayForm] = useState({ amount: '', paymentMode: '', reference: '', narration: '' });
 
   const postPrintOrders = useMemo(() =>
     allOrders.filter((o) => POST_PRINT_STAGES.includes(String(o.stage || '').toLowerCase())),
@@ -174,9 +175,7 @@ export default function PostPrintingControl() {
       if (vendorRes.status === 'fulfilled') setVendors(Array.isArray(vendorRes.value) ? vendorRes.value : []);
       if (orderSummaryRes.status === 'fulfilled') setOrderSummary(Array.isArray(orderSummaryRes.value) ? orderSummaryRes.value : []);
       if (paymentRes.status === 'fulfilled') {
-        const modes = paymentRes.value?.data?.result || paymentRes.value?.data || [];
-        const names = modes.map((m) => m.Payment_name || m.Payment_mode || m.name || m).filter(Boolean);
-        if (names.length) setPaymentModes([...new Set([...names, 'Cash', 'Bank', 'UPI'])]);
+        setPaymentModes(paymentNames(paymentRes.value));
       }
     } catch (error) {
       setMessage({ severity: 'error', text: error?.response?.data?.message || error.message || 'Failed to load data' });
@@ -211,7 +210,7 @@ export default function PostPrintingControl() {
 
   const openVendorPayment = (row) => {
     setSelected(row);
-    setVendorPayForm({ amount: row.balance || '', paymentMode: paymentModes[0] || 'UPI', reference: '', narration: '' });
+    setVendorPayForm({ amount: row.balance || '', paymentMode: paymentModes[0] || '', reference: '', narration: '' });
     setDialog('vendorPayment');
   };
 

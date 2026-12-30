@@ -5,6 +5,8 @@
 // The list is kept on the item (Items.workSteps); what was ticked is kept on the
 // order line (Items.steps, the names). Each ticked step becomes a job.
 
+const { nameNow } = require("./listMeanings");
+
 const COST_TYPES = ["none", "per_piece", "per_sqft", "per_running_ft", "flat"];
 // The vendor group that usually does a step.
 const GROUP_OF = { design: "Designing", designing: "Designing", printing: "Printing", lamination: "Lamination", cutting: "Cutting", binding: "Binding", packing: "Packing", frame: "Framing", framing: "Framing", fitting: "Installation", installation: "Installation" };
@@ -24,7 +26,7 @@ function cleanWorkSteps(list) {
     const costType = COST_TYPES.includes(s.costType) ? s.costType : "none";
     const cost = Number(s.costAmount);
     out.push({
-      name, vendorGroup: s.vendorGroup == null ? GROUP_OF[key(name)] || name : text(s.vendorGroup, 60), vendorUuid: text(s.vendorUuid, 60),
+      name, vendorGroup: s.vendorGroup == null ? (GROUP_OF[key(name)] ? nameNow("vendor-services", GROUP_OF[key(name)]) : name) : text(s.vendorGroup, 60), vendorUuid: text(s.vendorUuid, 60),
       costType, costAmount: costType !== "none" && cost > 0 && cost < 10000000 ? Math.round(cost * 100) / 100 : 0,
       usual: s.usual !== false,
     });

@@ -9,7 +9,7 @@ const Accounts      = require('../repositories/accounts');
 const VendorMaster  = require('../repositories/vendorMaster');
 const VendorLedger  = require('../repositories/vendorLedger');
 const Customers     = require('../repositories/customer');
-const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
+const { customerGroupsFor, nameNow } = require('../utils/listMeanings');
 const logger = require('../utils/logger');
 const {
   upsertBalancedTransaction,
@@ -39,7 +39,7 @@ async function resolveVendorAccount(vendorName) {
     Account_type:        'Liability',
     Account_code:        code,
     Normal_balance_side: 'credit',
-    Account_group:       'Trade Payables',
+    Account_group:       nameNow('account-groups', 'Trade Payables'),
     Is_system:           false,
     Balance:             0,
     Currency:            'INR',
@@ -63,7 +63,7 @@ async function resolvePayableParty(vendorUuid) {
   const uuid = String(vendorUuid || '').trim();
   if (!uuid) return null;
   return Customers.findOne(
-    { Customer_uuid: uuid, Customer_group: ACCOUNT_PAYABLE_GROUP },
+    { Customer_uuid: uuid, Customer_group: customerGroupsFor('payable') },
     { Customer_uuid: 1, Customer_name: 1 }
   ).lean();
 }

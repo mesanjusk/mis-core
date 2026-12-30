@@ -636,7 +636,7 @@ export default function AdminUserPermissions() {
                       <Chip
                         size="small"
                         label={user.User_group}
-                        color={getRoleColor(user.User_group)}
+                        color={getRoleColor(user.User_access || user.User_group)}
                         variant="outlined"
                         sx={{ height: 18, fontSize: '0.65rem', mt: 0.3 }}
                       />
@@ -671,7 +671,7 @@ export default function AdminUserPermissions() {
                   <Box>
                     <Typography variant="h6" fontWeight={900}>{selected.User_name}</Typography>
                     <Stack direction="row" spacing={0.75} mt={0.25}>
-                      <Chip size="small" label={selected.User_group} color={getRoleColor(selected.User_group)} />
+                      <Chip size="small" label={selected.User_group} color={getRoleColor(selected.User_access || selected.User_group)} />
                       <Chip size="small" icon={<PersonRoundedIcon />} label={selected.Mobile_number || '—'} variant="outlined" />
                     </Stack>
                   </Box>

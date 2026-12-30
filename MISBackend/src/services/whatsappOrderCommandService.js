@@ -17,6 +17,7 @@ const { renderTemplate } = require('./whatsappTemplateService');
 const { ORDER_STAGES, CLOSED_STAGES } = require('../constants/orderStages');
 const { normalizePhone } = require('../utils/phone');
 const logger = require('../utils/logger');
+const { customerGroupName } = require('../utils/listMeanings');
 
 const LIST_LIMIT = 10;
 const PENDING_TTL_MS = 10 * 60 * 1000;
@@ -315,7 +316,7 @@ async function handleCreateOrderTextStep({ pending, rawText, phone, sendText, se
       Customer_uuid: uuidv4(),
       Customer_name: name,
       Mobile_number: pending.data.newCustomerMobile,
-      Customer_group: 'Customer',
+      Customer_group: customerGroupName('regular'),
       Status: 'active',
       Tags: ['whatsapp'],
     });

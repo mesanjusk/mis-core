@@ -12,6 +12,7 @@ const {
   reverseAndDeleteTransaction,
 } = require('../accountingPostingService');
 const { suggestBankEntriesForUpload, attachBankSuggestions } = require('../bankEntryAiService');
+const { customerGroupsFor } = require('../../utils/listMeanings');
 
 // Auto-match bank statement entries against diary bank entries
 async function autoMatchEntries(stmtEntries) {
@@ -234,7 +235,7 @@ async function inferStatementBankLedgerFromLinkedTransactions(stmt, docs = []) {
 
 async function resolveStatementBankLedger(stmt) {
   const docs = await Customer.find(
-    { Customer_group: 'Bank and Account' },
+    { Customer_group: customerGroupsFor('bank') },
     { Customer_name: 1, Customer_uuid: 1 }
   ).lean();
 
@@ -299,7 +300,7 @@ async function resolveStatementBankLedger(stmt) {
 
 async function resolveStatementBankLedgerEvidence(stmt) {
   const docs = await Customer.find(
-    { Customer_group: 'Bank and Account' },
+    { Customer_group: customerGroupsFor('bank') },
     { Customer_name: 1, Customer_uuid: 1 }
   ).lean();
 
@@ -847,7 +848,7 @@ async function repairConfirmedBankStatementsWithEvidence() {
   };
 
   const docs = await Customer.find(
-    { Customer_group: 'Bank and Account' },
+    { Customer_group: customerGroupsFor('bank') },
     { Customer_name: 1, Customer_uuid: 1 }
   ).lean();
 

@@ -16,6 +16,7 @@ const {
 } = require('../services/accountingPostingService');
 const { extractCsvFromFile } = require('../services/geminiOcrService');
 const { parseAmount: toAmt } = require('../utils/money');
+const { customerGroupsFor } = require('../utils/listMeanings');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -101,7 +102,7 @@ async function suggestAccountsForEntries(entries) {
   if (!entries.length) return entries;
 
   const ledgerDocs = await Customer.find(
-    { Customer_group: 'Bank and Account' },
+    { Customer_group: customerGroupsFor('bank') },
     { Customer_name: 1 }
   ).lean();
   const ledgerMap = {};
@@ -294,7 +295,7 @@ router.get('/', async (req, res) => {
 
 async function getCashBankAccounts() {
   const docs = await Customer.find(
-    { Customer_group: 'Bank and Account' },
+    { Customer_group: customerGroupsFor('bank') },
     { Customer_name: 1, Customer_uuid: 1 }
   ).lean();
   const cashDocs = docs.filter((d) => d.Customer_name && /cash/i.test(d.Customer_name));

@@ -21,10 +21,15 @@ const ROLE_ALIASES = {
   'super admin': 'admin',
 };
 
+const { accessName } = require('./listMeanings');
+
 const normalizeRole = (role = '') => String(role || '').trim().toLowerCase();
+
+/** The role a user group works as, whatever staff call the group. */
+const roleOf = (userGroup) => normalizeRole(accessName(userGroup));
 
 const resolveHierarchyRole = (role) => ROLE_ALIASES[role] || role;
 
-const tierFor = (userGroup) => ROLE_HIERARCHY[resolveHierarchyRole(normalizeRole(userGroup))] || 0;
+const tierFor = (userGroup) => ROLE_HIERARCHY[resolveHierarchyRole(roleOf(userGroup))] || 0;
 
-module.exports = { ROLE_HIERARCHY, ROLE_ALIASES, normalizeRole, resolveHierarchyRole, tierFor };
+module.exports = { ROLE_HIERARCHY, ROLE_ALIASES, normalizeRole, roleOf, resolveHierarchyRole, tierFor };

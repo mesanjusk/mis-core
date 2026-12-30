@@ -41,6 +41,8 @@ import { fetchVendorMasters } from '../services/vendorService.js';
 import LinePriceChoices from '../Components/itemPrices/LinePriceChoices';
 import WorkStepTicks from '../Components/orders/WorkStepTicks';
 import { orderNo, shortDate } from '../utils/orderNo';
+import { isSuperAdminRole } from '../constants/roles';
+import { accessOf, isBankAccount } from '../utils/masterLists';
 import useBillingItems from '../Components/itemPrices/useBillingItems';
 import {
   applyChoice, applyQuote, applyRateEdit, billingInfo, cardItems, choicePayload, clearPricing, mayChangeRate, rateLocked, releaseRate, restorePriceListRate, searchItems, seedPricing,
@@ -104,7 +106,7 @@ const DEFAULT_ORDER_PRIORITY = 'medium';
 
 const getUserSelectValue = (user = {}) => user.User_uuid || user._id || user.User_name || '';
 const isOfficeUser = (user = {}) =>
-  String(user.User_group || '').trim().toLowerCase() === 'office user';
+  accessOf(user).toLowerCase() === 'office user';
 const findDefaultOfficeAssignee = (users = []) => {
   const officeUsers = users.filter(isOfficeUser);
   const preferred = officeUsers.find(
@@ -282,11 +284,7 @@ export default function AddOrder1({ closeModal }) {
     const logInUser = userNameFromState || localStorage.getItem('User_name');
     const userGroup = String(localStorage.getItem('User_group') || '').trim().toLowerCase();
 
-    setIsAdminUser(
-      userGroup === 'admin user' ||
-      userGroup === 'admin' ||
-      userGroup === 'super admin'
-    );
+    setIsAdminUser(isSuperAdminRole(userGroup));
 
     if (!logInUser) navigate('/login');
   }, [location.state, navigate]);
@@ -326,7 +324,7 @@ export default function AddOrder1({ closeModal }) {
 
       setAccountCustomerOptions(
         sortByName(
-          customers.filter((item) => item.Customer_group === 'Bank and Account'),
+          customers.filter((item) => isBankAccount(item)),
           'Customer_name'
         )
       );

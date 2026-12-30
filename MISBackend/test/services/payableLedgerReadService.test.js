@@ -3,7 +3,7 @@ jest.mock('../../src/repositories/transaction');
 
 const Customers = require('../../src/repositories/customer');
 const Transaction = require('../../src/repositories/transaction');
-const { ACCOUNT_PAYABLE_GROUP } = require('../../src/constants/assignees');
+const { customerGroupsFor } = require('../../src/utils/listMeanings');
 const { getPayableLedgerTransactions, PAYABLE_TRANSACTION_FIELDS } =
   require('../../src/services/payableLedgerReadService');
 
@@ -14,7 +14,7 @@ describe('indexed Home Payable ledger read', () => {
     Customers.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([]) });
     await expect(getPayableLedgerTransactions()).resolves.toEqual([]);
     expect(Customers.find).toHaveBeenCalledWith(
-      { Status: 'active', Customer_group: ACCOUNT_PAYABLE_GROUP },
+      { Status: 'active', Customer_group: customerGroupsFor('payable') },
       { Customer_uuid: 1 },
     );
     expect(Transaction.find).not.toHaveBeenCalled();

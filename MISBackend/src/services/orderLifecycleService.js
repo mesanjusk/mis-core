@@ -7,6 +7,7 @@ const usertaskNumber = require('./usertaskNumberService');
 const { sendWhatsAppText } = require('./unifiedWhatsAppService');
 const { renderTemplate } = require('./whatsappTemplateService');
 const logger = require('../utils/logger');
+const { groupsWorkingAs } = require('../utils/listMeanings');
 const { ORDER_STAGES, isValidStage, isForwardMove, normalizeLegacyStage } = require('../constants/orderStages');
 const { normalizePhone } = require('../utils/phone');
 const { ENQUIRY_STAGES, isEnquiry } = require('../utils/orderNumbers');
@@ -40,7 +41,7 @@ const autoCreateDesignerTask = async (order) => {
         { Role: 'Designer' },
         { role: 'Designer' },
         { User_type: 'Designer' },
-        { User_group: /designer/i },
+        { User_group: groupsWorkingAs(/designer/i) },
       ],
     });
 
@@ -83,8 +84,8 @@ const autoCreatePostDesignTask = async (order) => {
 
     const owner = await resolveLifecycleOwner({
       $or: [
-        { User_group: /post.?design/i },
-        { User_group: /post.?print/i },
+        { User_group: groupsWorkingAs(/post.?design/i) },
+        { User_group: groupsWorkingAs(/post.?print/i) },
         { Role: /post.?design/i },
         { User_type: /post.?design/i },
       ],

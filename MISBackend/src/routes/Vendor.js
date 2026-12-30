@@ -1,5 +1,6 @@
 const { requireAuth } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/requirePermission');
+const { requireAdminOrOwner } = require('../middleware/authorize');
 const express = require('express');
 const router = express.Router();
 const { v4: uuid } = require('uuid');
@@ -15,7 +16,7 @@ const Customers = require('../repositories/customer');
 const { getAttendanceConfig, saveAttendanceConfig } = require('../services/whatsappAttendanceService');
 const { getTemplates, saveTemplates } = require('../services/whatsappTemplateService');
 const { upsertVendorJob } = require('../services/vendorJobService');
-const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
+const { customerGroupsFor, customerGroupName } = require('../utils/listMeanings');
 const { validateProductionChain } = require('../services/workflowReconciliationService');
 const { getAuthorizedDriveClient } = require('../services/googleDriveOAuthService');
 const {
@@ -151,7 +152,7 @@ async function scanPrintingPayableFolders({ refresh = false } = {}) {
         ).lean()
       : [],
     Customers.find(
-      { Status: 'active', Customer_group: ACCOUNT_PAYABLE_GROUP },
+      { Status: 'active', Customer_group: customerGroupsFor('payable') },
       {
         Customer_uuid: 1,
         Customer_name: 1,
@@ -615,7 +616,7 @@ router.get('/masters', async (req, res) => {
 router.get('/payable-parties', async (_req, res) => {
   try {
     const parties = await Customers.find(
-      { Status: 'active', Customer_group: ACCOUNT_PAYABLE_GROUP },
+      { Status: 'active', Customer_group: customerGroupsFor('payable') },
       {
         Customer_uuid: 1,
         Customer_name: 1,
@@ -635,7 +636,7 @@ router.get('/payable-parties', async (_req, res) => {
         Vendor_uuid: c.Customer_uuid,
         Vendor_name: c.Customer_name,
         Mobile_number: c.Mobile_number || '',
-        Customer_group: c.Customer_group || 'Account Payable',
+        Customer_group: c.Customer_group || customerGroupName('payable'),
         Tags: Array.isArray(c.Tags) ? c.Tags : [],
         PartyRoles: Array.isArray(c.PartyRoles) ? c.PartyRoles : [],
         Capabilities: Array.isArray(c.Capabilities) ? c.Capabilities : [],
@@ -746,6 +747,20 @@ router.put('/masters/:vendorUuid', async (req, res) => {
     res.json({ success: true, result: updated });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+router.delete('/masters/:vendorUuid', requireAdminOrOwner, async (req, res) => {
+  try {
+    const vendor = await VendorMaster.findOne({ Vendor_uuid: req.params.vendorUuid }).lean();
+    if (!vendor) return res.status(404).json({ success: false, message: 'Vendor not found' });
+    const reason = await require('../services/masterListsService').vendorUses(vendor);
+    if (reason) return res.status(409).json({ success: false, message: reason });
+    await VendorMaster.deleteOne({ _id: vendor._id });
+    return res.json({ success: true });
+  } catch (error) {
+    logger.error({ err: error }, 'Failed to delete vendor');
+    return res.status(500).json({ success: false, message: 'Could not delete the vendor. Please try again.' });
   }
 });
 
