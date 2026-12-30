@@ -148,3 +148,17 @@ describe('image uploads', () => {
     expect(res.body.result).toMatchObject({ url: 'https://x/a.png', publicId: 'p1' });
   });
 });
+
+test('the show / hide switch changes only the status', async () => {
+  mockItems.findOne.mockReturnValue(lean({ Item_uuid: 'u1', Item_name: 'Flex Banner' }));
+  mockProfiles.findOneAndUpdate.mockResolvedValue({});
+  const res = await request(app).put('/u1/visibility').send({ website: 'Hide' });
+  expect(res.body.result).toEqual({ itemUuid: 'u1', status: 'hidden' });
+  const [filter, change, options] = mockProfiles.findOneAndUpdate.mock.calls[0];
+  expect(filter).toEqual({ itemUuid: 'u1' });
+  expect(change.$set).toEqual({ status: 'hidden', updatedBy: 'Tester' });
+  expect(options.upsert).toBe(true);
+  expect((await request(app).put('/u1/visibility').send({ website: 'maybe' })).status).toBe(400);
+  mockItems.findOne.mockReturnValue(lean({ Item_uuid: 'w', Item_name: 'Wedding Card' }));
+  expect((await request(app).put('/w/visibility').send({ website: 'Hide' })).status).toBe(409);
+});

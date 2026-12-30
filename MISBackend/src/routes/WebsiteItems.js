@@ -247,6 +247,27 @@ router.post("/", async (req, res) => {
 });
 
 // ---- update -------------------------------------------------------------------
+// The show / hide switch on the items list. Photos, text and price stay as they are.
+router.put("/:itemUuid/visibility", async (req, res) => {
+  try {
+    const { website } = req.body || {};
+    if (website !== "Show" && website !== "Hide") return fail(res, 400, "Choose Show or Hide.");
+    const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).select("Item_uuid Item_name itemType").lean();
+    if (!item) return fail(res, 404, "Item not found.");
+    if (isWeddingParent(item) || !isPublicItem(item)) return fail(res, 409, "This item is not shown on the website from here.");
+    const status = website === "Show" ? "published" : "hidden";
+    await ItemWebProfile.findOneAndUpdate(
+      { itemUuid: item.Item_uuid },
+      { $set: { status, updatedBy: userName(req) }, $inc: { revision: 1 }, $setOnInsert: { createdBy: userName(req) } },
+      { upsert: true }
+    );
+    return res.json({ success: true, result: { itemUuid: item.Item_uuid, status } });
+  } catch (err) {
+    logger.error({ err }, "Website items: show / hide failed");
+    return fail(res, 500, "This could not be saved. Please try again.");
+  }
+});
+
 router.put("/:itemUuid", async (req, res) => {
   try {
     const item = await Items.findOne({ Item_uuid: String(req.params.itemUuid) }).lean();
