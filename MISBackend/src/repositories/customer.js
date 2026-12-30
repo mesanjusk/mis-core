@@ -24,6 +24,19 @@ const CustomersSchema = new mongoose.Schema({
   Customer_group: { type: String, required: true },
   // Only when this party's ledger is not in the ledger group of its customer group.
   Ledger_group_uuid: { type: String, default: "" },
+  Alias: { type: String, default: "", trim: true },
+  Address: { type: String, default: "", trim: true },
+  State: { type: String, default: "", trim: true },
+  Pincode: { type: String, default: "", trim: true },
+  GSTIN: { type: String, default: "", trim: true },
+  // Not in the customer lists every user loads (routes/Customer), only on the party itself.
+  PAN: { type: String, default: "", trim: true },
+  Bank: {
+    Account_number: { type: String, default: "", trim: true },
+    Ifsc: { type: String, default: "", trim: true },
+    Bank_name: { type: String, default: "", trim: true },
+    Branch: { type: String, default: "", trim: true },
+  },
   Status: { type: String, default: "active" },
   Tags: { type: [String], default: [] },
   PartyRoles: {

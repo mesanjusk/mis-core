@@ -219,6 +219,7 @@ app.use("/api/diary", DiaryDraft);
 app.use("/api/bank-statement", BankStatement);
 app.use("/api/accounts", AccountsRouter);
 app.use("/api/ledger-groups", require("./routes/LedgerGroups"));
+app.use("/api/ledgers", require("./routes/Ledgers"));
 app.use("/api/google-drive", googleDriveOAuthRoutes);
 app.use("/api/gmail", Gmail);
 app.use("/api/design-files", DesignFiles);

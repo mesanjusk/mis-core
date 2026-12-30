@@ -16,7 +16,8 @@ import {
 } from '@mui/material';
 import PersonAddAlt1RoundedIcon from '@mui/icons-material/PersonAddAlt1Rounded';
 import SendRoundedIcon from '@mui/icons-material/SendRounded';
-import { fetchCustomers } from '../services/customerService.js';
+import { ROUTES } from '../constants/routes';
+import { fetchLedgers } from '../services/ledgerService.js';
 import { addTransaction } from '../services/transactionService.js';
 import { extractPhoneNumber, normalizeWhatsAppPhone, sendAdminAlertText } from '../utils/whatsapp.js';
 import {
@@ -57,6 +58,8 @@ export default function AddTransaction1({ onClose }) {
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
   const [invoiceItems, setInvoiceItems] = useState([]);
 
+  const createdLedger = location.state?.createdLedger || '';
+
   useEffect(() => {
     const userNameFromState = location.state?.id || localStorage.getItem('User_name');
     if (userNameFromState) setLoggedInUser(userNameFromState);
@@ -66,16 +69,18 @@ export default function AddTransaction1({ onClose }) {
 
   useEffect(() => {
     setOptionsLoading(true);
-    fetchCustomers()
-      .then((res) => {
-        if (res.data.success) {
-          setAllCustomerOptions(res.data.result);
-          setAccountCustomerOptions(res.data.result.filter((item) => isBankAccount(item)));
-        }
+    fetchLedgers()
+      .then((ledgers) => {
+        setAllCustomerOptions(ledgers);
+        setAccountCustomerOptions(ledgers.filter((item) => isBankAccount(item)));
+        // Back from Create Ledger: the new one is chosen.
+        const made = ledgers.find((l) => l.Customer_uuid === createdLedger);
+        if (made && isBankAccount(made)) setDebitCustomer(made.Customer_uuid);
+        else if (made) { setCreditCustomer(made.Customer_uuid); setCustomer_Name(made.Customer_name); }
       })
       .catch(() => toast.error('Error fetching customers'))
       .finally(() => setOptionsLoading(false));
-  }, []);
+  }, [createdLedger, location.key]); // the page stays open behind others, so again on each visit
 
   const selectedCustomer = useMemo(
     () => allCustomerOptions.find((c) => c.Customer_uuid === CreditCustomer) || null,
@@ -224,11 +229,11 @@ export default function AddTransaction1({ onClose }) {
               }}
               getOptionLabel={(option) => option?.Customer_name || ''}
               isOptionEqualToValue={(option, value) => option?.Customer_uuid === value?.Customer_uuid}
-              renderInput={(params) => <TextField {...params} label="Customer" placeholder="Search by customer name" size="small" sx={compactFieldSx} />}
+              renderInput={(params) => <TextField {...params} label="Paid To" placeholder="Search a party or ledger" size="small" sx={compactFieldSx} />}
             />
 
-            <Button type="button" variant="outlined" size="small" startIcon={<PersonAddAlt1RoundedIcon />} onClick={() => navigate('/addCustomer')} sx={{ borderRadius: 2 }}>
-              Add Customer
+            <Button type="button" variant="outlined" size="small" startIcon={<PersonAddAlt1RoundedIcon />} onClick={() => navigate('/addCustomer', { state: { returnTo: ROUTES.PAYMENT } })} sx={{ borderRadius: 2 }}>
+              Create ledger
             </Button>
 
             <TextField label="Description" value={Description} onChange={(e) => setDescription(e.target.value)} placeholder="Payment description" size="small" sx={compactFieldSx} />

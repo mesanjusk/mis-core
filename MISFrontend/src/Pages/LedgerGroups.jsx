@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import { useLocation, useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, LinearProgress, ListItemIcon, Menu, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from '@mui/material';
@@ -8,6 +9,7 @@ import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded';
 import PowerSettingsNewRoundedIcon from '@mui/icons-material/PowerSettingsNewRounded';
+import PlaylistAddRoundedIcon from '@mui/icons-material/PlaylistAddRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import ConfirmModal from '../Components/ConfirmModal';
 import EmptyState from '../Components/EmptyState';
@@ -17,6 +19,7 @@ import GroupList from '../Components/ledgerGroups/GroupList';
 import GroupTree from '../Components/ledgerGroups/GroupTree';
 import LedgerMapping from '../Components/ledgerGroups/LedgerMapping';
 import { exportRows, flatten } from '../Components/ledgerGroups/groupModel';
+import { ROUTES } from '../constants/routes';
 import { useGrantedPermissions } from '../hooks/usePermission';
 import { deleteGroup, enableExtendedGroups, fetchGroupTree, setGroupStatus } from '../services/ledgerGroupService';
 import { errorText } from '../utils/orderNo';
@@ -24,6 +27,8 @@ import { errorText } from '../utils/orderNo';
 /** Master → Ledger Groups: the chart of accounts, as a tree or a list. */
 export default function LedgerGroups() {
   const granted = useGrantedPermissions();
+  const navigate = useNavigate();
+  const createLedger = (groupId = '') => navigate(ROUTES.ADD_CUSTOMER, { state: { returnTo: ROUTES.LEDGER_GROUPS, groupId } });
   const can = { create: granted('canCreateLedgerGroups'), edit: granted('canEditLedgerGroups'), status: granted('canChangeLedgerGroupStatus'), remove: granted('canDeleteLedgerGroups') };
   const [tree, setTree] = useState(null);
   const [error, setError] = useState('');
@@ -38,7 +43,9 @@ export default function LedgerGroups() {
   const load = useCallback(async () => {
     try { setTree((await fetchGroupTree()).data.result); setVersion((v) => v + 1); setError(''); } catch (e) { setError(errorText(e, 'The ledger groups could not be loaded.')); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  // Again on each visit: a ledger may have been added meanwhile.
+  const { key } = useLocation();
+  useEffect(() => { load(); }, [load, key]);
   const rows = useMemo(() => flatten(tree), [tree]);
 
   const close = () => setDialog(null);
@@ -86,6 +93,7 @@ export default function LedgerGroups() {
           <Button variant="outlined" onClick={() => setDialog({ kind: 'mapping' })}>Ledgers without a group</Button>
           {can.create && <Button variant="outlined" onClick={() => setDialog({ kind: 'optional' })}>Optional groups</Button>}
           <ExportGuard><Button variant="outlined" onClick={exportExcel} disabled={!rows.length}>Export</Button></ExportGuard>
+          <Button variant="outlined" onClick={() => createLedger()}>Create ledger</Button>
           {can.create && <Button variant="contained" startIcon={<AddRoundedIcon />} onClick={() => setDialog({ kind: 'add' })} disabled={!rows.length}>Add group</Button>}
         </Stack>
       </Stack>
@@ -112,6 +120,7 @@ export default function LedgerGroups() {
 
       <Menu open={Boolean(menu)} anchorEl={menu?.anchor} onClose={() => setMenu(null)}>
         <MenuItem onClick={() => pick('view')}><ListItemIcon><VisibilityRoundedIcon fontSize="small" /></ListItemIcon>View</MenuItem>
+        {menu?.group.is_active && <MenuItem onClick={() => createLedger(menu.group.id)}><ListItemIcon><PlaylistAddRoundedIcon fontSize="small" /></ListItemIcon>Create ledger here</MenuItem>}
         {can.edit && <MenuItem onClick={() => pick('edit')}><ListItemIcon><EditRoundedIcon fontSize="small" /></ListItemIcon>Edit</MenuItem>}
         {can.status && <MenuItem onClick={() => pick('status')}><ListItemIcon><PowerSettingsNewRoundedIcon fontSize="small" /></ListItemIcon>{menu?.group.is_active ? 'Deactivate' : 'Activate'}</MenuItem>}
         {can.remove && !menu?.group.is_system_defined && <MenuItem onClick={() => pick('delete')}><ListItemIcon><DeleteOutlineRoundedIcon fontSize="small" color="error" /></ListItemIcon>Delete</MenuItem>}

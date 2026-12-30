@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
@@ -35,10 +36,11 @@ const pickAction = async (group, action) => {
   fireEvent.click(await screen.findByRole('menuitem', { name: action }));
 };
 const expand = async () => fireEvent.click(await screen.findByRole('button', { name: 'Expand all' }));
+const open = () => render(<MemoryRouter><LedgerGroups /></MemoryRouter>);
 const ready = () => screen.findByText('Current Assets');
 
 it('opens, closes and searches the tree', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready();
   expect(screen.queryByText('Bank Accounts')).toBeNull();
   fireEvent.click(screen.getByLabelText('Open Current Assets'));
@@ -57,7 +59,7 @@ it('opens, closes and searches the tree', async () => {
 });
 
 it('adds a subgroup below the chosen group and shows what it inherits', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready();
   fireEvent.click(screen.getByLabelText('Add subgroup to Sales Accounts'));
   const dialog = screen.getByRole('dialog');
@@ -72,7 +74,7 @@ it('adds a subgroup below the chosen group and shows what it inherits', async ()
 });
 
 it('does not offer the group itself, the groups below it or inactive ones as parent', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready(); await expand();
   await pickAction('HDFC Accounts', 'Edit');
   fireEvent.mouseDown(await screen.findByRole('combobox', { name: /Under Group/ }));
@@ -82,7 +84,7 @@ it('does not offer the group itself, the groups below it or inactive ones as par
 });
 
 it('keeps the fields of a system group shut and sends only the change', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready(); await expand();
   await pickAction('Bank Accounts', 'Edit');
   const dialog = await screen.findByRole('dialog');
@@ -94,7 +96,7 @@ it('keeps the fields of a system group shut and sends only the change', async ()
 });
 
 it('deletes and deactivates after asking, and shows why it was refused', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready(); await expand();
   api.delete.mockRejectedValueOnce({ response: { status: 409, data: { message: 'It has 2 ledgers.' } } });
   await pickAction('HDFC Accounts', 'Delete');
@@ -107,7 +109,7 @@ it('deletes and deactivates after asking, and shows why it was refused', async (
 });
 
 it('says nothing more when a change waits for approval', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready(); await expand();
   api.delete.mockRejectedValueOnce({ response: { status: 202, data: { pendingApproval: true } } });
   await pickAction('HDFC Accounts', 'Delete');
@@ -119,16 +121,16 @@ it('says nothing more when a change waits for approval', async () => {
 
 it('offers only what was granted, also to an office admin', async () => {
   auth.value = { permissions: { canExportData: false }, isAdmin: true, isSuperAdmin: false };
-  render(<LedgerGroups />);
+  open();
   await ready();
   expect(screen.queryByRole('button', { name: 'Add group' })).toBeNull();
   expect(screen.queryByLabelText('Add subgroup to Current Assets')).toBeNull();
   fireEvent.click(screen.getByLabelText('Actions for Current Assets'));
-  expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['View']);
+  expect((await screen.findAllByRole('menuitem')).map((m) => m.textContent)).toEqual(['View', 'Create ledger here']);
 });
 
 it('lists, filters and exports', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'List' }));
   expect(await screen.findByRole('cell', { name: 'HDFC Accounts' })).toBeInTheDocument();
@@ -141,7 +143,7 @@ it('lists, filters and exports', async () => {
 });
 
 it('places an older ledger in the chosen group', async () => {
-  render(<LedgerGroups />);
+  open();
   await ready();
   fireEvent.click(screen.getByRole('button', { name: 'Ledgers without a group' }));
   const box = await screen.findByRole('combobox', { name: 'Group of Old Bank' });
@@ -154,7 +156,7 @@ it('places an older ledger in the chosen group', async () => {
 
 it('can try again after a failed load', async () => {
   api.get.mockRejectedValueOnce({ response: { data: { message: 'No connection' } } });
-  render(<LedgerGroups />);
+  open();
   expect(await screen.findByText('No connection')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   expect(await ready()).toBeInTheDocument();

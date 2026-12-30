@@ -260,6 +260,6 @@ const recordLedgerMove = (companyUuid, { ledger, from, to }, actor) => LedgerGro
 });
 
 module.exports = {
-  linksByGroup, customerGroupsUsing, ledgerIdsUnder, groupOfLedger, ledgerCategory, presentation, groupBalances,
+  chosenForParties, partyGroup, linksByGroup, customerGroupsUsing, ledgerIdsUnder, groupOfLedger, ledgerCategory, presentation, groupBalances,
   accountFieldsOf, systemLedgerProblem, systemMeta, usableGroup, mappingPlan, applyMapping, assignLedger, recordLedgerMove,
 };

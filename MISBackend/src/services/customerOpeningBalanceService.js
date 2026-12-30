@@ -13,8 +13,12 @@ function fyStartDate() {
   return new Date(`${year}-04-01`);
 }
 
-// Helper: post (or replace) the opening balance transaction for a customer
-async function postCustomerOpeningBalance({ customerUuid, customerName, amount, side, date, createdBy }) {
+const postCustomerOpeningBalance = ({ customerUuid, customerName, ...rest }) =>
+  postOpeningBalance({ ledgerUuid: customerUuid, ledgerName: customerName, ...rest });
+
+// Post (or replace) the opening balance of a ledger. `party`: false for an
+// account, whose entry then names no customer.
+async function postOpeningBalance({ ledgerUuid: customerUuid, ledgerName: customerName, amount, side, date, createdBy, party = true }) {
   // Delete any existing opening-balance posting for this customer before
   // re-posting. Older rows did not always store Transaction.Customer_uuid, so
   // journal ownership is also checked. This prevents a customer edit from
@@ -55,9 +59,9 @@ async function postCustomerOpeningBalance({ customerUuid, customerName, amount, 
     Payment_mode: 'Journal',
     Created_by: createdBy || 'system',
     Journal_entry,
-    Customer_uuid: customerUuid,
+    ...(party ? { Customer_uuid: customerUuid } : {}),
     Source: OPENING_BALANCE_SOURCE,
   } });
 }
 
-module.exports = { OPENING_BALANCE_SOURCE, postCustomerOpeningBalance };
+module.exports = { OPENING_BALANCE_SOURCE, postOpeningBalance, postCustomerOpeningBalance };

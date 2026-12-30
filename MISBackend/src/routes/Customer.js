@@ -9,11 +9,17 @@ const { getCustomerTimeline } = require("../controllers/customerTimelineControll
 const logger = require('../utils/logger');
 const { CUSTOMER_PURPOSES, customerGroupName, customerPurpose } = require('../utils/listMeanings');
 const { postCustomerOpeningBalance } = require('../services/customerOpeningBalanceService');
+const ledgers = require('../services/ledgerService');
+const { knownCompany } = require('../services/companyContextService');
+const { withHierarchyLock } = require('../services/ledgerGroupHierarchy');
+const { recordLedgerMove } = require('../services/ledgerGroupLedgerService');
 const { validate } = require('../middleware/validate');
 const schemas = require('../validation/writeSchemas');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 
 /* ----------------------- helpers ----------------------- */
+// Every signed-in user loads the lists; these are only on the party itself.
+const LISTED = "-PAN -Bank";
 const S = (v) => String(v ?? "").trim();
 const normalizePartyRoles = (roles = []) => {
   const allowed = new Set(["customer", "vendor"]);
@@ -184,7 +190,7 @@ async function getUsedCustomerIds() {
 router.get("/GetCustomersList", async (req, res) => {
   try {
     const [customers, allUsed] = await Promise.all([
-      Customers.find({}).lean(),
+      Customers.find({}).select(LISTED).lean(),
       getUsedCustomerIds(),
     ]);
 
@@ -249,14 +255,18 @@ router.get("/checkDuplicateName", async (req, res) => {
 router.get("/GetCustomerReport", async (req, res) => {
   try {
     const [customers, allUsed] = await Promise.all([
-      Customers.find({}).lean(),
+      Customers.find({}).select(LISTED).lean(),
       getUsedCustomerIds(),
     ]);
 
+    const groupOf = await ledgers.partyGroupReader();
     const report = (customers || []).map((cust) => {
       const custUuid = S(cust?.Customer_uuid);
+      const group = groupOf(cust);
       return {
         ...cust,
+        Ledger_group_name: group.name,
+        Ledger_group_path: group.path,
         isUsed: custUuid ? allUsed.has(custUuid) : false,
       };
     });
@@ -291,7 +301,9 @@ router.get("/:id", async (req, res) => {
         .json({ success: false, message: "Customer not found" });
     }
 
-    return res.status(200).json({ success: true, result: customer });
+    // The group it is in now, whether chosen for it or for its customer group.
+    const group = (await ledgers.partyGroupReader())(customer);
+    return res.status(200).json({ success: true, result: { ...customer.toObject(), Ledger_group_now: group.id } });
   } catch (error) {
     logger.error("Error fetching customer:", error);
     return res.status(500).json({
@@ -365,7 +377,17 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
       updateFields.Opening_balance_date = obDate;
     }
 
-    const updated = await Customers.findByIdAndUpdate(id, updateFields, { new: true });
+    Object.assign(updateFields, ledgers.details(req.body));
+    const save = () => Customers.findByIdAndUpdate(id, updateFields, { new: true });
+    // Its ledger group, only when it was sent. No group can go away meanwhile.
+    const updated = req.body.Ledger_group_uuid === undefined ? await save() : await withHierarchyLock(await knownCompany(), async (tree) => {
+      const before = await Customers.findById(id).select("Ledger_group_uuid Customer_uuid Customer_group").lean();
+      if (!before) return null;
+      updateFields.Ledger_group_uuid = await ledgers.ownGroup(tree, S(req.body.Ledger_group_uuid), Customer_group || before.Customer_group);
+      const saved = await save();
+      if (updateFields.Ledger_group_uuid !== (before.Ledger_group_uuid || "")) await recordLedgerMove(tree.companyUuid, { ledger: before.Customer_uuid, from: before.Ledger_group_uuid || "", to: updateFields.Ledger_group_uuid }, req.user);
+      return saved;
+    });
 
     if (!updated) {
       return res
@@ -387,6 +409,7 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
     return res.json({ success: true, result: updated });
   } catch (error) {
     if (isMobileTaken(error)) return res.status(409).json(MOBILE_TAKEN);
+    if (error.isOperational) return res.status(error.statusCode).json({ success: false, message: error.message });
     logger.error("Update customer error:", error);
     return res.status(500).json({ success: false, message: "Server error" });
   }

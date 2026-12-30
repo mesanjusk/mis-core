@@ -258,7 +258,7 @@ export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
                 <MenuItem key={option.Customer_uuid} value={option.Customer_uuid}>{option.Customer_name}</MenuItem>
               ))}
             </TextField>
-            <Button variant="outlined" onClick={() => navigate('/addCustomer')}>Add Customer</Button>
+            <Button variant="outlined" onClick={() => navigate('/addCustomer', { state: { returnTo: location.pathname } })}>Create ledger</Button>
 
             <TextField
               label="Description"
