@@ -139,9 +139,10 @@ async function updateJob(jobUuid, { vendorUuid, done, user = "" } = {}) {
 
 const STAGE_OF = [[/design/i, "new_design"], [/print/i, "print"], [/fram|fit|install|mount/i, "fitting"], [/lamin|cut|bind|pack|fold|crease/i, "bind_packing"]];
 const WAITING = new Set(["hold", "customer"]);
-/** The step of a job: "Flex Banner: Printing" is Printing, whatever the item is called. */
+/** The work of a job without its item: "Flex Banner: Lamination: Matte" is Lamination: Matte. */
 const stageOfJob = (job) => {
-  const work = String(job.work_name || "").split(": ").pop();
+  const [item, ...rest] = String(job.work_name || "").split(": ");
+  const work = rest.join(": ") || item;
   return STAGE_OF.find(([name]) => name.test(work))?.[1] || "print";
 };
 

@@ -17,6 +17,7 @@ const Transaction = require("../repositories/transaction");
 const Usertasks = require("../repositories/usertask");
 const { createOrder } = require("./orderCreateService");
 const { ordersJobs, updateJob } = require("./orderJobService");
+const { normalizeTable } = require("../utils/itemPriceTable");
 const { cleanWorkSteps } = require("../utils/workSteps");
 const { uploadBuffer } = require("../utils/designCloudinary");
 const { isTestMode } = require("../utils/testMode");
@@ -27,6 +28,12 @@ const refuse = (statusCode, message) => Object.assign(new Error(message), { stat
 
 const CUSTOMERS = ["TEST Anil Traders", "TEST City Gym", "TEST Meera Boutique", "TEST Rao Hotel", "TEST Sunrise School"];
 const VENDORS = [["TEST Flex Press", ["Printing"]], ["TEST Frame Works", ["Framing", "Installation"]], ["TEST Shine Lamination", ["Lamination"]]];
+// The same check as the prices page: the website skips a table that fails it.
+const priceTable = (input) => {
+  const { errors, table } = normalizeTable(input);
+  if (errors.length) throw new Error(errors[0]);
+  return table;
+};
 const row = (values, qty, rate) => ({ rowUuid: uuid(), values, qty, rate });
 const step = (name, costType = "none", costAmount = 0) => ({ name, costType, costAmount });
 const ITEMS = [
@@ -34,7 +41,7 @@ const ITEMS = [
     price: { mode: "pack", options: [{ key: "paper", name: "Paper" }], rows: [row({ paper: "Matte" }, 100, 300), row({ paper: "Matte" }, 500, 900), row({ paper: "Glossy" }, 100, 350), row({ paper: "Glossy" }, 500, 1000)] },
     designs: [["Navy", "#1f3a5f"], ["Maroon", "#7a1f2b"], ["Green", "#1f5f3a"]] },
   { name: "TEST Flex with Fitting", group: "Flex", steps: [step("Design"), step("Printing", "per_sqft", 8), step("Frame", "flat", 300), step("Fitting", "flat", 200)], text: "Test product. Flex banner with frame and fitting.",
-    price: { mode: "sqft", sizeUnit: "ft", options: [], rows: [row({}, 1, 25)] }, designs: [["Shop opening", "#b45309"], ["Festival sale", "#6d28d9"]] },
+    price: { mode: "sqft", sizeUnit: "ft", options: [{ key: "material", name: "Material" }], rows: [row({ material: "Normal flex" }, 1, 25), row({ material: "Star flex" }, 1, 35)] }, designs: [["Shop opening", "#b45309"], ["Festival sale", "#6d28d9"]] },
   { name: "TEST Trophy", group: "Trophy", steps: [step("Printing", "per_piece", 40), step("Packing")], text: "Test product. Trophy with name plate.",
     price: { mode: "piece", options: [{ key: "size", name: "Size" }], rows: [row({ size: "Small" }, 1, 250), row({ size: "Large" }, 1, 450)] }, designs: [["Gold", "#a16207"], ["Silver", "#64748b"]] },
 ];
@@ -62,7 +69,7 @@ async function addSamples(user = "") {
     for (const item of ITEMS) {
       const itemUuid = await note("items", uuid());
       await Items.create({ Item_uuid: itemUuid, Item_name: item.name, Item_group: item.group, itemType: "finished_item", description: item.text, workSteps: cleanWorkSteps(item.steps) });
-      await ItemPriceTable.create({ priceTableUuid: uuid(), itemUuid, itemName: item.name, ...item.price, createdBy: user });
+      await ItemPriceTable.create({ priceTableUuid: uuid(), itemUuid, itemName: item.name, ...priceTable(item.price), createdBy: user });
       await ItemWebProfile.create({ itemUuid, status: "published", badge: "TEST", description: `${item.text} Please do not order.`, seo: { searchIndexable: false }, createdBy: user });
       const designs = await Promise.all(item.designs.map(async ([name, color], i) => ({
         designUuid: uuid(), itemUuid, name: `${name} (test)`, code: `T${i + 1}`, status: "published", sortOrder: i, createdBy: user,

@@ -20,6 +20,7 @@ const Orders = require("../../src/repositories/order");
 const Items = require("../../src/repositories/items");
 const Customers = require("../../src/repositories/customer");
 const VendorMaster = require("../../src/repositories/vendorMaster");
+const ItemPriceTable = require("../../src/repositories/itemPriceTable");
 const ItemDesign = require("../../src/repositories/itemDesign");
 const ProductionJob = require("../../src/repositories/productionJob");
 const Transaction = require("../../src/repositories/transaction");
@@ -59,6 +60,9 @@ test("test data covers enquiries, orders and jobs, and is removed exactly", asyn
   // The order follows its jobs: printing done, frame next; all done, ready.
   expect(orders.map((o) => o.stage)).toEqual(["new_design", "fitting", "ready"]);
   expect(await ItemDesign.countDocuments({ "photos.1": { $exists: true } })).toBe(7);
+  // sanjusk.in shows a price only when the customer has something to choose.
+  const tables = await ItemPriceTable.find({}).lean();
+  expect(tables.map((t) => t.options.filter((o) => o.ask).length)).toEqual([1, 1, 1]);
   await samples.removeSamples();
   expect(await Promise.all([Orders, ProductionJob, Items, VendorMaster, ItemDesign].map((M) => M.countDocuments({ In_house: { $ne: true } })))).toEqual([0, 0, 0, 0, 0]);
   expect(await Customers.distinct("Customer_name")).toEqual(["Real"]);
