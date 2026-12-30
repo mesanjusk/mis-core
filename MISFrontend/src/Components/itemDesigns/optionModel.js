@@ -82,13 +82,10 @@ export function optionProblems(o) {
   return out;
 }
 
-// Kinds of work a vendor can do. Staff can also type their own.
-export const VENDOR_GROUPS = ['Designing', 'Printing', 'Lamination', 'Cutting', 'Binding', 'Packing', 'Framing', 'Installation'];
-
-/** Suggested groups plus those already on a vendor, each once. */
-export function groupNames(vendors = []) {
+/** The Vendor Services list plus those already on a vendor, each once. */
+export function groupNames(vendors = [], services = []) {
   const seen = new Map();
-  for (const g of [...VENDOR_GROUPS, ...vendors.flatMap((v) => v.groups || v.Vendor_groups || [])]) if (!seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g);
+  for (const g of [...services, ...vendors.flatMap((v) => v.groups || v.Vendor_groups || [])]) if (!seen.has(g.toLowerCase())) seen.set(g.toLowerCase(), g);
   return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 

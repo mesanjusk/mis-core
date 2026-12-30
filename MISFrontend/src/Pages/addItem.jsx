@@ -16,6 +16,7 @@ import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
 import ItemDesignsDialog from '../Components/itemDesigns/ItemDesignsDialog';
+import { useListNames } from '../utils/masterLists';
 import WorkStepsEditor from '../Components/orders/WorkStepsEditor';
 import ItemPricesButton from '../Components/itemPrices/ItemPricesButton';
 
@@ -38,6 +39,7 @@ export default function AddItem({ closeModal }) {
   const navigate = useNavigate();
   const [groupOptions, setGroupOptions] = useState([]);
   const [submitting, setSubmitting] = useState(false);
+  const units = useListNames('units');
   // The item just saved, while its photos, designs and add-ons are being added.
   const [saved, setSaved] = useState(null);
   const done = () => (closeModal ? closeModal() : navigate('/home'));
@@ -165,7 +167,9 @@ export default function AddItem({ closeModal }) {
               <TextField select label="Item Type" value={form.itemType} onChange={(e) => setField('itemType', e.target.value)} size="small" fullWidth sx={compactFieldSx}>
                 {ITEM_TYPES.map((option) => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
               </TextField>
-              <TextField label="Unit" value={form.unit} onChange={(e) => setField('unit', e.target.value)} size="small" fullWidth sx={compactFieldSx} />
+              <TextField select label="Unit" value={form.unit} onChange={(e) => setField('unit', e.target.value)} size="small" fullWidth sx={compactFieldSx}>
+                {[...new Set([form.unit, ...units])].map((u) => <MenuItem key={u} value={u}>{u}</MenuItem>)}
+              </TextField>
             </Stack>
             <Stack direction={{ xs: 'column', md: 'row' }} spacing={1}>
               <TextField label="Purchase Rate" type="number" value={form.defaultPurchaseRate} onChange={(e) => setField('defaultPurchaseRate', e.target.value)} size="small" fullWidth sx={compactFieldSx} />

@@ -62,7 +62,7 @@ describe('Business Reports', () => {
 describe('Item master pages', () => {
   it('are all reachable from the Production heading', () => {
     const paths = itemsForSection('production').map((item) => item.path);
-    expect(paths).toEqual(expect.arrayContaining([ROUTES.ADD_ITEM, ROUTES.ADD_ITEM_GROUP, ROUTES.REPORTS_ITEMS]));
+    expect(paths).toEqual(expect.arrayContaining([ROUTES.ADD_ITEM, ROUTES.ITEM_GROUPS, ROUTES.REPORTS_ITEMS]));
   });
 });
 

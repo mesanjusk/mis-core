@@ -28,6 +28,7 @@ const { formatIST } = require('../utils/dateTime');
 const logger = require('../utils/logger');
 const inboundQueue = require('../services/inboundWebhookQueue');
 const sanjusk = require('../services/sanjuskApiService');
+const { customerGroupName } = require('../utils/listMeanings');
 
 // Every outbound WhatsApp message goes through the SanjuSK account
 // (meta.sanjusk.in) — both incoming and outgoing traffic is handled there, and
@@ -317,7 +318,7 @@ const upsertCustomerFromIncomingMessage = async (payload, { allowCreate = false 
     Customer_uuid: uuid(),
     Customer_name: customerName,
     Mobile_number: phone,
-    Customer_group: 'Customer',
+    Customer_group: customerGroupName('regular'),
     Status: 'active',
     Tags: ['whatsapp'],
     LastInteraction: payload?.timestamp || new Date(),

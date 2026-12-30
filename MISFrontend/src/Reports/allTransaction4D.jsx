@@ -21,6 +21,7 @@ import {
 import axios from '../apiClient.js';
 import { getVoucherInfo } from '../utils/voucher';
 import DeliveryDateSidebar from '../Components/reports/DeliveryDateSidebar';
+import { isBankAccount } from '../utils/masterLists';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) =>
@@ -147,7 +148,7 @@ export default function AllTransaction() {
     return customerMap[rawId] || accountsMap[rawId] || rawId;
   };
 
-  const ledgerAccounts = customers.filter((c) => c.Customer_group === 'Bank and Account');
+  const ledgerAccounts = customers.filter((c) => isBankAccount(c));
 
   // Resolve the three books by ledger master name, never by hard-coded UUID.
   // This keeps existing account IDs portable across databases.

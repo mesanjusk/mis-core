@@ -29,6 +29,7 @@ import {
   fetchAttendanceList,
   processAttendanceDataRange,
 } from "../utils/attendanceUtils";
+import { isSuperAdminRole } from "../constants/roles";
 
 const indiaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -90,7 +91,7 @@ export default function AttendanceReport() {
 
   const loggedInUserName = localStorage.getItem("user_name") || localStorage.getItem("User_name") || "";
   const userGroup = localStorage.getItem("User_group") || "";
-  const isAdmin = userGroup === "Admin User" || userGroup === "Owner";
+  const isAdmin = isSuperAdminRole(userGroup);
 
   useEffect(() => {
     if (!isAdmin && loggedInUserName) setSelectedUser(loggedInUserName);

@@ -15,6 +15,8 @@ const TITLES = {
 };
 const preferredGroup = (groups, kind) => {
   if (kind === 'assignee') return 'Account Payable';
+  const usual = groups.find((row) => row.purpose === 'regular')?.Customer_group;
+  if (usual) return usual;
   const values = groups.map((row) => row.Customer_group).filter(Boolean);
   return values.find((name) => /^account\s*receivable$/i.test(name))
     || values.find((name) => /^customer$/i.test(name))
@@ -94,6 +96,8 @@ export default function ConfirmFinalMasterAddDialog({
         await axios.post('/api/customers/addCustomer', {
           Customer_name: label,
           Customer_group: kind === 'assignee' ? 'Account Payable' : group,
+          // The server puts it in the group used for people we pay, whatever its name.
+          ...(kind === 'assignee' ? { groupFor: 'payable' } : {}),
           Mobile_number: mobile || undefined,
           PartyRoles: kind === 'assignee' ? ['vendor'] : ['customer'],
           Status: 'active',

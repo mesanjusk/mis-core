@@ -57,6 +57,7 @@ import { fetchPayments } from '../../services/paymentService';
 import { fetchUsers } from '../../services/userService';
 import { fetchVendorMasters } from '../../services/vendorService';
 import { ORDER_STAGES } from '../../constants/orderStages';
+import { paymentNames } from '../../utils/masterLists';
 
 // 'paid' is excluded: it's set automatically on full payment, not a manual move.
 const STAGES = ORDER_STAGES.filter((stage) => stage !== 'paid');
@@ -213,11 +214,11 @@ export default function OrderControlPanel({
   const [dialog, setDialog] = useState(null);
   const [vendors, setVendors] = useState([]);
   const [users, setUsers] = useState([]);
-  const [paymentModes, setPaymentModes] = useState(['Cash', 'Bank', 'UPI']);
-  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentMode: 'UPI', reference: '', narration: '' });
+  const [paymentModes, setPaymentModes] = useState([]);
+  const [paymentForm, setPaymentForm] = useState({ amount: '', paymentMode: '', reference: '', narration: '' });
   const [vendorForm, setVendorForm] = useState({ vendorId: '', vendorName: '', amount: '', dueDate: '', workType: 'Job Work', jobMode: 'jobwork_only', note: '' });
   const [stageForm, setStageForm] = useState({ nextStage: 'print', assignedTo: '', note: '' });
-  const [vendorPayForm, setVendorPayForm] = useState({ amount: '', paymentMode: 'UPI', reference: '', narration: '' });
+  const [vendorPayForm, setVendorPayForm] = useState({ amount: '', paymentMode: '', reference: '', narration: '' });
 
   // Bulk selection
   const [checkedIds, setCheckedIds] = useState(new Set());
@@ -267,9 +268,7 @@ export default function OrderControlPanel({
       if (vendorRows.status === 'fulfilled') setVendors(Array.isArray(vendorRows.value) ? vendorRows.value : []);
       if (userRes.status === 'fulfilled') setUsers(userRes.value?.data?.result || userRes.value?.data || []);
       if (paymentRes.status === 'fulfilled') {
-        const modes = paymentRes.value?.data?.result || paymentRes.value?.data || [];
-        const names = modes.map((mode) => mode.Payment_name || mode.Payment_mode || mode.name || mode).filter(Boolean);
-        if (names.length) setPaymentModes([...new Set([...names, 'Cash', 'Bank', 'UPI'])]);
+        setPaymentModes(paymentNames(paymentRes.value));
       }
     } catch (error) {
       setMessage({ severity: 'error', text: error?.response?.data?.message || error.message || 'Failed to load business control data' });
@@ -337,7 +336,7 @@ export default function OrderControlPanel({
 
   const openPayment = (row) => {
     setSelected(row);
-    setPaymentForm({ amount: row.outstandingAmount || '', paymentMode: paymentModes[0] || 'UPI', reference: '', narration: '' });
+    setPaymentForm({ amount: row.outstandingAmount || '', paymentMode: paymentModes[0] || '', reference: '', narration: '' });
     setDialog('payment');
   };
 
@@ -361,7 +360,7 @@ export default function OrderControlPanel({
 
   const openVendorPayment = (row) => {
     setSelected(row);
-    setVendorPayForm({ amount: row.balance || '', paymentMode: paymentModes[0] || 'UPI', reference: '', narration: '' });
+    setVendorPayForm({ amount: row.balance || '', paymentMode: paymentModes[0] || '', reference: '', narration: '' });
     setDialog('vendorPayment');
   };
 

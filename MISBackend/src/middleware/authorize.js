@@ -7,7 +7,7 @@
  *   router.get('/y', requireAuth, requireRole(['admin', 'office user']), handler)
  */
 const AppError = require('../utils/AppError');
-const { ROLE_HIERARCHY, normalizeRole, resolveHierarchyRole } = require('../utils/roleHierarchy');
+const { ROLE_HIERARCHY, normalizeRole, roleOf, resolveHierarchyRole } = require('../utils/roleHierarchy');
 
 /**
  * requireRole(roles) — require the user to have one of the specified roles.
@@ -18,7 +18,7 @@ const requireRole = (roles) => (req, _res, next) => {
     ? roles.map(normalizeRole)
     : [normalizeRole(roles)];
 
-  const userRole = normalizeRole(req.user?.userGroup || req.user?.User_group || '');
+  const userRole = roleOf(req.user?.userGroup || req.user?.User_group || '');
 
   if (!userRole) {
     return next(new AppError('Access denied: role not found in token', 403));

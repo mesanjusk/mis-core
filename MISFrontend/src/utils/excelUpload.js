@@ -33,7 +33,7 @@ const HELP = [
   ['Example', 'City Paper House', '9800000002', 'Office & Vendor', 'Vendor', '', 700, 'Cr'],
   ['Example', 'Cash', '', 'Bank and Account', '', '', 5000, 'Dr'],
   ['', 'Dr = they owe you, or your own cash and bank money. Cr = you owe them, or they paid in advance.'],
-  ['', 'Cash, bank and UPI accounts must be in the group: Bank and Account'],
+  ['', 'Cash, bank and UPI accounts must be in the group for our own accounts (first set as: Bank and Account)'],
   ['', 'Type: Customer, Vendor or Both. Empty means Customer.'],
   [],
   ['Items', 'Item Name', 'Item Group', 'Unit', 'Type', 'Description'],

@@ -5,12 +5,14 @@ const { v4: uuid } = require("uuid");
 const asyncHandler = require("../utils/asyncHandler");
 const AppError = require("../utils/AppError");
 const { requireAuth } = require("../middleware/auth");
-const { requireAdmin } = require("../middleware/authorize");
+const { requireAdmin, requireAdminOrOwner } = require("../middleware/authorize");
+const { accessName } = require("../utils/listMeanings");
 
 router.use(requireAuth);
 
 router.post(
   "/addUsergroup",
+  requireAdminOrOwner,
   asyncHandler(async (req, res) => {
     const { User_group } = req.body;
 
@@ -38,7 +40,7 @@ router.get(
       throw new AppError("User Group Not found", 200);
     }
 
-    res.json({ success: true, result: data.filter((a) => a.User_group) });
+    res.json({ success: true, result: data.filter((a) => a.User_group).map((a) => ({ ...a, accessAs: accessName(a.User_group) })) });
   })
 );
 

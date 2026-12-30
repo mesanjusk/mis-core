@@ -89,12 +89,6 @@ export const ASSIGNEE_TYPE_LABELS = {
   payable: 'Account Payable',
 };
 
-// Case/whitespace-tolerant match for the Customer_group value that marks a
-// customer record as an Account Payable party — mirrors the backend's
-// ACCOUNT_PAYABLE_GROUP regex in MISBackend/src/routes/Assignees.js. Used to
-// conditionally show the "Works on (stage)" picker on the Customer form.
-export const isAccountPayableGroup = (group = '') => /^account\s*payable$/i.test(String(group || '').trim());
-
 // Cosmetic-only: a handful of older orders still carry a pre-migration
 // coarse stage value (e.g. plain 'design') that predates the granular list
 // above — display-only label so they read as "Design" instead of the raw

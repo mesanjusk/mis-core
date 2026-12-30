@@ -4,6 +4,7 @@ const router = express.Router();
 const Customergroup = require("../repositories/customergroup");
 const { v4: uuid } = require("uuid");
 const logger = require('../utils/logger');
+const { customerPurpose, reload } = require('../utils/listMeanings');
 
 router.use(requireAuth);
 
@@ -22,6 +23,7 @@ router.post("/addCustomergroup", async (req, res) => {
             Customer_group_uuid: uuid()
         });
         await newGroup.save();
+        await reload();
         return res.status(201).json({ success: true, result: newGroup });
         }
 
@@ -39,7 +41,7 @@ router.post("/addCustomergroup", async (req, res) => {
       let data = await Customergroup.find({}).lean();
 
       if (data.length)
-        res.json({ success: true, result: data.filter((a) => a.Customer_group) });
+        res.json({ success: true, result: data.filter((a) => a.Customer_group).map((a) => ({ ...a, purpose: customerPurpose(a.Customer_group) })) });
       else res.status(404).json({ success: false, message: "Customer Group Not found" });
     } catch (err) {
       logger.error("Error fetching group:", err);

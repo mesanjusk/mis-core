@@ -2,7 +2,7 @@
 // Keep the legacy /api/transaction route unchanged for other consumers.
 const Customers = require('../repositories/customer');
 const Transaction = require('../repositories/transaction');
-const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
+const { customerGroupsFor } = require('../utils/listMeanings');
 
 const PAYABLE_TRANSACTION_FIELDS = Object.freeze({
   Transaction_uuid: 1,
@@ -19,7 +19,7 @@ async function getPayableLedgerTransactions() {
   // Same active-party source as /api/vendors/payable-parties. The UI previously
   // downloaded all transactions then discarded entries for other accounts.
   const parties = await Customers.find(
-    { Status: 'active', Customer_group: ACCOUNT_PAYABLE_GROUP },
+    { Status: 'active', Customer_group: customerGroupsFor('payable') },
     { Customer_uuid: 1 },
   ).lean();
   const accountIds = [...new Set(parties.map((party) => party.Customer_uuid).filter(Boolean))];

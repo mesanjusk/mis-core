@@ -27,12 +27,9 @@ const UserTask = lazy(() => import('./Pages/userTask'));
 const AddUsertask = lazy(() => import('./Pages/addUsertask'));
 const AddCustomer = lazy(() => import('./Pages/addCustomer'));
 const AddUser = lazy(() => import('./Pages/addUser'));
-const AddUsergroup = lazy(() => import('./Pages/addUsergroup'));
 const AddItem = lazy(() => import('./Pages/addItem'));
-const AddItemgroup = lazy(() => import('./Pages/addItemgroup'));
 const RateCalculator = lazy(() => import('./Pages/RateCalculator'));
 const RateCardMaster = lazy(() => import('./Pages/RateCardMaster'));
-const AddTaskgroup = lazy(() => import('./Pages/addTaskgroup'));
 const AddOrder1 = lazy(() => import('./Pages/addOrder1'));
 const PostPrintingControl = lazy(() => import('./Pages/PostPrintingControl'));
 const OrderPage = lazy(() => import('./Pages/OrderPage'));
@@ -52,19 +49,16 @@ const OutstandingReport = lazy(() => import('./Reports/outstandingReport'));
 const PurchaseOrder = lazy(() => import('./Pages/purchaseOrder'));
 const PostPrintingJob = lazy(() => import('./Pages/PostPrintingJob'));
 const CustomerReport = lazy(() => import('./Reports/customerReport'));
-const PaymentReport = lazy(() => import('./Reports/paymentReport'));
 const ItemReport = lazy(() => import('./Reports/itemReport'));
 const UserReport = lazy(() => import('./Reports/userReport'));
 const TeamReport = lazy(() => import('./Reports/teamReport'));
 const BusinessReports = lazy(() => import('./Reports/business/BusinessReports'));
 const OpeningPartyBalanceEntry = lazy(() => import('./Pages/OpeningPartyBalanceEntry'));
-const AddPayment = lazy(() => import('./Pages/addPayment'));
 const UpiCollectPublic = lazy(() => import('./Pages/UpiCollectPublic'));
 const PublicInvoice = lazy(() => import('./Pages/PublicInvoice'));
 const InvoicesList = lazy(() => import('./Pages/InvoicesList'));
 const UpiPayment = lazy(() => import('./Pages/UpiPayment'));
 const ApiIntegration = lazy(() => import('./Pages/ApiIntegration'));
-const AddCustomergroup = lazy(() => import('./Pages/addCustomergroup'));
 const AllBills = lazy(() => import('./Reports/allBills'));
 const DiaryUpload = lazy(() => import('./Pages/DiaryUpload'));
 const Ledger = lazy(() => import('./Pages/Ledger'));
@@ -76,6 +70,7 @@ const ExcelUpload = lazy(() => import('./Pages/ExcelUpload'));
 const OpeningBalanceUpload = lazy(() => import('./Pages/OpeningBalanceUpload'));
 const BusinessProfileSettings = lazy(() => import('./Pages/BusinessProfileSettings'));
 const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
+const MasterLists = lazy(() => import('./Pages/MasterLists'));
 const Approvals = lazy(() => import('./Pages/Approvals'));
 const GoLive = lazy(() => import('./Pages/GoLive'));
 const AdminUserPermissions = lazy(() => import('./Pages/AdminUserPermissions'));
@@ -141,11 +136,8 @@ export default function App() {
             <Route path={ROUTES.MY_TASKS} element={withSuspense(<UserTask />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly(OFFICE_ROLES, <AddCustomer />)} />
-            <Route path={ROUTES.ADD_CUSTOMER_GROUP} element={adminOnly(<AddCustomergroup />)} />
             <Route path={ROUTES.ADD_USER} element={adminOnly(<AddUser />)} />
-            <Route path={ROUTES.ADD_USER_GROUP} element={adminOnly(<AddUsergroup />)} />
             <Route path={ROUTES.ADD_ITEM} element={adminOnly(<AddItem />)} />
-            <Route path={ROUTES.ADD_ITEM_GROUP} element={adminOnly(<AddItemgroup />)} />
             {/* Old links: website orders are normal orders, and designs and
                 website details are edited inside the item. */}
             <Route path="/website-orders" element={<Navigate to={`${ROUTES.REPORTS_ORDERS_LIST}?view=website`} replace />} />
@@ -153,7 +145,6 @@ export default function App() {
             <Route path={ROUTES.RATE_CALCULATOR} element={rolesOnly(OFFICE_ROLES, <RateCalculator />)} />
             <Route path={ROUTES.RATE_CARD_MASTER} element={adminOnly(<RateCardMaster />)} />
             <Route path={ROUTES.EXCEL_UPLOAD} element={adminOnly(<ExcelUpload />)} />
-            <Route path={ROUTES.ADD_TASK_GROUP} element={adminOnly(<AddTaskgroup />)} />
 
             <Route path={ROUTES.ORDERS_NEW} element={withSuspense(<AddOrder1 />)} />
             <Route path={ROUTES.POST_PRINTING_CONTROL} element={rolesOnly(OFFICE_ROLES, <PostPrintingControl />)} />
@@ -176,7 +167,6 @@ export default function App() {
             <Route path={ROUTES.BANK_RECONCILIATION} element={accountsOnly(<BankReconciliation />)} />
             <Route path={ROUTES.ADD_PAYABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="payable" />)} />
             <Route path={ROUTES.ADD_RECEIVABLE} element={accountsOnly(<OpeningPartyBalanceEntry mode="receivable" />)} />
-            <Route path={ROUTES.ADD_PAYMENT} element={accountsOnly(<AddPayment />)} />
             <Route path={ROUTES.UPI_PAYMENT} element={accountsOnly(<UpiPayment />)} />
 
             <Route path={ROUTES.VENDORS} element={adminOnly(<Vendor />)} />
@@ -192,7 +182,6 @@ export default function App() {
             <Route path={ROUTES.AGING_REPORT} element={accountsOnly(<AgingReport />)} />
             <Route path={ROUTES.OUTSTANDING_REPORT} element={accountsOnly(<OutstandingReport />)} />
             <Route path="/reports/customers" element={adminOnly(<CustomerReport />)} />
-            <Route path={ROUTES.PAYMENT_REPORT} element={accountsOnly(<PaymentReport />)} />
             <Route path="/reports/items" element={adminOnly(<ItemReport />)} />
             <Route path="/reports/users" element={adminOnly(<UserReport />)} />
             <Route path={ROUTES.REPORTS_TEAM} element={adminOnly(<TeamReport />)} />
@@ -202,6 +191,11 @@ export default function App() {
 
             <Route path={ROUTES.GMAIL_ACCOUNTS} element={adminOnly(<GmailAccounts />)} />
 
+            <Route path={ROUTES.MASTER_LISTS} element={adminOnly(<MasterLists />)} />
+            <Route path={`${ROUTES.MASTER_LISTS}/:kind`} element={adminOnly(<MasterLists />)} />
+            {/* Old links of the add pages. */}
+            {[['/addUsergroup', ROUTES.USER_GROUPS], ['/addCustomergroup', ROUTES.CUSTOMER_GROUPS], ['/addItemgroup', ROUTES.ITEM_GROUPS], ['/addTaskgroup', ROUTES.TASK_GROUPS],
+              ['/addPayment', ROUTES.PAYMENT_MODES], ['/paymentReport', ROUTES.PAYMENT_MODES]].map(([from, to]) => <Route key={from} path={from} element={<Navigate to={to} replace />} />)}
             <Route path={ROUTES.APPROVALS} element={adminOnly(<Approvals />)} />
             <Route path={ROUTES.GO_LIVE} element={adminOnly(<GoLive />)} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />

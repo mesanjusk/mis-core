@@ -59,45 +59,4 @@ router.get(
   })
 );
 
-router.put(
-  "/update/:id",
-  asyncHandler(async (req, res) => {
-    const { id } = req.params;
-    const { Payment_name } = req.body;
-
-    const updatedPayment = await Payment_mode.findOneAndUpdate(
-      { _id: id },
-      { Payment_name },
-      { new: true }
-    );
-
-    if (!updatedPayment) {
-      throw new AppError("payment not found", 404);
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "payment updated successfully",
-      result: updatedPayment,
-    });
-  })
-);
-
-router.delete(
-  "/DeletePayment/:paymentUuid",
-  asyncHandler(async (req, res) => {
-    const { paymentUuid } = req.params;
-    const filters = [{ Payment_mode_uuid: paymentUuid }];
-    if (mongoose.isValidObjectId(paymentUuid)) filters.push({ _id: paymentUuid });
-
-    const result = await Payment_mode.findOneAndDelete({ $or: filters });
-
-    if (!result) {
-      throw new AppError("payment not found", 404);
-    }
-
-    res.json({ success: true, message: "payment deleted successfully" });
-  })
-);
-
 module.exports = router;

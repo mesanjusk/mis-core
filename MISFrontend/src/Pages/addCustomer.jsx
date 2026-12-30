@@ -20,7 +20,8 @@ import AddIcon from '@mui/icons-material/Add';
 import axios from '../apiClient.js';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
-import { CAPABILITY_LABELS, isAccountPayableGroup } from '../constants/orderStages';
+import { purposeOf } from '../utils/masterLists';
+import { CAPABILITY_LABELS } from '../constants/orderStages';
 
 const CAPABILITY_OPTIONS = Object.keys(CAPABILITY_LABELS);
 
@@ -52,6 +53,7 @@ export default function AddCustomer({ onClose, onCreated, embedded = false }) {
   const [openingBalanceDate, setOpeningBalanceDate] = useState(getFyStartDate());
 
   const [groupOptions, setGroupOptions] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [duplicateNameError, setDuplicateNameError] = useState('');
   const [groupDialogOpen, setGroupDialogOpen] = useState(false);
   const [newGroupName, setNewGroupName] = useState('');
@@ -65,6 +67,7 @@ export default function AddCustomer({ onClose, onCreated, embedded = false }) {
       if (res.data.success) {
         const options = (res.data.result || []).map((item) => item.Customer_group).filter(Boolean);
         setGroupOptions([...new Set(options)]);
+        setGroups(res.data.result || []);
       }
     } catch (err) {
       console.error('Error fetching customer group options:', err);
@@ -274,7 +277,7 @@ export default function AddCustomer({ onClose, onCreated, embedded = false }) {
               />
             </Stack>
 
-            {isAccountPayableGroup(form.Customer_group) && (
+            {purposeOf(groups, form.Customer_group) === 'payable' && (
               <TextField
                 label="Works On (Stages)"
                 select

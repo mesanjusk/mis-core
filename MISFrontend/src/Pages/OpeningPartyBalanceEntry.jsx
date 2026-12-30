@@ -23,6 +23,8 @@ import {
   buildOpeningBalanceReceivableParameters,
 } from '../constants/whatsappTemplates';
 import { ROUTES } from '../constants/routes';
+import { isOfficeRole, isSuperAdminRole } from '../constants/roles';
+import { isOfficeOrVendor } from '../utils/masterLists';
 
 // One screen for the two opening-balance entries that used to be separate,
 // 70%-identical files (addRecievable.jsx / addPayable.jsx). Behaviour per mode
@@ -49,7 +51,7 @@ const MODES = {
   payable: {
     title: 'Add Payable',
     partyWord: 'Account',
-    accountGroup: 'Office & Vendor',
+    accountGroup: 'Office & Vendor', // only a mark that parties are filtered, see isOfficeOrVendor
     template: WHATSAPP_TEMPLATES.OPENING_BALANCE_PAYABLE,
     buildParameters: buildOpeningBalancePayableParameters,
     defaultDescription: 'Opening balance payable',
@@ -104,7 +106,7 @@ export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
   // The parties this mode chooses from.
   const partyOptions = useMemo(
     () => (config.accountGroup
-      ? allCustomerOptions.filter((item) => item.Customer_group === config.accountGroup)
+      ? allCustomerOptions.filter(isOfficeOrVendor)
       : allCustomerOptions),
     [allCustomerOptions, config.accountGroup]
   );
@@ -212,7 +214,7 @@ export default function OpeningPartyBalanceEntry({ mode = 'receivable' }) {
   };
 
   const closeModal = () => {
-    if (userGroup === 'Office User' || userGroup === 'Admin User') navigate('/home');
+    if (isOfficeRole(userGroup) || isSuperAdminRole(userGroup)) navigate('/home');
   };
 
   return (

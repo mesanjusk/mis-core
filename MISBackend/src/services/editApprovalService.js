@@ -8,7 +8,8 @@ const mongoose = require("mongoose");
 const Users = require("../repositories/users");
 const ChangeRequest = require("../repositories/changeRequest");
 const { AppSetting } = require("../repositories/appSetting");
-const { tierFor, normalizeRole } = require("../utils/roleHierarchy");
+const { tierFor, roleOf } = require("../utils/roleHierarchy");
+const { approvalRules } = require("../constants/masterLists");
 const { idToFilter } = require("../utils/orderHelpers");
 
 const SETTING = "edit_approval";
@@ -62,6 +63,8 @@ const RULES = [
   ["DELETE", "/diary/:id", "Delete diary page", card],
   ["DELETE", "/bank-statement/:id", "Delete bank statement", card],
   ["PUT", "/business-profile", "Business profile", card],
+  ["DELETE", "/vendors/masters/:id", "Delete vendor", { model: "vendorMaster", filter: byId("Vendor_uuid"), name: (d) => d.Vendor_name }],
+  ...approvalRules(byId),
   ["PUT", "/usergroup/updateUsergroupPermissions/:id", "Rights of a user group", card],
   ["PUT", "/users/updateUserPermissions/:id", "User rights", { model: "users", filter: byId("User_uuid"), name: (d) => d.User_name }],
   ["PUT", "/users/updateUser/:id", "User", { model: "users", filter: byId("User_uuid"), name: (d) => d.User_name }],
@@ -85,7 +88,7 @@ function ruleFor(method, path) {
 
 const settings = async () => ({ on: true, superAdmins: [], ...(await AppSetting.getSetting(SETTING, {})) });
 
-const alwaysSuper = (group) => ["owner", "super admin", "superadmin"].includes(normalizeRole(group));
+const alwaysSuper = (group) => ["owner", "super admin", "superadmin"].includes(roleOf(group));
 
 /** Ids of the super admins that still are admins. Empty: nobody chosen yet. */
 async function superAdminIds(saved) {
@@ -119,7 +122,7 @@ function plain(value) {
 function changesOf(rule, doc, body) {
   return Object.entries(body || {}).filter(([field]) => !HIDDEN.test(field)).map(([field, value]) => {
     const old = doc?.[rule.from?.[field] || field];
-    return { field: field.replace(/_/g, " "), from: plain(old), to: plain(value), known: Boolean(doc) && (rule.from ? field in rule.from : field in doc) };
+    return { field: rule.labels?.[field] || field.replace(/_/g, " "), from: plain(old), to: plain(value), known: Boolean(doc) && (rule.from ? field in rule.from : field in doc) };
   }).filter((c) => c.from !== c.to && (c.known || c.to)).slice(0, 40);
 }
 

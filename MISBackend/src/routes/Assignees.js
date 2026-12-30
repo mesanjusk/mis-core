@@ -5,7 +5,7 @@ const Customers = require('../repositories/customer');
 const Orders = require('../repositories/order');
 const Transaction = require('../repositories/transaction');
 const { CLOSED_STAGES } = require('../constants/orderStages');
-const { ACCOUNT_PAYABLE_GROUP } = require('../constants/assignees');
+const { customerGroupsFor } = require('../utils/listMeanings');
 const logger = require('../utils/logger');
 
 router.use(requireAuth);
@@ -27,7 +27,7 @@ router.use(requireAuth);
 router.get('/', async (_req, res) => {
   try {
     const payableParties = await Customers.find(
-      { Status: 'active', Customer_group: ACCOUNT_PAYABLE_GROUP, 'Capabilities.0': { $exists: true } },
+      { Status: 'active', Customer_group: customerGroupsFor('payable'), 'Capabilities.0': { $exists: true } },
       { Customer_name: 1, Mobile_number: 1, Capabilities: 1 }
     ).sort({ Customer_name: 1 }).lean();
 

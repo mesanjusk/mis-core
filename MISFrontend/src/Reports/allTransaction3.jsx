@@ -14,6 +14,8 @@ import StatementModal from '../Components/StatementModal';
 import ExportGuard from '../Components/ExportGuard';
 import { getCustomerLedgerLegs, getVoucherInfo, isSalesInvoiceTransaction } from '../utils/voucher';
 import { ROUTES } from '../constants/routes';
+import { isSuperAdminRole } from '../constants/roles';
+import { isBankAccount } from '../utils/masterLists';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fmtDMY = (value) => {
@@ -89,7 +91,7 @@ const AllTransaction3 = () => {
   ].sort((a, b) => a.name.localeCompare(b.name)), [accounts, customers]);
   const cashOrBankUuids = useMemo(() => new Set([
     ...accounts.map(a => a.Account_uuid).filter(Boolean),
-    ...customers.filter(c => c.Customer_group === 'Bank and Account').map(c => c.Customer_uuid),
+    ...customers.filter(c => isBankAccount(c)).map(c => c.Customer_uuid),
   ]), [accounts, customers]);
   const customerMobile = useMemo(() => {
     const c = customers.find(x => x.Customer_uuid === customerUuid);
@@ -267,15 +269,15 @@ const AllTransaction3 = () => {
         {selectedLedgerNames.length > 0 && <button type="button" onClick={() => setSelectedLedgerNames([])} className="text-sm text-red-600 px-2 py-1">Clear ledger filter</button>}
       </div>
       <p>Total Credit: ₹{totals.credit.toFixed(2)} | Total Debit: ₹{totals.debit.toFixed(2)} | Closing Balance: ₹{totals.total.toFixed(2)}</p>
-      {loading ? <div className="text-center py-12 text-lg">Loading transactions...</div> : <div className="overflow-x-auto"><table className="min-w-full border-collapse"><thead className="bg-gray-200"><tr><th className="py-2 px-4">Txn No</th><th className="py-2 px-4">Voucher No</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Transaction_date')}>Date {sortConfig.key === 'Transaction_date' && (sortConfig.direction === 'asc' ? '▲' : '▼')}</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Name')}>Name {sortConfig.key === 'Name' && (sortConfig.direction === 'asc' ? '▲' : '▼')}</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Description')}>Description</th><th className="py-2 px-4">Debit</th><th className="py-2 px-4">Credit</th><th className="py-2 px-4">Balance</th>{userRole === 'Admin User' && <th className="py-2 px-4">Actions</th>}</tr></thead><tbody>
-        <tr className="bg-yellow-100 font-semibold"><td colSpan={3} /><td className="py-2 px-4">Opening Balance</td><td colSpan={3} /><td className="py-2 px-4">{openingBalance.toFixed(2)}</td>{userRole === 'Admin User' && <td />}</tr>
+      {loading ? <div className="text-center py-12 text-lg">Loading transactions...</div> : <div className="overflow-x-auto"><table className="min-w-full border-collapse"><thead className="bg-gray-200"><tr><th className="py-2 px-4">Txn No</th><th className="py-2 px-4">Voucher No</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Transaction_date')}>Date {sortConfig.key === 'Transaction_date' && (sortConfig.direction === 'asc' ? '▲' : '▼')}</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Name')}>Name {sortConfig.key === 'Name' && (sortConfig.direction === 'asc' ? '▲' : '▼')}</th><th className="py-2 px-4 cursor-pointer" onClick={() => sortTable('Description')}>Description</th><th className="py-2 px-4">Debit</th><th className="py-2 px-4">Credit</th><th className="py-2 px-4">Balance</th>{isSuperAdminRole(userRole) && <th className="py-2 px-4">Actions</th>}</tr></thead><tbody>
+        <tr className="bg-yellow-100 font-semibold"><td colSpan={3} /><td className="py-2 px-4">Opening Balance</td><td colSpan={3} /><td className="py-2 px-4">{openingBalance.toFixed(2)}</td>{isSuperAdminRole(userRole) && <td />}</tr>
         {ledgerRows.map((r, i) => <tr key={`${r.transaction.Transaction_uuid || r.transaction.Transaction_id}-${i}`} className="border-t hover:bg-gray-50"><td className="py-2 px-4">{r.transaction.Transaction_id}</td><td className="py-2 px-4"><button type="button" onClick={() => setDocRow({ transaction: r.transaction, entry: r.entry, counterAccountName: r.counterName, counterIsCashOrBank: r.counterIsCashOrBank })} className="text-blue-600 font-semibold hover:underline">{r.voucher.display || '—'}</button></td><td className="py-2 px-4">{new Date(r.transaction.Transaction_date).toLocaleDateString('en-GB')}</td><td className="py-2 px-4">{r.counterName}</td><td className="py-2 px-4" style={{ minWidth: 220, maxWidth: 450, whiteSpace: 'normal', overflowWrap: 'anywhere' }}
-          title={descriptionFor(r.transaction)}>{descriptionFor(r.transaction)}</td><td className="py-2 px-4">{r.debit || ''}</td><td className="py-2 px-4">{r.credit || ''}</td><td className={`py-2 px-4 ${r.balance >= 0 ? 'text-blue-600' : 'text-red-600'}`}>{r.balance.toFixed(2)}</td>{userRole === 'Admin User' && <td className="py-2 px-4 whitespace-nowrap"><button disabled={loadingInvoiceFor === r.transaction.Transaction_uuid} onClick={() => openEdit(r.transaction)} className="text-blue-600 mr-3">{loadingInvoiceFor === r.transaction.Transaction_uuid ? 'Opening…' : 'Edit'}</button><button onClick={() => handleDelete(r.transaction)} className="text-red-600">Delete</button></td>}</tr>)}
-        <tr className="bg-blue-100 font-semibold"><td colSpan={3} /><td className="py-2 px-4">Closing Balance</td><td /><td className="py-2 px-4">{totals.debit.toFixed(2)}</td><td className="py-2 px-4">{totals.credit.toFixed(2)}</td><td className="py-2 px-4">{totals.total.toFixed(2)}</td>{userRole === 'Admin User' && <td />}</tr>
+          title={descriptionFor(r.transaction)}>{descriptionFor(r.transaction)}</td><td className="py-2 px-4">{r.debit || ''}</td><td className="py-2 px-4">{r.credit || ''}</td><td className={`py-2 px-4 ${r.balance >= 0 ? 'text-blue-600' : 'text-red-600'}`}>{r.balance.toFixed(2)}</td>{isSuperAdminRole(userRole) && <td className="py-2 px-4 whitespace-nowrap"><button disabled={loadingInvoiceFor === r.transaction.Transaction_uuid} onClick={() => openEdit(r.transaction)} className="text-blue-600 mr-3">{loadingInvoiceFor === r.transaction.Transaction_uuid ? 'Opening…' : 'Edit'}</button><button onClick={() => handleDelete(r.transaction)} className="text-red-600">Delete</button></td>}</tr>)}
+        <tr className="bg-blue-100 font-semibold"><td colSpan={3} /><td className="py-2 px-4">Closing Balance</td><td /><td className="py-2 px-4">{totals.debit.toFixed(2)}</td><td className="py-2 px-4">{totals.credit.toFixed(2)}</td><td className="py-2 px-4">{totals.total.toFixed(2)}</td>{isSuperAdminRole(userRole) && <td />}</tr>
       </tbody></table></div>}
     </div>
     <StatementDescriptionEditModal
-      transaction={userRole === 'Admin User' ? descriptionEdit : null}
+      transaction={isSuperAdminRole(userRole) ? descriptionEdit : null}
       invoiceDetails={descriptionEdit ? invoiceItemDetails[descriptionEdit.Transaction_uuid] : null}
       partyName={customerName}
       isInvoice={isSalesInvoiceTransaction(descriptionEdit)}
@@ -283,7 +285,7 @@ const AllTransaction3 = () => {
       onSave={saveEditedDescription}
       onFullEdit={() => { if (descriptionEdit) openFullEdit(descriptionEdit); }}
     />
-    <TransactionEditModal open={userRole === 'Admin User' && showEditModal} onClose={() => { setShowEditModal(false); setEditingTxn(null); }} onSave={saveEditedTransaction} initialData={editingTxn ? (() => { const credit = (editingTxn.Journal_entry || []).find(e => String(e.Type).toLowerCase() === 'credit'); const debit = (editingTxn.Journal_entry || []).find(e => String(e.Type).toLowerCase() === 'debit'); return { Transaction_id: editingTxn.Transaction_id, Transaction_uuid: editingTxn.Transaction_uuid, Transaction_date: editingTxn.Transaction_date, Amount: Number(credit?.Amount || debit?.Amount || 0), Description: editingTxn.Description || '', Credit_id: credit?.Account_id || '', Debit_id: debit?.Account_id || '' }; })() : null} accountOptions={accountOptions} />
+    <TransactionEditModal open={isSuperAdminRole(userRole) && showEditModal} onClose={() => { setShowEditModal(false); setEditingTxn(null); }} onSave={saveEditedTransaction} initialData={editingTxn ? (() => { const credit = (editingTxn.Journal_entry || []).find(e => String(e.Type).toLowerCase() === 'credit'); const debit = (editingTxn.Journal_entry || []).find(e => String(e.Type).toLowerCase() === 'debit'); return { Transaction_id: editingTxn.Transaction_id, Transaction_uuid: editingTxn.Transaction_uuid, Transaction_date: editingTxn.Transaction_date, Amount: Number(credit?.Amount || debit?.Amount || 0), Description: editingTxn.Description || '', Credit_id: credit?.Account_id || '', Debit_id: debit?.Account_id || '' }; })() : null} accountOptions={accountOptions} />
     <TransactionDocumentModal open={!!docRow} onClose={() => setDocRow(null)} transaction={docRow?.transaction} entry={docRow?.entry} partyName={customerName} customerMobile={customerMobile} counterAccountName={docRow?.counterAccountName || ''} counterIsCashOrBank={!!docRow?.counterIsCashOrBank} />
     {invoiceEdit && <UpdateDelivery mode="edit" order={invoiceEdit.order} invoiceTxn={invoiceEdit.transaction} onClose={() => { setInvoiceEdit(null); refreshTransactions(); }} onSaved={refreshTransactions} />}
     <StatementModal open={showStatement} onClose={() => setShowStatement(false)} statement={statementPayload} partyMobile={customerMobile} />

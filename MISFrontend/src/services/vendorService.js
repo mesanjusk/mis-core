@@ -8,6 +8,7 @@ export const fetchVendorMasters = async () => unwrap(await axios.get('/api/vendo
 // group. Vendor pickers use this, not vendor_masters, which is auto-populated.
 export const fetchPayableParties = async () => unwrap(await axios.get('/api/vendors/payable-parties'));
 export const createVendorMaster = async (payload) => unwrap(await axios.post('/api/vendors/masters', payload));
+export const deleteVendorMaster = async (vendorUuid) => unwrap(await axios.delete(`/api/vendors/masters/${vendorUuid}`));
 export const updateVendorMaster = async (vendorUuid, payload) => unwrap(await axios.put(`/api/vendors/masters/${vendorUuid}`, payload));
 
 export const fetchVendorLedger = async (vendorUuid) => {

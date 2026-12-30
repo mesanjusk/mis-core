@@ -1,3 +1,6 @@
+/** The Master Lists screen, or one list on it. */
+export const listPath = (kind = '') => `/admin/lists${kind ? `/${kind}` : ''}`;
+
 export const ROUTES = {
   ROOT: '/',
   LOGIN: '/login',
@@ -13,12 +16,12 @@ export const ROUTES = {
   TASKS_NEW: '/tasks/new',
 
   ADD_CUSTOMER: '/addCustomer',
-  ADD_CUSTOMER_GROUP: '/addCustomergroup',
+  CUSTOMER_GROUPS: listPath('customer-groups'),
   ADD_ITEM: '/addItem',
-  ADD_ITEM_GROUP: '/addItemgroup',
-  ADD_TASK_GROUP: '/addTaskgroup',
+  ITEM_GROUPS: listPath('item-groups'),
+  TASK_GROUPS: listPath('task-groups'),
   ADD_USER: '/addUser',
-  ADD_USER_GROUP: '/addUsergroup',
+  USER_GROUPS: listPath('user-groups'),
 
   ORDERS_NEW: '/orders/new',
   POST_PRINTING_CONTROL: '/post-printing',
@@ -29,7 +32,6 @@ export const ROUTES = {
   PUBLIC_INVOICE: '/invoice/:shareToken',
   INVOICES_LIST: '/reports/invoices',
   UPI_PAYMENT: '/upi-payment',
-  ADD_PAYMENT: '/addPayment',
   TRIAL_BALANCE: '/accounts/trial-balance',
   FOLLOWUPS: '/accounts/followups',
   ADD_PAYABLE: '/addPayable',
@@ -66,7 +68,9 @@ export const ROUTES = {
 
   GMAIL_ACCOUNTS: '/gmail/accounts',
 
-  PAYMENT_REPORT: '/paymentReport',
+  PAYMENT_MODES: listPath('payment-modes'),
+  LEDGER_ACCOUNTS: listPath('ledger-accounts'),
+  MASTER_LISTS: listPath(),
 
   ADMIN_BUSINESS_PROFILE: '/admin/business-profile',
   ADMIN_NETWORK_FILES: '/admin/network-files',

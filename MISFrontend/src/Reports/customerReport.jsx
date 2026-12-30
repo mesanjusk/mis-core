@@ -29,6 +29,9 @@ import EditCustomer from './editCustomer';
 import AddCustomer from '../Pages/addCustomer';
 import { ReportCardGrid, ReportFilterBar, ReportPageShell, ReportTableCard } from '../Components/reports/ReportShell';
 import { EmptyState, LoadingState } from '../Components/ui';
+import { isSuperAdminRole } from '../constants/roles';
+import { errorText } from '../utils/orderNo';
+import toast from 'react-hot-toast';
 
 const formatDate = (value) => {
   if (!value) return '-';
@@ -122,7 +125,7 @@ export default function CustomerReport() {
         setCustomers((prev) => prev.filter((c) => c._id !== selectedCustomer._id));
       }
     } catch (error) {
-      console.error('Error deleting customer:', error);
+      if (!error?.response?.data?.pendingApproval) toast.error(errorText(error, 'The customer could not be deleted.'));
     } finally {
       setShowDeleteModal(false);
     }
@@ -217,7 +220,7 @@ export default function CustomerReport() {
                     {header.replace(/_/g, ' ')} {sortField === header ? (sortOrder === 'asc' ? '▲' : '▼') : ''}
                   </TableCell>
                 ))}
-                {userGroup === 'Admin User' ? <TableCell sx={{ fontWeight: 800 }}>Actions</TableCell> : null}
+                {isSuperAdminRole(userGroup) ? <TableCell sx={{ fontWeight: 800 }}>Actions</TableCell> : null}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -234,7 +237,7 @@ export default function CustomerReport() {
                   <TableCell>{customer.Status || '-'}</TableCell>
                   <TableCell>{formatDate(customer.LastInteraction)}</TableCell>
                   <TableCell>{Array.isArray(customer.Tags) ? customer.Tags.join(', ') : '-'}</TableCell>
-                  {userGroup === 'Admin User' ? (
+                  {isSuperAdminRole(userGroup) ? (
                     <TableCell>
                       {customer.isUsed ? (
                         <LockRoundedIcon fontSize="small" color="disabled" />
@@ -272,7 +275,7 @@ export default function CustomerReport() {
                     <InfoRow label="Status" value={customer.Status || '-'} />
                     <InfoRow label="Last Interaction" value={formatDate(customer.LastInteraction)} />
                     <InfoRow label="Tags" value={Array.isArray(customer.Tags) ? customer.Tags.join(', ') : '-'} />
-                    {userGroup === 'Admin User' ? (
+                    {isSuperAdminRole(userGroup) ? (
                       customer.isUsed ? (
                         <Button variant="outlined" color="inherit" startIcon={<LockRoundedIcon />} disabled>
                           Linked record

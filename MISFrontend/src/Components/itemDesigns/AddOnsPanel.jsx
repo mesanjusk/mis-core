@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import api from '../../apiClient.js';
+import { useListNames } from '../../utils/masterLists';
 import { COST_TYPES, PRESETS, groupNames, priceMissing, vendorsIn, workerMissing, PRICE_TYPES, SCOPES, emptyChoice, emptyOption, fromView, optionProblems, priceText, scopeText, toPayload } from './optionModel';
 
 // Add-ons of one item or card number: printing sides, lamination, doori, frame…
@@ -49,6 +50,7 @@ function Picker({ items, value, onChange, placeholder }) {
 Picker.propTypes = { items: PropTypes.array.isRequired, value: PropTypes.array.isRequired, onChange: PropTypes.func.isRequired, placeholder: PropTypes.string };
 
 function OptionEditor({ start, scopes, onSaved, onCancel }) {
+  const services = useListNames('vendor-services');
   const [o, setO] = useState(start);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -107,7 +109,7 @@ function OptionEditor({ start, scopes, onSaved, onCancel }) {
       <div className={card}>
         <h3 className="mb-1 text-lg font-bold text-gray-900">Choices and prices</h3>
         <p className="mb-3 text-sm text-gray-500">Prices are added on top of the product price. Sq ft and running ft prices only show on products sold by size (flex, acrylic, wallpaper…), using the size the customer enters.</p>
-        <datalist id="vendor-groups">{groupNames(scopes.vendors).map((g) => <option key={g} value={g} />)}</datalist>
+        <datalist id="vendor-groups">{groupNames(scopes.vendors, services).map((g) => <option key={g} value={g} />)}</datalist>
         <div className="space-y-2">
           {o.choices.map((c, i) => (
             <div key={c.choiceUuid || i} className={'flex flex-wrap items-center gap-2 rounded-lg border p-2 ' + (c.active ? 'border-gray-200' : 'border-dashed border-gray-300 opacity-60')}>

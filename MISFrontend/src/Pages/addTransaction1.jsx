@@ -26,6 +26,8 @@ import {
 } from '../constants/whatsappTemplates';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
+import { isSuperAdminRole } from '../constants/roles';
+import { isBankAccount } from '../utils/masterLists';
 
 export default function AddTransaction1({ onClose }) {
   const navigate = useNavigate();
@@ -59,7 +61,7 @@ export default function AddTransaction1({ onClose }) {
     const userNameFromState = location.state?.id || localStorage.getItem('User_name');
     if (userNameFromState) setLoggedInUser(userNameFromState);
     else navigate('/login');
-    setIsAdminUser(localStorage.getItem('User_group') === 'Admin User');
+    setIsAdminUser(isSuperAdminRole(localStorage.getItem('User_group') || ''));
   }, [location.state, navigate]);
 
   useEffect(() => {
@@ -68,7 +70,7 @@ export default function AddTransaction1({ onClose }) {
       .then((res) => {
         if (res.data.success) {
           setAllCustomerOptions(res.data.result);
-          setAccountCustomerOptions(res.data.result.filter((item) => item.Customer_group === 'Bank and Account'));
+          setAccountCustomerOptions(res.data.result.filter((item) => isBankAccount(item)));
         }
       })
       .catch(() => toast.error('Error fetching customers'))

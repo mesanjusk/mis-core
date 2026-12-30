@@ -14,6 +14,7 @@
 const { v4: uuid } = require('uuid');
 const Accounts = require('../repositories/accounts');
 const Customer = require('../repositories/customer');
+const { nameNow } = require('../utils/listMeanings');
 
 const SYSTEM_ACCOUNT_META = Object.freeze({
   'cash':                  { type: 'Asset',     normal_balance_side: 'debit',  group: 'Cash & Bank',        code_hint: 1001 },
@@ -156,7 +157,7 @@ async function getUuid(name) {
     Account_type: meta.type,
     Account_code: code,
     Normal_balance_side: meta.normal_balance_side,
-    Account_group: meta.group,
+    Account_group: nameNow('account-groups', meta.group),
     Is_system: isKnownSystemName,
     Balance: 0,
     Currency: 'INR',

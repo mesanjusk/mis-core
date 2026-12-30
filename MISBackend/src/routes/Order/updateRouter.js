@@ -10,7 +10,7 @@ const { assignOrderToUser } = require("../../services/orderTaskService");
 const logger = require("../../utils/logger");
 const { refreshOrderPaymentStatus } = require("../../services/businessWorkflowService");
 const { requireAdminOrOwner } = require("../../middleware/authorize");
-const { tierFor } = require("../../utils/roleHierarchy");
+const { tierFor, roleOf } = require("../../utils/roleHierarchy");
 const { requirePermission } = require("../../middleware/requirePermission");
 const { norm, toDate, idToFilter, normalizeItems, normalizeSteps } = require("../../utils/orderHelpers");
 const { checkLinePrices, isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
@@ -67,7 +67,7 @@ router.patch("/bills/:id/manual-confirmation", requirePermission("canViewAccount
   try {
     const filter = idToFilter(req.params.id);
     const status = req.body?.status ?? (typeof req.body?.paid === "boolean" ? (req.body.paid ? "paid" : "balance") : null);
-    const role = String(req.user?.userGroup || req.user?.User_group || "").toLowerCase().replace(/\s+/g, "");
+    const role = roleOf(req.user?.userGroup || req.user?.User_group).toLowerCase().replace(/\s+/g, "");
     if (!canEditBills(req) && !["accounts", "accountant", "accountsuser"].includes(role)) return res.status(403).json({ success: false, message: "Accounts access required." });
     if (!filter || !["balance", "paid", "account"].includes(status)) return res.status(400).json({ success: false, message: "Valid bill ID and manual status required." });
     const order = await Orders.findOne(filter).lean();

@@ -21,6 +21,8 @@ import {
 } from '../constants/whatsappTemplates';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
+import { isOfficeRole, isSuperAdminRole } from '../constants/roles';
+import { accessOf } from '../utils/masterLists';
 
 export default function AddUsertask() {
   const navigate = useNavigate();
@@ -45,12 +47,12 @@ export default function AddUsertask() {
   const inputLabelProps = { shrink: true };
 
   useEffect(() => {
-    setIsAdminUser(localStorage.getItem('User_group') === 'Admin User');
+    setIsAdminUser(isSuperAdminRole(localStorage.getItem('User_group') || ''));
 
     axios.get('/api/users/GetUserList')
       .then((res) => {
         if (res.data.success) {
-          setUserOptions(res.data.result.filter((item) => item.User_group === 'Office User'));
+          setUserOptions(res.data.result.filter((item) => isOfficeRole(accessOf(item))));
         }
       })
       .catch((err) => console.error('Error fetching user options:', err));

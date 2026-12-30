@@ -24,6 +24,7 @@ const { listCards } = require("../utils/weddingCardItems");
 const { moneyOf, orderBody, orderLine, websiteInfo, websiteStage } = require("../utils/websiteOrder");
 const { orderLabel } = require("../utils/orderNumbers");
 const logger = require("../utils/logger");
+const { customerGroupName } = require("../utils/listMeanings");
 
 const COLLECTION = "web_cart_orders";
 const EVERY_MS = 60 * 1000;
@@ -39,14 +40,14 @@ const daysAgo = (n) => new Date(Date.now() - n * 86400000);
 async function customerFor({ name, mobile } = {}) {
   if (!mobile) {
     const shared = await Customers.findOne({ Customer_name: NO_NUMBER }).lean();
-    return shared || Customers.create({ Customer_uuid: uuid(), Customer_name: NO_NUMBER, Customer_group: "Customer", Status: "active", Tags: ["website"] });
+    return shared || Customers.create({ Customer_uuid: uuid(), Customer_name: NO_NUMBER, Customer_group: customerGroupName('regular'), Status: "active", Tags: ["website"] });
   }
   // Saved as 9000044444, 919000044444 or +919000044444.
   const known = await Customers.findOne(buildCustomerPhoneQuery(`91${mobile}`)).lean();
   if (known) return known;
   const wanted = String(name || "").trim().slice(0, 100) || `Website ${mobile}`;
   const taken = await Customers.findOne({ Customer_name: wanted }).select("_id").lean();
-  return Customers.create({ Customer_uuid: uuid(), Customer_name: taken ? `${wanted} ${mobile}` : wanted, Mobile_number: mobile, Customer_group: "Customer", Status: "active", Tags: ["website"] });
+  return Customers.create({ Customer_uuid: uuid(), Customer_name: taken ? `${wanted} ${mobile}` : wanted, Mobile_number: mobile, Customer_group: customerGroupName('regular'), Status: "active", Tags: ["website"] });
 }
 
 /** MIS item, card number, price list, add-ons and design behind each website line. */

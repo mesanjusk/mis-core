@@ -204,6 +204,9 @@ router.delete('/Delete/:itemId', async (req, res) => {
     if (existing?.weddingCardVariants?.length) {
       return res.status(409).json({ success: false, message: 'Manage Wedding Card designs in Rate Calculator rather than deleting the parent item' });
     }
+    if (existing && await Order.exists({ 'Items.Item': existing.Item_name })) {
+      return res.status(409).json({ success: false, message: `${existing.Item_name} is on an order, so it cannot be deleted. Hide it from the website instead.` });
+    }
     const item = await Items.findByIdAndDelete(itemId);
     if (!item) {
       return res.status(404).json({ success: false, message: 'Item not found' });

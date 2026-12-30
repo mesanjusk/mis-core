@@ -1,6 +1,7 @@
 const DiaryDraft = require('../repositories/diaryDraft');
 const Customer = require('../repositories/customer');
 const { aiConfigured, providerInfo, callGemini } = require('./aiAssistService');
+const { customerPurpose } = require('../utils/listMeanings');
 
 const CATEGORIES = new Set([
   'customer_receipt',
@@ -170,7 +171,7 @@ async function suggestBankEntryMatches({ entries = [], excludedDiaryEntryUuids =
     const context = {
       entry,
       diaryCandidates,
-    accountCandidates: accountCandidates(entry.description, accounts.filter((doc) => doc.Customer_group !== 'Bank and Account' && !/cash/i.test(doc.Customer_name || '')).map((doc) => ({
+    accountCandidates: accountCandidates(entry.description, accounts.filter((doc) => customerPurpose(doc.Customer_group) !== 'bank' && !/cash/i.test(doc.Customer_name || '')).map((doc) => ({
         uuid: String(doc.Customer_uuid || ''),
         name: cleanText(doc.Customer_name, 100),
         group: cleanText(doc.Customer_group, 50),

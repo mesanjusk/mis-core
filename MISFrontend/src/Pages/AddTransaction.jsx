@@ -23,6 +23,8 @@ import {
 import { sendAdminAlertText } from '../utils/whatsapp';
 import { FullscreenAddFormLayout } from '../Components/ui';
 import { compactCardSx, compactFieldSx } from '../Components/ui/addFormStyles';
+import { isSuperAdminRole } from '../constants/roles';
+import { isBankAccount } from '../utils/masterLists';
 
 export default function AddTransaction({ editMode, existingData, onClose, onSuccess, linkedBill }) {
   const navigate = useNavigate();
@@ -55,7 +57,7 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
     const userNameFromState = location.state?.id || localStorage.getItem('User_name');
     if (userNameFromState) setLoggedInUser(userNameFromState);
     else navigate('/login');
-    setIsAdminUser((localStorage.getItem('User_group') || '') === 'Admin User');
+    setIsAdminUser(isSuperAdminRole(localStorage.getItem('User_group') || ''));
   }, [location.state, navigate]);
 
   useEffect(() => {
@@ -65,7 +67,7 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
         if (res.data.success) {
           setAllCustomerOptions(res.data.result);
           setAccountCustomerOptions(
-            res.data.result.filter((item) => item.Customer_group === 'Bank and Account')
+            res.data.result.filter((item) => isBankAccount(item))
           );
         }
       })

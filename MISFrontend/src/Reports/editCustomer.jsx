@@ -5,7 +5,8 @@ import {
     fetchCustomerById,
     updateCustomer,
 } from '../services/customerService.js';
-import { CAPABILITY_LABELS, isAccountPayableGroup } from '../constants/orderStages';
+import { purposeOf } from '../utils/masterLists';
+import { CAPABILITY_LABELS } from '../constants/orderStages';
 
 const CAPABILITY_OPTIONS = Object.keys(CAPABILITY_LABELS);
 
@@ -17,6 +18,7 @@ const getFyStartDate = () => {
 
 export default function EditCustomer({ customerId, closeModal }) {
     const [groupOptions, setGroupOptions] = useState([]);
+    const [groups, setGroups] = useState([]);
     const [values, setValues] = useState({
         Customer_name: '',
         Mobile_number: '',
@@ -38,6 +40,7 @@ export default function EditCustomer({ customerId, closeModal }) {
             .then(res => {
                 if (res.data.success) {
                     setGroupOptions(res.data.result.map(item => item.Customer_group));
+                    setGroups(res.data.result);
                 }
             })
             .catch(err => console.error("Error fetching customer group options:", err));
@@ -190,7 +193,7 @@ export default function EditCustomer({ customerId, closeModal }) {
                             </label>
                         </div>
                     </div>
-                    {isAccountPayableGroup(values.Customer_group) && (
+                    {purposeOf(groups, values.Customer_group) === 'payable' && (
                         <div>
                             <label className="block text-gray-700 text-sm mb-1">Works On (Stages)</label>
                             <select

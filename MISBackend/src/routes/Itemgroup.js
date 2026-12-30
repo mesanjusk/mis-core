@@ -8,20 +8,14 @@ const AppError = require("../utils/AppError");
 
 router.use(requireAuth);
 
-const mongoose = require("mongoose");
 const Items = require("../repositories/items");
 const RateCard = require("../repositories/rateCard");
+const lists = require("../services/masterListsService");
 const { requireAdminOrOwner } = require("../middleware/authorize");
 const { normalizeCategoryName, categoryNameError, nameRegex } = require("../utils/rateCategory");
 
 // Rate Calculator categories reuse existing Item Group storage. This creates
 // NO new MongoDB collection and does not create an Items-master product.
-const groupById = id => Itemgroup.findOne({
-  $or: [
-    { Item_group_uuid: id },
-    ...(mongoose.isValidObjectId(id) ? [{ _id: id }] : []),
-  ],
-});
 router.get("/rate-categories", requireAdminOrOwner, asyncHandler(async (_req, res) => {
   const [groups, itemCounts, rateCounts] = await Promise.all([
     Itemgroup.find({ Item_group: { $exists: true, $ne: "" } }).lean(),
@@ -74,53 +68,23 @@ router.post("/rate-categories", requireAdminOrOwner, asyncHandler(async (req, re
   res.status(201).json({ success: true, result: { uuid: group.Item_group_uuid, name: group.Item_group } });
 }));
 
+const answerError = (res, err) => {
+  if (!err.statusCode) throw err;
+  return res.status(err.statusCode).json({ success: false, message: err.message });
+};
+
+// The same rename and delete as the Master Lists screen, so every record that
+// carries the name follows.
 router.put("/rate-categories/:uuid", requireAdminOrOwner, asyncHandler(async (req, res) => {
-  const id = String(req.params.uuid || "");
   const name = normalizeCategoryName(req.body?.name);
   const err = categoryNameError(name);
   if (err) return res.status(400).json({ success: false, message: err });
-  const group = await groupById(id);
-  if (!group) return res.status(404).json({ success: false, message: "Category not found" });
-  const previous = group.Item_group;
-  if (previous === name) return res.json({ success: true, result: { uuid: id, name, changed: false } });
-  if (await Itemgroup.exists({ Item_group: nameRegex(name), _id: { $ne: group._id } })) {
-    return res.status(409).json({ success: false, message: "Category name already exists" });
-  }
-
-  // Rename all references, not item/product names, so the existing rate
-  // calculator and item master remain consistent with the shared category.
-  // The source group is updated last to avoid advertising a new category
-  // before its linked rows have been renamed.
-  const oldName = nameRegex(previous);
-  await Items.updateMany({ Item_group: oldName }, { $set: { Item_group: name } });
-  await RateCard.updateMany({ category: oldName }, { $set: { category: name } });
-  await Itemgroup.updateMany(
-    { parentGroup_uuid: group.Item_group_uuid || id },
-    { $set: { parentGroup: name } }
-  );
-  group.Item_group = name;
-  await group.save();
-  res.json({ success: true, result: { uuid: id, name, previous, changed: true } });
+  try { return res.json({ success: true, result: { ...await lists.change("item-groups", req.params.uuid, { name }), uuid: req.params.uuid } }); } catch (e) { return answerError(res, e); }
 }));
 
 router.delete("/rate-categories/:uuid", requireAdminOrOwner, asyncHandler(async (req, res) => {
-  const id = String(req.params.uuid || "");
-  const groupDoc = await groupById(id);
-  const group = groupDoc?.toObject();
-  if (!group) return res.status(404).json({ success: false, message: "Category not found" });
-  const ref = nameRegex(group.Item_group);
-  const [items, rateCards, children] = await Promise.all([
-    Items.countDocuments({ Item_group: ref }),
-    RateCard.countDocuments({ category: ref }),
-    Itemgroup.countDocuments({ parentGroup_uuid: group.Item_group_uuid || id }),
-  ]);
-  if (items || rateCards || children) {
-    return res.status(409).json({ success: false,
-      message: "Category is in use (" + items + " items, " + rateCards +
-        " rate cards, " + children + " subcategories). Move or reassign them before deleting." });
-  }
-  await Itemgroup.deleteOne({ _id: group._id });
-  res.json({ success: true, message: "Unused category deleted" });
+  try { await lists.remove("item-groups", req.params.uuid); } catch (e) { return answerError(res, e); }
+  return res.json({ success: true, message: "Unused category deleted" });
 }));
 
 router.post(
