@@ -1,9 +1,9 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import HomeTabsBar from './HomeTabsBar';
 import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
-import { getVisibleHomeTabs, HOME_TAB_STORAGE_KEY, resolveHomeTab } from '../Pages/homeTabs';
+import { getVisibleHomeTabs, mayUseHomeTab, resolveHomeTab } from '../Pages/homeTabs';
 
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ userName: 'tester', userGroup: 'Admin User', permissions: {} }),
@@ -16,8 +16,6 @@ function Bar() {
 }
 const renderAt = (path) => render(<MemoryRouter initialEntries={[path]}><Bar /></MemoryRouter>);
 
-beforeEach(() => sessionStorage.clear());
-
 describe('home tabs row', () => {
   test('a tab opens from any page and is then highlighted', () => {
     renderAt('/accounts/ledger');
@@ -27,28 +25,34 @@ describe('home tabs row', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Pending Bills');
   });
 
-  test('the Dashboard opens first on Home', () => {
+  test('Workflow opens first on Home', () => {
     renderAt('/home');
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Dashboard');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('Workflow');
   });
 });
 
 describe('resolveHomeTab', () => {
   const tabs = getVisibleHomeTabs({});
-  test('a link wins over the last used tab, which wins over the default', () => {
-    sessionStorage.setItem(HOME_TAB_STORAGE_KEY, 'attendance');
+  test('a link opens its tab, and Home itself is Workflow', () => {
     expect(resolveHomeTab({ search: '?tab=orders' }, tabs)).toBe('orders');
-    expect(resolveHomeTab({ search: '' }, tabs)).toBe('attendance');
+    expect(resolveHomeTab({ search: '' }, tabs)).toBe('workflow');
   });
   test('the inbox is only in the Workflow app', () => {
     expect(tabs.map((tab) => tab.id)).not.toContain('inbox');
     expect(getVisibleHomeTabs({}, { app: true }).map((tab) => tab.id)).toContain('inbox');
   });
-  test('returning from Gmail opens Team Follow-up', () => {
-    expect(resolveHomeTab({ search: '?printSentGmail=connected' }, tabs)).toBe('teamFollowup');
+  test('the dashboard and Team Follow-up are on Workflow, and tabs of their own in the app', () => {
+    for (const search of ['?tab=dashboard', '?tab=teamFollowup', '?printSentGmail=connected']) expect(resolveHomeTab({ search }, tabs)).toBe('workflow');
+    expect(tabs.map((tab) => tab.id)).not.toContain('teamFollowup');
+    expect(getVisibleHomeTabs({}, { app: true }).map((tab) => tab.id)).toEqual(expect.arrayContaining(['dashboard', 'teamFollowup']));
   });
   test('a tab the user may not open falls back', () => {
     const noAccounts = getVisibleHomeTabs({ canViewAccounts: false });
-    expect(resolveHomeTab({ search: '?tab=dayBook' }, noAccounts)).toBe('dashboard');
+    expect(resolveHomeTab({ search: '?tab=dayBook' }, noAccounts)).toBe('workflow');
+  });
+  test('someone without the board still has the home screen', () => {
+    const permissions = { allowedWidgets: ['attendance'] };
+    expect(getVisibleHomeTabs(permissions).map((tab) => tab.id)).toEqual(['workflow', 'attendance', 'paymentFollowup', 'pendingBills']);
+    expect(mayUseHomeTab(permissions, 'workflow')).toBe(false);
   });
 });

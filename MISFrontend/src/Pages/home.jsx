@@ -2,8 +2,8 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Box, Paper, LinearProgress } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
-import WorkflowWidget from '../Components/dashboard/WorkflowWidget';
-import { getVisibleHomeTabs, HOME_TAB_PRELOADERS, HOME_TAB_STORAGE_KEY, resolveHomeTab } from './homeTabs';
+import WorkflowHome from './WorkflowHome';
+import { getVisibleHomeTabs, HOME_TAB_PRELOADERS, mayUseHomeTab, resolveHomeTab } from './homeTabs';
 
 /** The home tabs' content. The tabs themselves are in the sidebar, or in HomeTabsBar on phones. */
 export default function Home() {
@@ -22,11 +22,6 @@ export default function Home() {
   if (location.state?.openTab === 'paymentFollowup') {
     followup.current = { customerUuid: location.state.followupCustomerUuid || '', key: location.key };
   }
-  const teamView = useRef({ id: '', key: '' });
-  const wantedView = new URLSearchParams(location.search).get('followup');
-  if (wantedView) teamView.current = teamView.current.key === location.key ? teamView.current : { id: wantedView, key: location.key };
-  const gmailResult = useRef('');
-  gmailResult.current = new URLSearchParams(location.search).get('printSentGmail') || gmailResult.current;
 
   useEffect(() => {
     const user = location.state?.id || localStorage.getItem('User_name') || userName;
@@ -36,7 +31,6 @@ export default function Home() {
 
   useEffect(() => {
     setMountedTabs((current) => (current.has(resolvedActiveTab) ? current : new Set([...current, resolvedActiveTab])));
-    try { sessionStorage.setItem(HOME_TAB_STORAGE_KEY, resolvedActiveTab); } catch { /* preference only */ }
   }, [resolvedActiveTab]);
 
   useEffect(() => {
@@ -67,7 +61,7 @@ export default function Home() {
         }}
       >
         {visibleTabs.filter((tab) => tab.id === resolvedActiveTab || mountedTabs.has(tab.id)).map((tab) => {
-          const TabComponent = tab.id === 'workflow' ? WorkflowWidget : tab.Component;
+          const TabComponent = tab.id === 'workflow' ? WorkflowHome : tab.Component;
           const isActive = tab.id === resolvedActiveTab;
           return (
             <Box
@@ -80,7 +74,7 @@ export default function Home() {
               }}
             >
               <Suspense fallback={<LinearProgress sx={{ borderRadius: 1 }} />}>
-                <TabComponent {...(tab.id === 'dashboard' ? { active: isActive } : tab.id === 'teamFollowup' ? { active: isActive, gmailConnectionResult: gmailResult.current, openView: teamView.current } : tab.id === 'paymentFollowup'
+                <TabComponent {...(tab.id === 'workflow' ? { active: isActive, showBoard: mayUseHomeTab(permissions, 'workflow'), showTeam: mayUseHomeTab(permissions, 'teamFollowup') } : tab.id === 'paymentFollowup'
                   ? { initialCustomerUuid: followup.current.customerUuid, prefillKey: followup.current.key }
                   : {})} />
               </Suspense>

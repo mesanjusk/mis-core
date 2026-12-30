@@ -1,6 +1,7 @@
 import axios from "axios";
 import toast from "react-hot-toast";
 import { getStoredToken, clearStoredToken } from "./utils/authStorage";
+import { DATA_CHANGED } from "./utils/dataChanged";
 import { IS_LOCALHOST, SERVER_URL } from "./utils/serverAddress";
 
 let redirectingToLogin = false;
@@ -157,6 +158,7 @@ client.interceptors.response.use(
       // A successful mutation can make any previously fetched list/summary
       // stale, so invalidate centrally instead of relying on every page author.
       clearApiCache();
+      window.dispatchEvent(new Event(DATA_CHANGED));
     }
 
     return response;

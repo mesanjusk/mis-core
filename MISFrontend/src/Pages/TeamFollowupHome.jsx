@@ -15,7 +15,7 @@ const ADMIN_VIEWS = [
   ['mine', 'My Tasks'], ['settings', 'Print Settings'],
 ];
 
-export default function TeamFollowupHome({ active = true, gmailConnectionResult = '', openView = null }) {
+export default function TeamFollowupHome({ active = true, gmailConnectionResult = '', openView = null, showTitle = true }) {
   const { permissions, userName } = useAuth();
   const role = useRoleKey();
   const isAdmin = isRoleAllowed(ADMIN_ROLES, role);
@@ -30,10 +30,10 @@ export default function TeamFollowupHome({ active = true, gmailConnectionResult 
 
   return (
     <Stack spacing={1.25} sx={{ '& .MuiTableCell-root': { py: 0.75 }, '& .MuiButton-root': { textTransform: 'none' } }}>
-      <Box>
+      {showTitle && <Box>
         <Typography variant="h6" fontWeight={800}>Team Follow-up</Typography>
         <Typography variant="body2" color="text.secondary">Pending orders, print emails, attendance and tasks.</Typography>
-      </Box>
+      </Box>}
       {visibleViews.length > 1 && (
         <Tabs value={view} onChange={(_, next) => setSelected(next)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Team follow-up views"
           sx={{ minHeight: 40, borderBottom: 1, borderColor: 'divider', '& .MuiTab-root': { minHeight: 40, px: 1.5, textTransform: 'none', fontWeight: 700, fontSize: '0.78rem' } }}>

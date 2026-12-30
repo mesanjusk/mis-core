@@ -21,7 +21,9 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import { alpha } from '@mui/material/styles';
 
 import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded';
@@ -30,6 +32,7 @@ import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import DashboardCustomizeRoundedIcon from '@mui/icons-material/DashboardCustomizeRounded';
 import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import SearchRoundedIcon from '@mui/icons-material/SearchRounded';
 
 import { useAuth } from '../context/AuthContext';
@@ -40,8 +43,14 @@ import { useDashboardCustomize } from '../Pages/Layout';
 import { NAVBAR_HEIGHT, SECTION_ICONS, kbdSx } from './navStyles';
 import AttendanceStatus from './dashboard/AttendanceStatus';
 import HomeTabsBar from './HomeTabsBar';
+import PeopleBar from './PeopleBar';
+import { clearApiCache } from '../apiClient.js';
+import { DATA_CHANGED } from '../utils/dataChanged';
 import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
+import { useTeamFollowup } from '../hooks/useTeamFollowup';
 import { LIVE_RELEASE } from '../utils/liveRelease';
+
+const today = () => new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
 export function shouldShowGlobalBack(pathname) {
   return ![ROUTES.HOME, ROUTES.DASHBOARD].includes(pathname);
@@ -188,10 +197,13 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
   const dashCtx = useDashboardCustomize();
   const sections = useNavMenu();
   const homeTabs = useHomeTabsBar();
+  const team = useTeamFollowup();
+  const wide = useMediaQuery(useTheme().breakpoints.up('md'));
   const quickFindEntries = useMemo(() => [
     ...homeTabs.tabs.map(({ id, label, icon: Icon }) => ({ path: homeTabPath(id), label, icon: <Icon fontSize="small" />, trail: 'Home' })),
+    ...(team.allowed ? [{ path: homeTabPath('teamFollowup'), label: 'Team Follow-up', icon: SECTION_ICONS.home, trail: 'Home' }] : []),
     ...flattenMenu(sections),
-  ], [sections, homeTabs.tabs]);
+  ], [sections, homeTabs.tabs, team.allowed]);
 
   useEffect(() => {
     if (!userName) navigate(ROUTES.LOGIN);
@@ -265,7 +277,7 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
           </Tooltip>
         )}
 
-        <Box sx={{ flex: 1, minWidth: 0, px: 0.75 }}>
+        <Box sx={{ flex: { xs: 1, md: '0 0 auto' }, minWidth: 0, maxWidth: { md: 190 }, px: 0.75 }}>
           {page && (
             <>
               {page.section && <Typography noWrap sx={{ fontSize: '0.68rem', color: 'text.secondary', lineHeight: 1.2 }}>{page.section}</Typography>}
@@ -273,6 +285,15 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
             </>
           )}
         </Box>
+
+        {/* Everyone's pending work; on phones it is a row of its own on Home */}
+        <Box sx={{ display: { xs: 'none', md: 'block' }, flex: 1, minWidth: 0, px: 0.5 }}>{wide && <PeopleBar />}</Box>
+        <Typography noWrap sx={{ display: { xs: 'none', xl: 'block' }, flexShrink: 0, px: 1.5, py: 0.6, border: '1px solid', borderColor: 'divider', borderRadius: 5, fontSize: '0.76rem', color: 'text.secondary' }}>{today()}</Typography>
+        <Tooltip title="Refresh the counts">
+          <IconButton size="small" aria-label="Refresh the counts" onClick={() => { clearApiCache(); window.dispatchEvent(new Event(DATA_CHANGED)); }} sx={{ display: { xs: 'none', md: 'inline-flex' }, color: 'text.secondary', border: '1px solid', borderColor: 'divider' }}>
+            <RefreshRoundedIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
 
         <Tooltip title="Search pages">
           <IconButton aria-label="Search pages" onClick={() => onSearchChange(true)} sx={{ display: { md: 'none' }, color: 'text.secondary' }}>
@@ -354,6 +375,8 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
       {homeTabs.isHome && (
         <HomeTabsBar tabs={homeTabs.tabs} activeTab={homeTabs.activeTab} everyWidth={!homeTabs.inSidebar} />
       )}
+
+      {!wide && homeTabs.isHome && homeTabs.activeTab === 'workflow' && <Box sx={{ px: 1, borderTop: '1px solid', borderColor: 'divider' }}><PeopleBar /></Box>}
 
       <QuickFind open={searchOpen} onClose={() => onSearchChange(false)} entries={quickFindEntries} onNavigate={navigate} />
     </AppBar>

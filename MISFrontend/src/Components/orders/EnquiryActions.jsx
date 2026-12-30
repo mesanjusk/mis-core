@@ -8,7 +8,7 @@ import { ROUTES } from '../../constants/routes';
 import { errorText } from '../../utils/orderNo';
 
 /** Convert to order, fill the items first, lost, or open again. onDone gets the saved order. */
-export default function EnquiryActions({ id, number, lost = false, onDone }) {
+export default function EnquiryActions({ id, number, lost = false, onDone, onLeave }) {
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
   async function run(action, body, message) {
@@ -23,7 +23,7 @@ export default function EnquiryActions({ id, number, lost = false, onDone }) {
   return (
     <Stack direction="row" useFlexGap flexWrap="wrap" gap={0.75}>
       <Button size="small" variant="contained" disabled={busy} onClick={() => run('confirm', {}, (o) => `${number} is now order ${o.Order_Number}`)}>Convert to order</Button>
-      <Button size="small" variant="outlined" disabled={busy} onClick={() => navigate(ROUTES.ORDERS_NEW, { state: { enquiryId: id } })}>Add items and convert</Button>
+      <Button size="small" variant="outlined" disabled={busy} onClick={() => { onLeave?.(); navigate(ROUTES.ORDERS_NEW, { state: { enquiryId: id } }); }}>Add items and convert</Button>
       <Button size="small" color="inherit" disabled={busy} onClick={() => {
         const reason = window.prompt(`Why is ${number} lost? (you can leave this empty)`, '');
         if (reason !== null) run('lost', { reason }, () => `${number} marked lost`);
@@ -31,4 +31,4 @@ export default function EnquiryActions({ id, number, lost = false, onDone }) {
     </Stack>
   );
 }
-EnquiryActions.propTypes = { id: PropTypes.string.isRequired, number: PropTypes.string.isRequired, lost: PropTypes.bool, onDone: PropTypes.func.isRequired };
+EnquiryActions.propTypes = { id: PropTypes.string.isRequired, number: PropTypes.string.isRequired, lost: PropTypes.bool, onDone: PropTypes.func.isRequired, onLeave: PropTypes.func };

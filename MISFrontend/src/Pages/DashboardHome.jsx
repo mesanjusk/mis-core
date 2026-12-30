@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
@@ -7,18 +7,19 @@ import api from '../apiClient.js';
 import { ROUTES } from '../constants/routes';
 import { useAuth } from '../context/AuthContext';
 import { fetchUsers } from '../services/userService';
-import { assignOrderToUser } from '../services/orderService';
+import { assignOrderToUser, fetchPendingTasksOverview } from '../services/orderService';
 import { homeTabPath } from './homeTabPath';
 import { dayCount, errorText, rupees, shortDate } from '../utils/orderNo';
 import ConfirmJobBill from '../Components/orders/ConfirmJobBill';
 import EnquiryActions from '../Components/orders/EnquiryActions';
-
-const SHOWN = 8;
+import PendingOrders from '../Components/orders/PendingOrders';
+import Popup from '../Components/Popup';
+import { useReloadOnChange } from '../hooks/useReloadOnChange';
 
 function Tile({ label, value, notes, onClick }) {
   return (
     <Paper variant="outlined" component={onClick ? 'button' : 'div'} type={onClick ? 'button' : undefined} onClick={onClick}
-      sx={{ p: 1.5, borderRadius: 2, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', textAlign: 'left', font: 'inherit', bgcolor: 'background.paper', color: 'text.primary', cursor: onClick ? 'pointer' : 'default', minWidth: 0, '&:hover': onClick ? { borderColor: 'primary.main' } : undefined }}>
+      sx={{ px: 1.5, py: 1, borderRadius: 2, display: 'flex', flexDirection: 'column', alignItems: 'stretch', justifyContent: 'flex-start', textAlign: 'left', font: 'inherit', bgcolor: 'background.paper', color: 'text.primary', cursor: onClick ? 'pointer' : 'default', minWidth: 0, '&:hover': onClick ? { borderColor: 'primary.main' } : undefined }}>
       <Typography variant="caption" color="text.secondary" fontWeight={700}>{label}</Typography>
       <Typography sx={{ fontSize: '1.5rem', fontWeight: 800, lineHeight: 1.25 }}>{value}</Typography>
       {notes.filter(Boolean).map((n) => <Typography key={n} variant="caption" color="text.secondary" component="p">{n}</Typography>)}
@@ -27,24 +28,14 @@ function Tile({ label, value, notes, onClick }) {
 }
 Tile.propTypes = { label: PropTypes.string.isRequired, value: PropTypes.node.isRequired, notes: PropTypes.array.isRequired, onClick: PropTypes.func };
 
-/** A list that shows its first rows and opens on request. */
-function Section({ id, title, count, rows, render, empty, action }) {
-  const [all, setAll] = useState(false);
-  return (
-    <Paper variant="outlined" id={id} sx={{ borderRadius: 2, minWidth: 0, scrollMarginTop: 8 }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1.5, py: 1, borderBottom: '1px solid', borderColor: 'divider' }}>
-        <Typography variant="subtitle2">{title}{count ? ` (${count})` : ''}</Typography>{action}
-      </Stack>
-      {rows.length === 0 && <Typography variant="body2" color="text.secondary" sx={{ p: 1.5 }}>{empty}</Typography>}
-      {(all ? rows : rows.slice(0, SHOWN)).map((row, i) => <Box key={row.key} sx={{ px: 1.5, py: 1, borderTop: i ? '1px solid' : 0, borderColor: 'divider' }}>{render(row)}</Box>)}
-      {rows.length > SHOWN && <Button size="small" sx={{ m: 0.5 }} onClick={() => setAll((v) => !v)}>{all ? 'Show less' : `Show all ${rows.length}`}</Button>}
-    </Paper>
-  );
+function Rows({ rows, render, empty }) {
+  if (!rows.length) return <Typography variant="body2" color="text.secondary" sx={{ p: 1 }}>{empty}</Typography>;
+  return rows.map((row, i) => <Box key={row.key} sx={{ px: 1, py: 1, borderTop: i ? '1px solid' : 0, borderColor: 'divider' }}>{render(row)}</Box>);
 }
-Section.propTypes = { id: PropTypes.string, title: PropTypes.string.isRequired, count: PropTypes.number, rows: PropTypes.array.isRequired, render: PropTypes.func.isRequired, empty: PropTypes.string.isRequired, action: PropTypes.node };
+Rows.propTypes = { rows: PropTypes.array.isRequired, render: PropTypes.func.isRequired, empty: PropTypes.string.isRequired };
 
-/** Enquiry to payment on one screen, from what is already in MIS. */
-export default function DashboardHome({ active = true }) {
+/** Enquiry to payment in five cards, from what is already in MIS. A card opens its list. */
+export default function DashboardHome({ active = true, onTeam }) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useAuth();
   const [days, setDays] = useState(30);
@@ -53,6 +44,9 @@ export default function DashboardHome({ active = true }) {
   const [team, setTeam] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState('');
+  const [shown, setShown] = useState('');
+  const [work, setWork] = useState(null);
+  const root = useRef(null);
 
   const load = useCallback(async () => {
     try {
@@ -65,9 +59,26 @@ export default function DashboardHome({ active = true }) {
       setError('');
     } catch (e) { setError(errorText(e, 'The dashboard could not be loaded.')); }
   }, [days]);
+  // Home stays mounted behind other pages; only the page on screen reloads.
+  useReloadOnChange(() => { if (root.current?.offsetParent) load(); }, active);
   // Coming back to the tab shows the latest figures.
   useEffect(() => { if (active) load(); }, [active, load]);
   useEffect(() => { fetchUsers().then((res) => setTeam((res?.data?.result || []).filter((u) => u.User_name))).catch(() => {}); }, []);
+
+  // The popup is drawn over every page, so it closes before the page changes.
+  useEffect(() => {
+    const close = () => setShown('');
+    window.addEventListener('popstate', close);
+    return () => window.removeEventListener('popstate', close);
+  }, []);
+  const leave = (path) => { setShown(''); navigate(path); };
+  const showWork = () => {
+    setShown('work');
+    setWork(null);
+    // The same list as the board, without enquiries and temporary orders, as counted on the card.
+    fetchPendingTasksOverview().then((res) => setWork((res.data?.tasks || []).filter((t) => Number(t.orderNumber) > 0 && !t.isTemporary)))
+      .catch((e) => { setShown(''); toast.error(errorText(e, 'The orders could not be loaded.')); });
+  };
 
   const vendors = useMemo(() => {
     const map = new Map();
@@ -83,55 +94,41 @@ export default function DashboardHome({ active = true }) {
     setBusy(key);
     try { await run(); toast.success(message); await load(); } catch (e) { toast.error(errorText(e, 'This did not work. Please try again.')); } finally { setBusy(''); }
   };
-  const openOrder = (id, text) => <Button size="small" sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 700, textAlign: 'left' }} onClick={() => navigate(`/orderUpdate/${id}`)}>{text}</Button>;
+  const openOrder = (id, text) => <Button size="small" sx={{ p: 0, minWidth: 0, textTransform: 'none', fontWeight: 700, textAlign: 'left' }} onClick={() => leave(`/orderUpdate/${id}`)}>{text}</Button>;
 
   if (error && !data) return <Alert severity="error" action={<Button size="small" onClick={load}>Try again</Button>}>{error}</Alert>;
   if (!data) return <LinearProgress />;
   const { enquiries: enq, orders, jobs, collect } = data;
-  const late = orders.late ? `${orders.late} late` : '';
+  const delivered = orders.deliveredRows || [];
   const withKey = (list, field) => list.map((r) => ({ ...r, key: r[field] }));
-  const goTo = (id) => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const period = `in ${data.days} days`;
 
-  return (
-    <Stack spacing={1.5}>
-      <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center" justifyContent="space-between">
-        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label="Period">
-          {[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([v, label]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none', px: 1.5 }}>{label}</ToggleButton>)}
-        </ToggleButtonGroup>
-        <Stack direction="row" gap={1}>
-          {(isSuperAdmin || data.approvals > 0) && <Button size="small" variant={data.approvals ? 'contained' : 'outlined'} color={data.approvals ? 'warning' : 'inherit'} onClick={() => navigate(ROUTES.APPROVALS)}>{data.approvals ? `${data.approvals} edits to approve` : 'Approvals'}</Button>}
-          <Button size="small" variant="contained" onClick={() => navigate(ROUTES.ORDERS_NEW)}>New order or enquiry</Button>
-        </Stack>
-      </Stack>
-      {error && <Alert severity="warning">{error}</Alert>}
-
-      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${collect ? 5 : 4}, minmax(0, 1fr))` } }}>
-        <Tile label="1. Open enquiries" value={enq.open} onClick={goTo('dash-enquiries')} notes={[`${enq.converted} became orders, ${enq.lost} lost`, enq.avgDays != null && `${dayCount(enq.avgDays)} to confirm on average`]} />
-        <Tile label="2. Orders in work" value={orders.open} onClick={() => navigate(homeTabPath('workflow'))} notes={[orders.groups.filter((g) => g.count).map((g) => `${g.label} ${g.count}`).join(', '), late]} />
-        <Tile label="3. Jobs pending" value={jobs.open.length} onClick={goTo('dash-jobs')} notes={[`${vendors.length} ${vendors.length === 1 ? 'vendor' : 'vendors'}`, collect && jobs.toConfirm.length > 0 && `${jobs.toConfirm.length} bills to confirm`]} />
-        <Tile label="4. Delivered" value={orders.delivered} notes={[`in ${data.days} days`]} />
-        {collect && <Tile label="5. To collect" value={rupees(collect.amount)} onClick={goTo('dash-collect')} notes={[`${collect.count} delivered ${collect.count === 1 ? 'order' : 'orders'} not paid`]} />}
-      </Box>
-
-      <Box sx={{ display: 'grid', gap: 1.5, alignItems: 'start', gridTemplateColumns: { xs: 'minmax(0, 1fr)', lg: 'repeat(2, minmax(0, 1fr))' } }}>
-        <Section id="dash-enquiries" title="Open enquiries" count={enquiries.length} empty="No open enquiries." rows={withKey(enquiries, 'orderId')} render={(e) => (
-          <Stack spacing={0.75}>
-            <Stack direction="row" justifyContent="space-between" gap={1}>
-              <Box sx={{ minWidth: 0 }}>
-                {openOrder(e.orderId, `${e.number} · ${e.customerName || 'Customer'}`)}
-                <Typography variant="caption" color="text.secondary" component="p" noWrap>{shortDate(e.date)}{e.fromWebsite ? ' · Website' : ''}{e.details ? ` · ${e.details}` : ''}</Typography>
-              </Box>
-              <TextField select size="small" value="" disabled={busy === e.orderId} sx={{ width: 140, flexShrink: 0 }} inputProps={{ 'aria-label': `Assign ${e.number}` }} SelectProps={{ displayEmpty: true, renderValue: () => e.assignedTo || 'Assign to' }}
-                onChange={(ev) => act(e.orderId, () => assignOrderToUser(e.orderId, { assignedTo: ev.target.value }), `${e.number} assigned`)}>
-                {team.map((u) => <MenuItem key={u._id} value={u._id}>{u.User_name}</MenuItem>)}
-              </TextField>
-            </Stack>
-            <EnquiryActions id={e.orderId} number={e.number} onDone={load} />
+  const lists = {
+    enquiries: { title: `Open enquiries (${enquiries.length})`, body: () => (
+      <Rows empty="No open enquiries." rows={withKey(enquiries, 'orderId')} render={(e) => (
+        <Stack spacing={0.75}>
+          <Stack direction="row" justifyContent="space-between" gap={1}>
+            <Box sx={{ minWidth: 0 }}>
+              {openOrder(e.orderId, `${e.number} · ${e.customerName || 'Customer'}`)}
+              <Typography variant="caption" color="text.secondary" component="p" noWrap>{shortDate(e.date)}{e.fromWebsite ? ' · Website' : ''}{e.details ? ` · ${e.details}` : ''}</Typography>
+            </Box>
+            <TextField select size="small" value="" disabled={busy === e.orderId} sx={{ width: 140, flexShrink: 0 }} inputProps={{ 'aria-label': `Assign ${e.number}` }} SelectProps={{ displayEmpty: true, renderValue: () => e.assignedTo || 'Assign to' }}
+              onChange={(ev) => act(e.orderId, () => assignOrderToUser(e.orderId, { assignedTo: ev.target.value }), `${e.number} assigned`)}>
+              {team.map((u) => <MenuItem key={u._id} value={u._id}>{u.User_name}</MenuItem>)}
+            </TextField>
           </Stack>
-        )} />
-
-        <Stack spacing={1.5} sx={{ minWidth: 0 }}>
-          {collect && jobs.toConfirm.length > 0 && <Section title="Vendor bills to confirm" count={jobs.toConfirm.length} empty="" rows={withKey(jobs.toConfirm, 'jobUuid')} render={(j) => (
+          <EnquiryActions id={e.orderId} number={e.number} onDone={load} onLeave={() => setShown('')} />
+        </Stack>
+      )} />
+    ) },
+    work: { title: `Orders in work (${work ? work.length : orders.open})`, body: () => (!work ? <LinearProgress />
+      : work.length ? <PendingOrders tasks={work} showPerson onOpen={(id) => leave(`/orderUpdate/${id}`)} />
+        : <Rows empty="No orders in work." rows={[]} render={() => null} />) },
+    jobs: { title: `Jobs pending (${jobs.open.length})`, body: () => (
+      <>
+        {collect && jobs.toConfirm.length > 0 && <>
+          <Typography variant="subtitle2" sx={{ px: 1 }}>Vendor bills to confirm ({jobs.toConfirm.length})</Typography>
+          <Rows empty="" rows={withKey(jobs.toConfirm, 'jobUuid')} render={(j) => (
             <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} justifyContent="space-between" alignItems="center">
               <Box sx={{ minWidth: 0 }}>
                 <Typography variant="body2" fontWeight={700}>{j.vendorName}</Typography>
@@ -139,32 +136,47 @@ export default function DashboardHome({ active = true }) {
               </Box>
               <ConfirmJobBill jobUuid={j.jobUuid} label={j.number} expected={j.estimatedCost} onDone={load} />
             </Stack>
-          )} />}
-          <Section id="dash-jobs" title="Jobs pending by vendor" count={jobs.open.length} empty="No jobs pending." rows={vendors} render={(v) => (
-            <Box component="details">
-              <Box component="summary" sx={{ cursor: 'pointer', fontSize: '0.83rem', fontWeight: 700, color: v.key === 'none' ? 'error.main' : 'text.primary' }}>{v.name}: {v.jobs.length}</Box>
-              {v.jobs.map((j) => (
-                <Stack key={j.jobUuid} direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ pt: 0.75 }}>
-                  <Typography variant="caption" sx={{ minWidth: 0 }}>{openOrder(j.orderId, `${j.number} · Order ${j.orderNumber}`)} {j.customerName} · {j.work}</Typography>
-                  {v.key === 'none' ? <Button size="small" onClick={() => navigate(`/orderUpdate/${j.orderId}`)}>Choose</Button>
-                    : <Button size="small" variant="outlined" disabled={Boolean(busy)} onClick={() => act(j.jobUuid, () => api.patch(`/api/orders/jobs/${j.jobUuid}`, { done: true }), `${j.number} done`)}>Done</Button>}
-                </Stack>
-              ))}
-            </Box>
           )} />
-        </Stack>
-      </Box>
-
-      {collect && <Section id="dash-collect" title="Payment to collect" count={collect.count} empty="Every delivered order is paid." rows={withKey(collect.rows, 'orderId')}
-        action={<Button size="small" onClick={() => navigate(homeTabPath('paymentFollowup'))}>Payment Follow-up</Button>} render={(o) => (
+          <Typography variant="subtitle2" sx={{ px: 1, pt: 1.5 }}>By vendor</Typography>
+        </>}
+        <Rows empty="No jobs pending." rows={vendors} render={(v) => (
+          <Box>
+            <Typography variant="body2" fontWeight={700} color={v.key === 'none' ? 'error' : 'text.primary'}>{v.name}: {v.jobs.length}</Typography>
+            {v.jobs.map((j) => (
+              <Stack key={j.jobUuid} direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ pt: 0.75 }}>
+                <Typography variant="caption" sx={{ minWidth: 0 }}>{openOrder(j.orderId, `${j.number} · Order ${j.orderNumber}`)} {j.customerName} · {j.work}</Typography>
+                {v.key === 'none' ? <Button size="small" onClick={() => leave(`/orderUpdate/${j.orderId}`)}>Choose</Button>
+                  : <Button size="small" variant="outlined" disabled={Boolean(busy)} onClick={() => act(j.jobUuid, () => api.patch(`/api/orders/jobs/${j.jobUuid}`, { done: true }), `${j.number} done`)}>Done</Button>}
+              </Stack>
+            ))}
+          </Box>
+        )} />
+      </>
+    ) },
+    delivered: { title: `Delivered ${period} (${orders.delivered})`, body: () => (
+      <>
+        <Rows empty="Nothing delivered in this period." rows={withKey(delivered, 'orderId')} render={(o) => (
           <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
             {openOrder(o.orderId, `Order ${o.number} · ${o.customerName || 'Customer'}`)}
-            {o.billed ? <Typography variant="body2" fontWeight={700}>{rupees(o.balance)}</Typography> : <Button size="small" variant="outlined" onClick={() => navigate(`/updateDelivery/${o.orderId}`)}>Make bill</Button>}
+            <Typography variant="caption" color="text.secondary" sx={{ flexShrink: 0 }}>{shortDate(o.deliveredAt)}</Typography>
           </Stack>
-        )} />}
-
-      <Paper variant="outlined" sx={{ borderRadius: 2 }}>
-        <Typography variant="subtitle2" sx={{ px: 1.5, py: 1 }}>{data.team.length > 1 ? 'Team performance' : 'Your work'}, last {data.days} days</Typography>
+        )} />
+        {orders.delivered > delivered.length && delivered.length > 0 && <Typography variant="caption" color="text.secondary" component="p" sx={{ p: 1 }}>The latest {delivered.length} are shown.</Typography>}
+      </>
+    ) },
+    collect: { title: `To collect (${collect?.count || 0})`, body: () => (
+      <>
+        <Button size="small" sx={{ mb: 0.5 }} onClick={() => leave(homeTabPath('paymentFollowup'))}>Open Payment Follow-up</Button>
+        <Rows empty="Every delivered order is paid." rows={withKey(collect?.rows || [], 'orderId')} render={(o) => (
+          <Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}>
+            {openOrder(o.orderId, `Order ${o.number} · ${o.customerName || 'Customer'}`)}
+            {o.billed ? <Typography variant="body2" fontWeight={700}>{rupees(o.balance)}</Typography> : <Button size="small" variant="outlined" onClick={() => leave(`/updateDelivery/${o.orderId}`)}>Make bill</Button>}
+          </Stack>
+        )} />
+      </>
+    ) },
+    performance: { wide: true, title: `${data.team.length > 1 ? 'Team performance' : 'Your work'}, last ${data.days} days`, body: () => (
+      <>
         <TableContainer>
           <Table size="small" sx={{ '& td, & th': { whiteSpace: 'nowrap' } }}>
             <TableHead><TableRow>{['Name', 'Enquiries', 'Became orders', 'Orders taken', 'Steps done', 'On time', 'Average time', 'Jobs done', 'Pending now'].map((h, i) => <TableCell key={h} align={i ? 'right' : 'left'} sx={{ fontWeight: 700 }}>{h}</TableCell>)}</TableRow></TableHead>
@@ -181,9 +193,37 @@ export default function DashboardHome({ active = true }) {
             </TableBody>
           </Table>
         </TableContainer>
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ px: 1.5, py: 1 }}>A step is counted for the person the order was with when it moved to the next stage. Nobody has to type anything for this.</Typography>
-      </Paper>
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ px: 1, py: 1 }}>A step is counted for the person the order was with when it moved to the next stage. Nobody has to type anything for this.</Typography>
+      </>
+    ) },
+  };
+  const list = lists[shown];
+
+  return (
+    <Stack spacing={1} ref={root}>
+      <Stack direction="row" useFlexGap flexWrap="wrap" gap={1} alignItems="center" justifyContent="space-between">
+        <ToggleButtonGroup size="small" exclusive value={days} onChange={(_, v) => v && setDays(v)} aria-label="Period">
+          {[[7, '7 days'], [30, '30 days'], [90, '90 days']].map(([v, label]) => <ToggleButton key={v} value={v} sx={{ textTransform: 'none', px: 1.5, py: 0.35 }}>{label}</ToggleButton>)}
+        </ToggleButtonGroup>
+        <Stack direction="row" useFlexGap flexWrap="wrap" gap={1}>
+          {(isSuperAdmin || data.approvals > 0) && <Button size="small" variant={data.approvals ? 'contained' : 'outlined'} color={data.approvals ? 'warning' : 'inherit'} onClick={() => navigate(ROUTES.APPROVALS)}>{data.approvals ? `${data.approvals} edits to approve` : 'Approvals'}</Button>}
+          <Button size="small" variant="outlined" onClick={() => setShown('performance')}>{data.team.length > 1 ? 'Team performance' : 'Your work'}</Button>
+          {onTeam && <Button size="small" variant="outlined" onClick={onTeam}>Team Follow-up</Button>}
+          <Button size="small" variant="contained" onClick={() => navigate(ROUTES.ORDERS_NEW)}>New order or enquiry</Button>
+        </Stack>
+      </Stack>
+      {error && <Alert severity="warning">{error}</Alert>}
+
+      <Box sx={{ display: 'grid', gap: 1, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: `repeat(${collect ? 5 : 4}, minmax(0, 1fr))` } }}>
+        <Tile label="1. Open enquiries" value={enq.open} onClick={() => setShown('enquiries')} notes={[`${enq.converted} became orders, ${enq.lost} lost`, enq.avgDays != null && `${dayCount(enq.avgDays)} to confirm on average`]} />
+        <Tile label="2. Orders in work" value={orders.open} onClick={showWork} notes={[orders.groups.filter((g) => g.count).map((g) => `${g.label} ${g.count}`).join(', '), orders.late ? `${orders.late} late` : '']} />
+        <Tile label="3. Jobs pending" value={jobs.open.length} onClick={() => setShown('jobs')} notes={[`${vendors.length} ${vendors.length === 1 ? 'vendor' : 'vendors'}`, collect && jobs.toConfirm.length > 0 && `${jobs.toConfirm.length} bills to confirm`]} />
+        <Tile label="4. Delivered" value={orders.delivered} onClick={() => setShown('delivered')} notes={[period]} />
+        {collect && <Tile label="5. To collect" value={rupees(collect.amount)} onClick={() => setShown('collect')} notes={[`${collect.count} delivered ${collect.count === 1 ? 'order' : 'orders'} not paid`]} />}
+      </Box>
+
+      <Popup open={Boolean(list)} title={list?.title || ''} maxWidth={list?.wide ? 'lg' : 'sm'} onClose={() => setShown('')}>{list?.body()}</Popup>
     </Stack>
   );
 }
-DashboardHome.propTypes = { active: PropTypes.bool };
+DashboardHome.propTypes = { active: PropTypes.bool, onTeam: PropTypes.func };

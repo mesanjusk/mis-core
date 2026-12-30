@@ -137,38 +137,33 @@ export const LEGACY_HOME_TAB_IDS = {
   delivery: 'orders', bills: 'orders',
   transaction4D: 'dayBook', workflowAudit: 'workflow',
 };
-/** `app`: also the tabs only the Workflow app has. On Home, the inbox is in WhatsApp Cloud. */
-export function getVisibleHomeTabs(permissions, { app = false } = {}) {
-  const available = HOME_TABS.filter((tab) =>
-    (app || !tab.appOnly) && (!tab.requiresAccounts || permissions?.canViewAccounts !== false));
+/** Whether this user may use a home tab; someone with no choices saved may use all. */
+export function mayUseHomeTab(permissions, id) {
   const configured = permissions?.allowedWidgets || [];
-  if (!configured.length) return available;
-  const allowed = new Set(configured.map((id) => LEGACY_HOME_TAB_IDS[id] || id));
-  const filtered = available.filter(({ id }) =>
-    allowed.has(id) || ['dashboard', 'paymentFollowup', 'pendingBills'].includes(id));
-  return filtered.length ? filtered : available;
+  return !configured.length || configured.some((saved) => (LEGACY_HOME_TAB_IDS[saved] || saved) === id);
 }
 
-export const HOME_TAB_STORAGE_KEY = 'mis.home.activeTab';
+// On Home these are part of the Workflow screen; the Workflow app has them apart.
+const ON_WORKFLOW = ['dashboard', 'teamFollowup'];
+const ALWAYS = ['dashboard', 'paymentFollowup', 'pendingBills'];
+
+/** `app`: the tabs of the Workflow app, which also has the inbox. On Home, the inbox is in WhatsApp Cloud. */
+export function getVisibleHomeTabs(permissions, { app = false } = {}) {
+  const available = HOME_TABS.filter((tab) =>
+    (app || !(tab.appOnly || ON_WORKFLOW.includes(tab.id))) && (!tab.requiresAccounts || permissions?.canViewAccounts !== false));
+  // Workflow is the home screen, so everyone has it; without the right to the board it shows the cards.
+  return available.filter(({ id }) => ALWAYS.includes(id) || (!app && id === 'workflow') || mayUseHomeTab(permissions, id));
+}
 
 export { homeTabPath } from './homeTabPath';
 
 /**
  * The home tab a location shows. The navbar (which highlights it) and the Home
- * page (which renders it) both ask here, so they cannot disagree.
- *
- * Order: a link to a tab, a page handing over to Payment Follow-up, the return
- * from connecting Gmail, then the tab last used in this session.
+ * page (which renders it) both ask here, so they cannot disagree. Home itself
+ * is always Workflow, with the dashboard cards and Team Follow-up on it.
  */
 export function resolveHomeTab(location, visibleTabs) {
-  const params = new URLSearchParams(location.search);
-  let stored = '';
-  try { stored = sessionStorage.getItem(HOME_TAB_STORAGE_KEY) || ''; } catch { /* preference only */ }
-  const wanted = [
-    params.get('tab'),
-    location.state?.openTab,
-    ['connected', 'cancelled', 'error'].includes(params.get('printSentGmail')) ? 'teamFollowup' : '',
-    stored,
-  ].filter(Boolean).map((id) => LEGACY_HOME_TAB_IDS[id] || id);
-  return wanted.find((id) => visibleTabs.some((tab) => tab.id === id)) || visibleTabs[0]?.id || 'workflow';
+  const wanted = [new URLSearchParams(location.search).get('tab'), location.state?.openTab]
+    .filter(Boolean).map((id) => (ON_WORKFLOW.includes(id) ? 'workflow' : LEGACY_HOME_TAB_IDS[id] || id));
+  return wanted.find((id) => visibleTabs.some((tab) => tab.id === id)) || 'workflow';
 }

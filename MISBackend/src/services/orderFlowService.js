@@ -21,6 +21,7 @@ const STAGE_GROUPS = [
   ["ready", "Ready to deliver", ["ready"]],
 ];
 const WORK_LIMIT = 300;
+const DELIVERED_LIMIT = 100;
 
 async function namesOf(orders) {
   const ids = [...new Set(orders.map((o) => o.Customer_uuid).filter(Boolean))];
@@ -47,6 +48,21 @@ async function toCollect() {
     return { orderId: String(o._id), number: o.Order_Number, customerUuid: o.Customer_uuid, customerName: names.get(o.Customer_uuid) || "", total: money(total), balance: money(total - (paidBy.get(o.Order_uuid) || 0)), billed: total > 0 };
   }).filter((r) => r.balance > 0 || !r.billed);
   return { count: rows.length, amount: money(rows.reduce((s, r) => s + Math.max(0, r.balance), 0)), rows: rows.slice(0, 100) };
+}
+
+/** The orders delivered since a date: how many, and the latest of them. */
+async function deliveredSince(from) {
+  const filter = { ...ORDER, stage: { $in: ["delivered", "paid"] }, stageHistory: { $elemMatch: { stage: "delivered", timestamp: { $gte: from } } } };
+  const [count, orders] = await Promise.all([
+    Orders.countDocuments(filter),
+    Orders.find(filter).select("Order_Number Customer_uuid stageHistory.stage stageHistory.timestamp").sort({ updatedAt: -1 }).limit(DELIVERED_LIMIT).lean(),
+  ]);
+  const names = await namesOf(orders);
+  const rows = orders.map((o) => ({
+    orderId: String(o._id), number: o.Order_Number, customerName: names.get(o.Customer_uuid) || "",
+    deliveredAt: o.stageHistory.filter((h) => h.stage === "delivered").pop()?.timestamp || null,
+  })).sort((a, b) => new Date(b.deliveredAt) - new Date(a.deliveredAt));
+  return { count, rows };
 }
 
 /** Jobs still to be done, and finished ones whose bill waits for Confirm. */
@@ -112,7 +128,7 @@ async function flowSummary({ days = 30, accounts = false, team = false, userName
     Orders.find({ Enquiry_Number: { $gt: 0 }, Order_Number: { $gt: 0 }, createdAt: { $gte: from } }).select("Order_Number Enquiry_Number enquiryDate createdAt").lean(),
     Orders.countDocuments({ ...ENQUIRY, stage: { $in: ["lost", "cancelled"] }, updatedAt: { $gte: from } }),
     Orders.aggregate([{ $match: { ...ORDER, stage: { $nin: ["delivered", "paid", "lost", "cancelled"] } } }, { $group: { _id: "$stage", n: { $sum: 1 }, late: { $sum: { $cond: [{ $and: [{ $ne: ["$dueDate", null] }, { $lt: ["$dueDate", new Date(to - DAY)] }] }, 1, 0] } } } }]),
-    Orders.countDocuments({ ...ORDER, stage: { $in: ["delivered", "paid"] }, stageHistory: { $elemMatch: { stage: "delivered", timestamp: { $gte: from } } } }),
+    deliveredSince(from),
     jobLists({ accounts }),
     accounts ? toCollect() : null,
     performance(from, to),
@@ -126,7 +142,7 @@ async function flowSummary({ days = 30, accounts = false, team = false, userName
   return {
     days: span,
     enquiries: { open: openEnquiries, taken, converted: converted.length, lost, avgDays: average(converted.map((o) => Math.max(0, (new Date(o.createdAt) - new Date(o.enquiryDate || o.createdAt)) / DAY))) },
-    orders: { open: groups.reduce((s, g) => s + g.count, 0), late: groups.reduce((s, g) => s + g.late, 0), groups, delivered },
+    orders: { open: groups.reduce((s, g) => s + g.count, 0), late: groups.reduce((s, g) => s + g.late, 0), groups, delivered: delivered.count, deliveredRows: delivered.rows },
     jobs, collect,
     team: team ? people : people.filter((p) => p.name.trim().toLowerCase() === me),
   };

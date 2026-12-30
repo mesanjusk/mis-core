@@ -176,6 +176,7 @@ test("the dashboard follows enquiry to payment and says who did the work", async
   await Orders.updateOne({ _id: e._id }, { $set: { Items: [{ Item: "Card", Quantity: 1, Rate: 900, Amount: 900 }] } });
   s = await flowSummary({ accounts: true, userName: "asha" });
   expect(s.collect).toMatchObject({ count: 1, amount: 900 });
+  expect(s.orders).toMatchObject({ delivered: 1, deliveredRows: [{ orderId: String(e._id), number: 1, customerName: "Ravi", deliveredAt: expect.any(Date) }] });
   expect(s.team.map((t) => t.name)).toEqual(["Asha"]);
   expect((await flowSummary({ accounts: false })).collect).toBeNull();
 });
