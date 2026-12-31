@@ -18,10 +18,7 @@
   ],
   "build": {
     "env": {
-      "VITE_API_LOCAL": "http://localhost:5000",
-      "VITE_API_SERVER": "https://mis-core.onrender.com",
-      "VITE_SOCKET_URL": "https://mis-core.onrender.com",
-      "VITE_API_BASE": "https://mis-core.onrender.com"
+      "VITE_API_LOCAL": "http://localhost:5000"
     }
   }
 }
