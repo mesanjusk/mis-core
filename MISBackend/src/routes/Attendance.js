@@ -14,6 +14,7 @@ const { businessDateString } = require('../utils/businessDay');
 const { requireAuth, requireInternalKey } = require('../middleware/auth');
 const { requireAdminOrOwner } = require('../middleware/authorize');
 const attendanceQr = require('../services/attendanceQrService');
+const { renewedToken } = require('../utils/sessionToken');
 // Pino expects structured fields before the message. Passing err.message as
 // an extra positional argument hid the provider's actual failure reason in
 // production, even though an attendance message could later succeed.
@@ -275,7 +276,7 @@ router.post('/qr/today', async (req, res) => {
   try {
     const user = await User.findById(req.user.id).lean();
     const result = await attendanceQr.today({ code: req.body?.code, employeeUuid: user.User_uuid });
-    res.json({ success: true, name: user.User_name, ...result });
+    res.json({ success: true, name: user.User_name, ...result, ...renewedToken(user, req.user.iat) });
   } catch (error) { qrFailed(res, error); }
 });
 
@@ -284,7 +285,7 @@ router.post('/qr/mark', async (req, res) => {
     const user = await User.findById(req.user.id).lean();
     const { code, type } = req.body || {};
     const result = await attendanceQr.mark({ code, type, employeeUuid: user.User_uuid });
-    res.json({ success: true, name: user.User_name, ...result });
+    res.json({ success: true, name: user.User_name, ...result, ...renewedToken(user, req.user.iat) });
     // The mark is saved and answered; the WhatsApp message must not hold up the phone.
     afterMark(user, type).catch(logAttendanceWhatsAppFailure);
   } catch (error) { qrFailed(res, error); }

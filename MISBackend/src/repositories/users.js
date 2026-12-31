@@ -23,6 +23,13 @@ const UsersSchema = new mongoose.Schema({
    */
   Session_version: { type: Number, default: 0 },
 
+  // The person's unused one-time login link (services/loginLinkService.js).
+  Login_link: {
+    type: new mongoose.Schema({ hash: String, expires_at: Date, sv: Number }, { _id: false }),
+    default: undefined,
+    select: false,
+  },
+
   // Short-lived, single-use OAuth state rows. Stored on the existing Users
   // collection so starting an OAuth flow never needs to create another Mongo
   // collection (production can be at the provider collection limit).

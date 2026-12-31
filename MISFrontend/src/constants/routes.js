@@ -4,6 +4,7 @@ export const listPath = (kind = '') => `/admin/lists${kind ? `/${kind}` : ''}`;
 export const ROUTES = {
   ROOT: '/',
   LOGIN: '/login',
+  LOGIN_LINK: '/login-link',
   REGISTER: '/register',
   HOME: '/home',
   WORKFLOW_APP: '/workflow-app',
