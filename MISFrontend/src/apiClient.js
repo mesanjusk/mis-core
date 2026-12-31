@@ -184,7 +184,7 @@ client.interceptors.response.use(
     // against the configured server — production by default — for every method,
     // so a development POST, PUT or DELETE could be replayed against live data
     // whenever the local backend was simply not running. The environment is
-    // chosen once, at startup, from VITE_API_LOCAL / VITE_API_SERVER; a failure
+    // chosen once, at startup, in utils/serverAddress; a failure
     // to reach it is reported rather than quietly sent somewhere else.
     if (IS_LOCALHOST && isNetworkFailure) {
       console.error(

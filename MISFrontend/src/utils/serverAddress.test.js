@@ -1,25 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_SERVER, TRIAL_SERVER, serverFor } from './serverAddress';
+import { MIS_SERVER, serverFor } from './serverAddress';
 
-// Only dash.sanjusk.in is the old MIS; every other address is the new one.
-const env = { VITE_API_SERVER: `${TRIAL_SERVER}/api`, VITE_API_LOCAL: 'http://localhost:5055' };
+const OLD_SERVER = 'https://mis-both-p4e5.onrender.com';
 
 describe('serverFor', () => {
-  it.each([
-    ['dash.sanjusk.in', LIVE_SERVER],
-    ['mis-core.vercel.app', TRIAL_SERVER],
-    ['mis-core-git-main-sanju-sks-projects.vercel.app', TRIAL_SERVER],
-    ['mis-corex.vercel.app', TRIAL_SERVER],
-    ['new-address.sanjusk.in', TRIAL_SERVER],
-    ['localhost', 'http://localhost:5055'],
-  ])('%s uses %s', (host, server) => expect(serverFor(host, env)).toBe(server));
+  it.each(['dash.sanjusk.in', 'mis-core.vercel.app', 'mis-core-git-main-sanju-sks-projects.vercel.app', 'new-address.sanjusk.in'])(
+    '%s uses the server of this MIS, never the old one', (host) => {
+      expect(serverFor(host)).toBe(MIS_SERVER);
+      expect(serverFor(host, { VITE_API_SERVER: OLD_SERVER })).toBe(MIS_SERVER);
+    }
+  );
 
-  it('the new site never falls back to the old server', () => {
-    expect(serverFor('mis-core.vercel.app', { VITE_API_SERVER: LIVE_SERVER })).toBe(TRIAL_SERVER);
-    expect(serverFor('new-address.sanjusk.in')).toBe(TRIAL_SERVER);
-  });
-
-  it('the old site ignores a wrong Vercel setting', () => {
-    expect(serverFor('dash.sanjusk.in', { VITE_API_SERVER: TRIAL_SERVER })).toBe(LIVE_SERVER);
+  it('a local run uses its own server', () => {
+    expect(serverFor('localhost', { VITE_API_LOCAL: 'http://localhost:5055/api' })).toBe('http://localhost:5055');
+    expect(serverFor('127.0.0.1')).toBe('http://localhost:5000');
   });
 });
