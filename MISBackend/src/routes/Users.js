@@ -17,7 +17,7 @@ const { requireAdminOrOwner } = require('../middleware/authorize');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 const { tierFor } = require('../utils/roleHierarchy');
 const { accessName, ensureFresh } = require('../utils/listMeanings');
-const { sessionAnswer } = require('../utils/sessionToken');
+const { ATTENDANCE_ONLY, sessionAnswer } = require('../utils/sessionToken');
 const { makeLinks, useLink } = require('../services/loginLinkService');
 
 async function validateUserAccountLink(accountId, excludeUserId = null) {
@@ -119,8 +119,8 @@ router.post('/login-link', validate({ body: z.object({ token: z.string().min(20)
     const user = await useLink(req.body.token);
     req.user = { id: String(user._id), userName: user.User_name, userGroup: user.User_group };
     req.auditLogin = 'success';
-    logger.info({ user: user.User_name }, 'Signed in by one-time link');
-    res.set('Cache-Control', 'no-store').json({ success: true, userName: user.User_name, ...sessionAnswer(user) });
+    logger.info({ user: user.User_name }, 'Signed in for attendance by one-time link');
+    res.set('Cache-Control', 'no-store').json({ success: true, userName: user.User_name, ...sessionAnswer(user, ATTENDANCE_ONLY) });
   } catch (error) { next(error); }
 });
 

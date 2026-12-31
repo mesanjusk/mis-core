@@ -26,6 +26,41 @@ const reqWith = (token) => ({ headers: { authorization: `Bearer ${token}` }, ori
 
 beforeEach(() => jest.clearAllMocks());
 
+describe('a login for attendance only', () => {
+  const { resolveSession } = require('../../src/middleware/auth');
+  const row = { _id: 'u1', User_name: 'Boss', User_group: 'admin', Session_version: 0 };
+  const ask = async (method, originalUrl, scope = 'attendance') => {
+    mockUserRow(row);
+    const next = jest.fn();
+    await requireAuth({ ...reqWith(sign({ id: 'u1', sv: 0, scope })), method, originalUrl }, {}, next);
+    return next.mock.calls[0][0]?.statusCode || 200;
+  };
+
+  test.each([
+    ['POST', '/api/attendance/qr/today', 200],
+    ['POST', '/api/attendance/qr/mark?x=1', 200],
+    ['GET', '/api/attendance/qr/code', 403],
+    ['POST', '/api/attendance/qr/code', 403],
+    ['GET', '/api/users/GetUserList', 403],
+    ['POST', '/api/orders/addOrder?/api/attendance/qr/mark', 403],
+    ['POST', '/api/attendance/qr/mark/../../../users/addUser', 403],
+  ])('%s %s answers %i', async (method, url, status) => {
+    expect(await ask(method, url)).toBe(status);
+  });
+
+  test('an unknown scope opens nothing', async () => {
+    expect(await ask('POST', '/api/attendance/qr/today', 'other')).toBe(403);
+  });
+
+  test('is not let into live updates, nor identified on open routes', async () => {
+    mockUserRow(row);
+    await expect(resolveSession({ id: 'u1', sv: 0, scope: 'attendance' }, null)).rejects.toMatchObject({ statusCode: 403 });
+    const req = { ...reqWith(sign({ id: 'u1', sv: 0, scope: 'attendance' })), method: 'GET' };
+    await optionalAuth(req, {}, jest.fn());
+    expect(req.user).toBeUndefined();
+  });
+});
+
 describe('requireAuth checks the account behind the token', () => {
   test('rejects a token whose user no longer exists', async () => {
     mockUserRow(null);

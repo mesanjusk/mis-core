@@ -5,6 +5,7 @@ import AccessDenied from '../Pages/AccessDenied';
 import { ROUTES } from '../constants/routes';
 import { ACCOUNT_ROLES, ADMIN_ROLES, isRoleAllowed } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
+import { isAttendanceOnly } from '../utils/authStorage';
 import { useIsAuthenticated, useRoleKey } from '../hooks/useRouteAccess';
 
 /**
@@ -31,7 +32,8 @@ import { useIsAuthenticated, useRoleKey } from '../hooks/useRouteAccess';
 
 /**
  * Signed in, any role. Sends anonymous visitors to the login screen, keeping
- * where they were headed so login can return them there.
+ * where they were headed so login can return them there. A login made for
+ * attendance only gets the attendance page instead of any MIS screen.
  */
 export function RequireAuth({ children }) {
   const authenticated = useIsAuthenticated();
@@ -40,6 +42,7 @@ export function RequireAuth({ children }) {
   if (!authenticated) {
     return <Navigate to={ROUTES.LOGIN} replace state={{ from: location.pathname + location.search }} />;
   }
+  if (isAttendanceOnly()) return <Navigate to={ROUTES.ATTENDANCE_SCAN} replace />;
   return children;
 }
 

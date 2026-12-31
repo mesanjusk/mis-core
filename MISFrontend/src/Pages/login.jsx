@@ -19,7 +19,7 @@ import axios from '../apiClient.js';
 import { startGoogleDriveConnect } from '../utils/googleDriveConnect';
 import { toast } from '../Components';
 import { useAuth } from '../context/AuthContext';
-import { getStoredToken, setStoredToken } from '../utils/authStorage';
+import { getStoredToken, isAttendanceOnly, setStoredToken } from '../utils/authStorage';
 import { ROUTES } from '../constants/routes';
 import { pendingScan } from '../utils/attendanceScan';
 
@@ -37,7 +37,7 @@ export default function Login() {
   const [googleCheckStarted, setGoogleCheckStarted] = useState(false);
   const [awaitingDrive, setAwaitingDrive] = useState(false);
   const { setAuthData, clearAuth, userName, userGroup } = useAuth();
-  const hasStoredSession = Boolean(userName && getStoredToken());
+  const hasStoredSession = Boolean(userName && getStoredToken()) && !isAttendanceOnly();
 
   const ensureMandatoryGoogleDrive = useCallback(async (userGroupValue) => {
     // Marking attendance needs no Google Drive.

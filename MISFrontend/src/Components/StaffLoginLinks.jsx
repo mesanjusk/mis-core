@@ -9,7 +9,7 @@ const linkOf = ({ token }) => `${window.location.origin}${ROUTES.LOGIN_LINK}#${t
 
 const whatsappUrl = (link) => {
   const digits = String(link.mobile || '').replace(/\D/g, '');
-  const text = `Hello ${link.name}, open this link once on your own phone to sign in to the MIS. After that, just scan the QR in the office for attendance.\n${linkOf(link)}\nThe link works one time only. Do not forward it.`;
+  const text = `Hello ${link.name}, open this link once on your own phone for attendance. After that, just scan the QR in the office.\n${linkOf(link)}\nThe link works one time only. Do not forward it.`;
   return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(text)}`;
 };
 
@@ -58,14 +58,14 @@ export default function StaffLoginLinks() {
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
-          <Typography fontWeight={800}>Login links for staff</Typography>
+          <Typography fontWeight={800}>Attendance links for staff</Typography>
           <Button size="small" variant="contained" disabled={busy || !users.length} onClick={makeAll}>Make links for all</Button>
         </Stack>
         <Typography variant="body2" color="text.secondary">
-          Each person opens their link once on their own phone and stays signed in. A link works one time, for 7 days.
+          Each person opens their link once on their own phone. After that they can only scan the QR and mark their own attendance; the rest of the MIS stays closed. A link works one time, for 7 days.
         </Typography>
         <Alert severity="warning">
-          Whoever opens a link first is signed in to the MIS as that person. Send each link only to its own person.
+          Whoever opens a link first can mark attendance as that person. Send each link only to its own person.
         </Alert>
         {error && <Alert severity="error">{error}</Alert>}
         {users.map((user) => {

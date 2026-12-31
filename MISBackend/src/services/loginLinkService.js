@@ -1,5 +1,6 @@
 // One-time login links: the super admin sends each person a link, they open it
-// once on their own phone, and that browser stays signed in.
+// once on their own phone, and that browser can then mark their attendance by
+// scanning the office QR. It opens nothing else of the MIS.
 //
 // A link is as good as a password until it is used, so only its hash is stored,
 // it works once, it expires, and only someone who may set passwords can make it.

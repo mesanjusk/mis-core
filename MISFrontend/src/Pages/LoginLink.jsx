@@ -6,12 +6,13 @@ import { ROUTES } from '../constants/routes';
 import { useAuth } from '../context/AuthContext';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
 import { openLoginLink } from '../services/userService';
-import { setStoredToken } from '../utils/authStorage';
+import { isAttendanceOnly, setStoredToken } from '../utils/authStorage';
 
 /**
  * A one-time login link, opened on the person's own phone. It signs in on the
  * button, not on opening, so a chat app's link preview cannot use it up. The
- * token is after the # and so is never sent as part of the address.
+ * token is after the # and so is never sent as part of the address. The login
+ * it gives can only mark attendance.
  */
 export default function LoginLink() {
   const [token] = useState(() => window.location.hash.slice(1));
@@ -49,13 +50,18 @@ export default function LoginLink() {
           {done || (signedIn && (error || !token)) ? (
             <>
               <Alert severity="success">You are signed in as {userName}. From now on, just scan the QR in the office.</Alert>
-              <Button component={Link} to={ROUTES.HOME}>Open MIS</Button>
+              {!isAttendanceOnly() && <Button component={Link} to={ROUTES.HOME}>Open MIS</Button>}
             </>
           ) : (
             <>
               <Typography color="text.secondary">
-                Do this once, on your own phone. This browser will then remember you.
+                Do this once, on your own phone. This browser will then remember you for attendance.
               </Typography>
+              {token && signedIn && !isAttendanceOnly() && (
+                <Alert severity="warning">
+                  This browser is signed in to the MIS as {userName}. This link will change it to attendance only.
+                </Alert>
+              )}
               {token && !error.startsWith('This link') && (
                 <Button variant="contained" size="large" disabled={busy} onClick={signIn} sx={{ py: 1.75, fontWeight: 700 }}>
                   Sign in on this phone
