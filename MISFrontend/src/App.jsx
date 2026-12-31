@@ -41,6 +41,7 @@ const MOVED_PAGES = [
 ];
 
 const Login = lazy(() => import('./Pages/login'));
+const LoginLink = lazy(() => import('./Pages/LoginLink'));
 const Dashboard = lazy(() => import('./Pages/home'));
 const MobileWorkflow = lazy(() => import('./Components/dashboard/WorkflowWidget'));
 const AttendanceReport = lazy(() => import('./Pages/AttendanceReport'));
@@ -139,6 +140,7 @@ export default function App() {
         <Routes>
           <Route path={ROUTES.ROOT} element={withSuspense(<Login />)} />
           <Route path={ROUTES.LOGIN} element={withSuspense(<Login />)} />
+          <Route path={ROUTES.LOGIN_LINK} element={withSuspense(<LoginLink />)} />
           <Route path={ROUTES.REGISTER} element={<Navigate to={ROUTES.LOGIN} replace />} />
           <Route path={ROUTES.UPI_COLLECT_PUBLIC} element={withSuspense(<UpiCollectPublic />)} />
           <Route path={ROUTES.PUBLIC_INVOICE} element={withSuspense(<PublicInvoice />)} />

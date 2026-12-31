@@ -1,12 +1,43 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import QRCode from 'react-qr-code';
 import { useReactToPrint } from 'react-to-print';
 import toast from 'react-hot-toast';
 
+import StaffLoginLinks from '../Components/StaffLoginLinks';
 import { createQrCode, fetchQrCode } from '../services/attendanceService';
 import { scanPathFor } from '../utils/attendanceScan';
+
+/** The poster as an A4 picture at 300 dpi, to print anywhere. */
+async function downloadPoster(svg) {
+  const copy = svg.cloneNode(true);
+  copy.setAttribute('width', 1600);
+  copy.setAttribute('height', 1600);
+  const picture = new Image();
+  picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+  await picture.decode();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 2480;
+  canvas.height = 3508;
+  const draw = canvas.getContext('2d');
+  draw.fillStyle = '#fff';
+  draw.fillRect(0, 0, canvas.width, canvas.height);
+  draw.fillStyle = '#000';
+  draw.textAlign = 'center';
+  draw.font = 'bold 190px Arial, sans-serif';
+  draw.fillText('Mark your attendance', 1240, 650);
+  draw.drawImage(picture, 440, 900, 1600, 1600);
+  draw.font = '100px Arial, sans-serif';
+  draw.fillText('Scan with your phone camera', 1240, 2780);
+
+  const link = document.createElement('a');
+  link.href = canvas.toDataURL('image/png');
+  link.download = 'attendance-qr.png';
+  link.click();
+}
 
 /** The one attendance QR to print and put up in the office. */
 export default function AttendanceQr() {
@@ -44,7 +75,7 @@ export default function AttendanceQr() {
       <Typography variant="h6" fontWeight={800}>Attendance QR</Typography>
       <Typography variant="body2" color="text.secondary">
         Print this once and put it up in the office. Staff scan it with their phone camera and mark their own
-        attendance. They sign in to the MIS the first time only, until their login expires.
+        attendance. They sign in the first time only: with their password, or with a login link from below.
       </Typography>
 
       {code && (
@@ -58,12 +89,20 @@ export default function AttendanceQr() {
       )}
       {code && <Typography variant="caption" color="text.secondary">Opens {window.location.origin}</Typography>}
 
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" gap={1} flexWrap="wrap">
         {code && <Button variant="contained" startIcon={<PrintRoundedIcon />} onClick={() => print()}>Print</Button>}
+        {code && (
+          <Button variant="outlined" startIcon={<DownloadRoundedIcon />}
+            onClick={() => downloadPoster(poster.current.querySelector('svg')).catch(() => toast.error('Could not make the picture. Please use Print.'))}>
+            Download for printing
+          </Button>
+        )}
         <Button variant={code ? 'outlined' : 'contained'} disabled={busy} onClick={create}>
           {code ? 'Make a new QR' : 'Create the QR'}
         </Button>
       </Stack>
+
+      <StaffLoginLinks />
     </Stack>
   );
 }

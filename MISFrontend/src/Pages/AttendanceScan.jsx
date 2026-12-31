@@ -5,6 +5,7 @@ import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '
 import { ROUTES } from '../constants/routes';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
 import { fetchQrToday, markByQr } from '../services/attendanceService';
+import { setStoredToken } from '../utils/authStorage';
 import { forgetScan, rememberScan } from '../utils/attendanceScan';
 
 const LABELS = { In: 'Start day', 'Lunch Out': 'Go for lunch', 'Lunch In': 'Back from lunch', Out: 'End day' };
@@ -15,6 +16,9 @@ const clock = (time) => {
   if (!/^\d+$/.test(h) || !/^\d+$/.test(m || '')) return time;
   return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? 'AM' : 'PM'}`;
 };
+
+// Each scan keeps the login alive, so a daily user is never asked again.
+const keepSignedIn = (data) => { if (data.token) setStoredToken(data.token); };
 
 /** Opened on a phone by scanning the QR printed in the office. */
 export default function AttendanceScan() {
@@ -36,7 +40,7 @@ export default function AttendanceScan() {
     if (code) rememberScan(code);
     setError('');
     fetchQrToday(code)
-      .then(({ data }) => { if (active) { setDay(data); forgetScan(); } })
+      .then(({ data }) => { keepSignedIn(data); if (active) { setDay(data); forgetScan(); } })
       .catch((err) => {
         if (err?.response?.status === 401) return; // on the way to login
         forgetScan();
@@ -53,6 +57,7 @@ export default function AttendanceScan() {
     setError('');
     try {
       const { data } = await markByQr(code, type);
+      keepSignedIn(data);
       setDay(data);
       setSaved(DONE[type]);
     } catch (err) {

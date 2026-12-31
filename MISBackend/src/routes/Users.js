@@ -6,7 +6,6 @@ const { validate } = require('../middleware/validate');
 const { z } = require('zod');
 const Users = require("../repositories/users");
 const { v4: uuid } = require("uuid");
-const jwt = require('jsonwebtoken');
 const { hashPassword, isHashedPassword, verifyPassword } = require("../utils/password");
 const Transaction = require("../repositories/transaction");
 const Order = require("../repositories/order");
@@ -18,6 +17,8 @@ const { requireAdminOrOwner } = require('../middleware/authorize');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 const { tierFor } = require('../utils/roleHierarchy');
 const { accessName, ensureFresh } = require('../utils/listMeanings');
+const { sessionAnswer } = require('../utils/sessionToken');
+const { makeLinks, useLink } = require('../services/loginLinkService');
 
 async function validateUserAccountLink(accountId, excludeUserId = null) {
   const cleanAccountId = String(accountId || '').trim();
@@ -72,22 +73,6 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
 
     if (isValidPassword) {
 
-      // CREATE JWT TOKEN
-      const token = jwt.sign(
-        {
-          id: user._id,
-          userName: user.User_name,
-          userGroup: user.User_group,
-          // The session generation this token belongs to. requireAuth refuses
-          // the token once the stored value moves past it, which is how a
-          // password change, a role change or a revoke ends a live session
-          // without waiting out the configured token expiry.
-          sv: Number(user.Session_version || 0),
-        },
-        process.env.ACCESS_TOKEN_SECRET,
-        { expiresIn: process.env.JWT_EXPIRY || "30d" }
-      );
-
       // Migrate plain-text passwords to scrypt on first login
       if (!isHashedPassword(user.Password)) {
         try {
@@ -102,12 +87,7 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
       req.auditLogin = "success";
       res.json({
         status: "exist",
-        token: token,
-        // What the group works as: the screens decide by it, whatever its name.
-        userGroup: accessName(user.User_group),
-        groupName: user.User_group,
-        userMobile: user.Mobile_number,
-        permissions: user.permissions || {},
+        ...sessionAnswer(user),
       });
 
     } else {
@@ -117,6 +97,31 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
     logger.error("Error during login:", e);
     res.status(500).json({ status: "fail" });
   }
+});
+
+
+// ONE-TIME LOGIN LINKS — made by the super admin, each used once by its person.
+router.post('/login-links', requireAuth, requireAdminOrOwner, validate({ body: z.object({
+  userUuids: z.array(z.string().min(1)).min(1).max(500),
+}) }), async (req, res, next) => {
+  try {
+    const links = await makeLinks({ userUuids: req.body.userUuids, by: req.user });
+    logger.info({ by: req.user.userName, users: links.map((l) => l.name) }, 'One-time login links made');
+    res.set('Cache-Control', 'no-store').json({ success: true, links });
+  } catch (error) { next(error); }
+});
+
+// Not under authLimiter: it counts per address, and a whole office opens these
+// from one. The token is 256 random bits, so guessing is not a concern.
+router.post('/login-link', validate({ body: z.object({ token: z.string().min(20).max(200) }) }), async (req, res, next) => {
+  try {
+    await ensureFresh();
+    const user = await useLink(req.body.token);
+    req.user = { id: String(user._id), userName: user.User_name, userGroup: user.User_group };
+    req.auditLogin = 'success';
+    logger.info({ user: user.User_name }, 'Signed in by one-time link');
+    res.set('Cache-Control', 'no-store').json({ success: true, userName: user.User_name, ...sessionAnswer(user) });
+  } catch (error) { next(error); }
 });
 
 
