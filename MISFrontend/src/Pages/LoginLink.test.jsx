@@ -6,6 +6,8 @@ import StaffLoginLinks from '../Components/StaffLoginLinks';
 import { AuthProvider } from '../context/AuthContext';
 import LoginLink from './LoginLink';
 
+const limited = `h.${btoa(JSON.stringify({ scope: 'attendance' }))}.s`;
+
 vi.mock('../apiClient', () => ({ default: { get: vi.fn(), post: vi.fn() }, getApiBase: () => '' }));
 
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); window.location.hash = '#secret-token'; });
@@ -13,14 +15,22 @@ beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); window.location.has
 const open = () => render(<MemoryRouter><AuthProvider><LoginLink /></AuthProvider></MemoryRouter>);
 
 it('signs in only on the button, and the browser remembers', async () => {
-  axios.post.mockResolvedValue({ data: { token: 't', userName: 'Ramesh', userGroup: 'Office User' } });
+  axios.post.mockResolvedValue({ data: { token: limited, userName: 'Ramesh', userGroup: 'Office User' } });
   open();
   expect(axios.post).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Sign in on this phone'));
   expect(await screen.findByText('Welcome, Ramesh')).toBeTruthy();
   expect(axios.post).toHaveBeenCalledWith('/api/users/login-link', { token: 'secret-token' });
-  expect(localStorage.getItem('mis_token')).toBe('t');
+  expect(localStorage.getItem('mis_token')).toBe(limited);
+  expect(screen.queryByText('Open MIS')).toBeNull();
   expect(window.location.hash).toBe('');
+});
+
+it('warns before replacing a full login', () => {
+  localStorage.setItem('mis_userName', 'Boss');
+  localStorage.setItem('mis_token', 't');
+  open();
+  expect(screen.getByText(/change it to attendance only/)).toBeTruthy();
 });
 
 it('a used link says so', async () => {

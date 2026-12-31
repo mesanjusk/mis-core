@@ -3,6 +3,10 @@ const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
 const Users = require('../repositories/users');
 const { ensureFresh } = require('../utils/listMeanings');
+const { ATTENDANCE_ONLY } = require('../utils/sessionToken');
+
+// All that a login made by a one-time link may do.
+const ATTENDANCE_PATHS = ['/api/attendance/qr/today', '/api/attendance/qr/mark'];
 
 /** The bare JWT from an `Authorization: Bearer <token>` header. */
 const token = (authHeader) => authHeader.split(' ')[1];
@@ -42,11 +46,18 @@ const decodeToken = (token, path) => {
  * The permissions sub-document is cached on the request so a later
  * requirePermission check reuses this read rather than issuing its own.
  *
- * @throws {AppError} 401 when the session is no longer valid
+ * @throws {AppError} 401 when the session is no longer valid, 403 when it is for
+ *   attendance only and asks for anything else (a socket has no request: refused)
  */
 const resolveSession = async (payload, req) => {
   const id = payload.id || payload._id || payload.userId;
   if (!id) throw invalidSession('Invalid token payload');
+
+  // Any scope this server does not know is refused everywhere.
+  if (payload.scope && !(payload.scope === ATTENDANCE_ONLY
+    && req?.method === 'POST' && ATTENDANCE_PATHS.includes(String(req.originalUrl).split('?')[0]))) {
+    throw new AppError('This login is only for attendance. Sign in with your password to use the MIS.', 403);
+  }
 
   await ensureFresh();
   const user = await Users.findById(id)

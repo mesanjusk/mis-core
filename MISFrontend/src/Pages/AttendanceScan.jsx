@@ -5,7 +5,7 @@ import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '
 import { ROUTES } from '../constants/routes';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
 import { fetchQrToday, markByQr } from '../services/attendanceService';
-import { setStoredToken } from '../utils/authStorage';
+import { isAttendanceOnly, setStoredToken } from '../utils/authStorage';
 import { forgetScan, rememberScan } from '../utils/attendanceScan';
 
 const LABELS = { In: 'Start day', 'Lunch Out': 'Go for lunch', 'Lunch In': 'Back from lunch', Out: 'End day' };
@@ -35,9 +35,9 @@ export default function AttendanceScan() {
   if (!signedIn && code) rememberScan(code);
 
   useEffect(() => {
-    if (!signedIn) return undefined;
+    if (!signedIn || !code) return undefined;
     let active = true;
-    if (code) rememberScan(code);
+    rememberScan(code);
     setError('');
     fetchQrToday(code)
       .then(({ data }) => { keepSignedIn(data); if (active) { setDay(data); forgetScan(); } })
@@ -83,7 +83,8 @@ export default function AttendanceScan() {
               {error}
             </Alert>
           )}
-          {!day && !error && <Box textAlign="center" py={3}><CircularProgress size={32} /></Box>}
+          {!code && <Alert severity="info">Scan the QR in the office to mark your attendance.</Alert>}
+          {code && !day && !error && <Box textAlign="center" py={3}><CircularProgress size={32} /></Box>}
 
           {day?.marks.map((entry) => (
             <Stack key={entry.Type} direction="row" justifyContent="space-between">
@@ -100,7 +101,7 @@ export default function AttendanceScan() {
           ))}
           {day && !day.next.length && <Typography textAlign="center" color="text.secondary">Your day is complete.</Typography>}
 
-          <Button component={Link} to={ROUTES.HOME} size="small">Open MIS</Button>
+          {!isAttendanceOnly() && <Button component={Link} to={ROUTES.HOME} size="small">Open MIS</Button>}
         </Stack>
       </Paper>
     </Box>

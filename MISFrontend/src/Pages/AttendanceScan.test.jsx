@@ -5,6 +5,7 @@ import axios from '../apiClient';
 import { AuthProvider } from '../context/AuthContext';
 import AttendanceScan from './AttendanceScan';
 import Login from './login';
+import { RequireAuth } from '../Components/routeGuards';
 
 vi.mock('../apiClient', () => ({ default: { get: vi.fn(), post: vi.fn() }, getApiBase: () => '' }));
 
@@ -15,7 +16,7 @@ const open = (path) => render(
     <AuthProvider><Routes>
       <Route path="/scan-attendance" element={<AttendanceScan />} />
       <Route path="/login" element={<Login />} />
-      <Route path="/home" element={<p>Home page</p>} />
+      <Route path="/home" element={<RequireAuth><p>Home page</p></RequireAuth>} />
     </Routes></AuthProvider>
   </MemoryRouter>
 );
@@ -47,4 +48,17 @@ it('shows why an old QR is refused', async () => {
   axios.post.mockRejectedValue({ response: { status: 400, data: { message: 'This QR is not valid any more.' } } });
   open('/scan-attendance?code=old');
   expect(await screen.findByText('This QR is not valid any more.')).toBeTruthy();
+});
+
+it('a login by link opens the attendance page only, until a password is used', async () => {
+  localStorage.setItem('mis_userName', 'Ramesh');
+  localStorage.setItem('mis_token', `h.${btoa(JSON.stringify({ scope: 'attendance' }))}.s`);
+  const home = open('/home');
+  expect(await screen.findByText(/Scan the QR in the office/)).toBeTruthy();
+  expect(screen.queryByText('Home page')).toBeNull();
+  expect(screen.queryByText('Open MIS')).toBeNull();
+  expect(axios.post).not.toHaveBeenCalled();
+  home.unmount();
+  open('/login');
+  expect(await screen.findByText('Sign In')).toBeTruthy();
 });

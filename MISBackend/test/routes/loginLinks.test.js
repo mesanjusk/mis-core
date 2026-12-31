@@ -29,7 +29,7 @@ const make = (token, ...users) => request(app).post('/api/users/login-links')
   .set('Authorization', `Bearer ${token}`).send({ userUuids: users.map((u) => u.User_uuid) });
 const open = (token) => request(app).post('/api/users/login-link').send({ token });
 
-test('a link signs its own person in, once', async () => {
+test('a link signs its own person in for attendance only, once', async () => {
   const boss = await person('Boss', 'Admin User');
   const ramesh = await person('Ramesh');
   const suresh = await person('Suresh');
@@ -42,8 +42,22 @@ test('a link signs its own person in, once', async () => {
   const { body } = answers.find((r) => r.status === 200);
   expect(body).toMatchObject({ userName: 'Ramesh', groupName: 'Office User' });
 
-  const me = await request(app).get(`/api/users/${ramesh.user._id}`).set('Authorization', `Bearer ${body.token}`);
-  expect(me.body.result.User_name).toBe('Ramesh');
+  const code = await newCode();
+  const as = (method, path) => request(app)[method](path).set('Authorization', `Bearer ${body.token}`);
+  expect((await as('post', '/api/attendance/qr/today').send({ code })).body.name).toBe('Ramesh');
+  expect((await as('post', '/api/attendance/qr/mark').send({ code, type: 'In' })).body.marks).toHaveLength(1);
+  expect((await as('get', `/api/users/${ramesh.user._id}`)).status).toBe(403);
+  expect((await as('get', '/api/attendance/GetAttendanceList')).status).toBe(403);
+  expect((await as('post', '/api/attendance/addAttendance').send({})).status).toBe(403);
+});
+
+test('a link of the admin gives no admin rights', async () => {
+  const boss = await person('Boss', 'Admin User');
+  const { token } = (await make(boss.token, boss.user)).body.links[0];
+  const { body } = await open(token);
+  expect((await make(body.token, boss.user)).status).toBe(403);
+  const qr = await request(app).get('/api/attendance/qr/code').set('Authorization', `Bearer ${body.token}`);
+  expect(qr.status).toBe(403);
 });
 
 test('the link itself is never stored or shown', async () => {
@@ -96,4 +110,8 @@ test('a scan renews a login older than a day, and only then', async () => {
   const renewed = (await scan(older)).body.token;
   expect(jwt.decode(renewed).exp).toBeGreaterThan(Date.now() / 1000 + 29 * 24 * 60 * 60);
   expect((await scan(renewed)).status).toBe(200);
+  expect(jwt.decode(renewed).scope).toBeUndefined();
+
+  const limited = jwt.sign({ id: String(user._id), sv: 0, iat, scope: 'attendance' }, process.env.ACCESS_TOKEN_SECRET);
+  expect(jwt.decode((await scan(limited)).body.token).scope).toBe('attendance');
 });

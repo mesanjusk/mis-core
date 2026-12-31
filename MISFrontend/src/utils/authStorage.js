@@ -76,6 +76,19 @@ export function setStoredToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
+/**
+ * True when this browser was signed in by a one-time link, which may only mark
+ * attendance. The server enforces it; this only picks the right screen.
+ */
+export function isAttendanceOnly() {
+  try {
+    const body = getStoredToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(body)).scope === "attendance";
+  } catch {
+    return false;
+  }
+}
+
 export function clearStoredToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
