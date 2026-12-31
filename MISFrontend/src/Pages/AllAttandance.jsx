@@ -140,7 +140,7 @@ function SourceBadge({ source }) {
     <Chip
       size="small"
       icon={isWhatsApp ? <WhatsAppIcon sx={{ fontSize: "13px !important" }} /> : undefined}
-      label={isWhatsApp ? "WhatsApp" : "Dashboard"}
+      label={source || "Dashboard"}
       color={isWhatsApp ? "success" : "default"}
       variant="outlined"
       sx={{ height: 20, fontSize: 10.5, fontWeight: 700 }}
