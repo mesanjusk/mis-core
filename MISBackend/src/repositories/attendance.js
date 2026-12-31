@@ -19,7 +19,7 @@ const AttendanceSchema = new mongoose.Schema({
     // proves there is no duplicate group, so no record is deleted or merged.
     Business_day: { type: String, default: undefined },
     Status: { type: String, required: true },
-    source: { type: String, enum: ['dashboard', 'whatsapp'], default: 'dashboard' },
+    source: { type: String, enum: ['dashboard', 'whatsapp', 'qr'], default: 'dashboard' },
     User: [userSchema]
 });
 

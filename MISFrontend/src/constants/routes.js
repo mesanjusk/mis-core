@@ -10,6 +10,9 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
 
   ATTENDANCE_REPORT: '/attendance/report',
+  ATTENDANCE_QR: '/admin/attendance-qr',
+  // Printed inside the office QR: changing it breaks the printed copy.
+  ATTENDANCE_SCAN: '/scan-attendance',
 
   TASKS_NEW: '/tasks/new',
 

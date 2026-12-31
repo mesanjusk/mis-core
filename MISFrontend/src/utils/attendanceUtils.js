@@ -40,13 +40,13 @@ export const processAttendanceDataRange = (records, userLookup, startISO, endISO
     const recordSource = recordSourceUpper || recordSourceLower || "";
     if (!grouped.has(key)) grouped.set(key, { DateISO: dateISO, Date: formatDateDMY(dateISO), User_uuid: user.uuid || employeeUuid, User_name: name, User_group: user.group || "", Amount: Number(user.amount || 0), AccountID: user.accountId || "", In: "N/A", Break: "N/A", Start: "N/A", Out: "N/A", TotalHours: "0.00", Late: false, HalfDay: false, Source: (recordSource || "").trim() || "" });
     const ref = grouped.get(key);
-    const normalizeSource = (value) => { const s = (value || "").toLowerCase(); if (s.includes("whatsapp") || s.includes("wa")) return "WhatsApp"; if (s.includes("dashboard")) return "Dashboard"; return ""; };
+    const normalizeSource = (value) => { const s = (value || "").toLowerCase(); if (s.includes("whatsapp") || s.includes("wa")) return "WhatsApp"; if (s === "qr") return "QR"; if (s.includes("dashboard")) return "Dashboard"; return ""; };
     const entryWithSource = (User || []).find((u) => normalizeSource(u?.Source || u?.source)); const resolvedSource = normalizeSource(entryWithSource?.Source || entryWithSource?.source || recordSource || ref.Source); if (resolvedSource) ref.Source = resolvedSource;
     (User || []).forEach((u) => {
       const value = u.Time?.trim() || "N/A";
       if (u.Type === "In") { const current = timeValue(ref.In), candidate = timeValue(value); if (current === null || (candidate !== null && candidate < current)) ref.In = value; }
-      if (u.Type === "Break" && ref.Break === "N/A") ref.Break = value;
-      if (u.Type === "Start") ref.Start = value;
+      if ((u.Type === "Break" || u.Type === "Lunch Out") && ref.Break === "N/A") ref.Break = value;
+      if (u.Type === "Start" || u.Type === "Lunch In") ref.Start = value;
       if (u.Type === "Out") { const current = timeValue(ref.Out), candidate = timeValue(value); if (current === null || (candidate !== null && candidate > current)) ref.Out = value; }
     });
   });

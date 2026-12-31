@@ -12,6 +12,8 @@ const logger = require('../utils/logger');
 const { tierFor } = require('../utils/roleHierarchy');
 const { businessDateString } = require('../utils/businessDay');
 const { requireAuth, requireInternalKey } = require('../middleware/auth');
+const { requireAdminOrOwner } = require('../middleware/authorize');
+const attendanceQr = require('../services/attendanceQrService');
 // Pino expects structured fields before the message. Passing err.message as
 // an extra positional argument hid the provider's actual failure reason in
 // production, even though an attendance message could later succeed.
@@ -105,6 +107,26 @@ const buildPendingTaskMessage = ({ user, assignments }) => {
   return `Hello ${user?.User_name || "Team"}, here are your pending assigned tasks:\n${allLines.join("\n")}`;
 };
 
+/** After "In": the person's pending work, also sent to them on WhatsApp. */
+const afterMark = async (user, type) => {
+  if (type !== 'In') return { orders: [], usertasks: [], combined: [] };
+  const assignments = await buildCombinedAssignments(user);
+  if (user?.Mobile_number) {
+    try {
+      await sendWhatsAppText({
+        to: normalizeWhatsAppNumber(user.Mobile_number),
+        body: buildPendingTaskMessage({ user, assignments }),
+        source: 'ATTENDANCE',
+        activity: 'ATTENDANCE',
+        contactName: user.User_name || '',
+      });
+    } catch (err) {
+      logAttendanceWhatsAppFailure(err);
+    }
+  }
+  return assignments;
+};
+
 // Add attendance — accepts both a JWT (dashboard) and an internal key
 // (hardware clock-in device / kiosk).
 //
@@ -194,22 +216,7 @@ router.post('/addAttendance', (req, res, next) => {
       todayAttendance.Status = Type === 'Out' ? 'Completed' : todayAttendance.Status;
       await todayAttendance.save();
 
-      const assignmentSnapshot =
-        Type === 'In' ? await buildCombinedAssignments(user) : { orders: [], usertasks: [], combined: [] };
-
-      if (Type === 'In' && user?.Mobile_number) {
-        try {
-          await sendWhatsAppText({
-            to: normalizeWhatsAppNumber(user.Mobile_number),
-            body: buildPendingTaskMessage({ user, assignments: assignmentSnapshot }),
-            source: 'ATTENDANCE',
-            activity: 'ATTENDANCE',
-            contactName: user.User_name || '',
-          });
-        } catch (err) {
-          logAttendanceWhatsAppFailure(err);
-        }
-      }
+      const assignmentSnapshot = await afterMark(user, Type);
 
       return res.json({
         success: true,
@@ -227,22 +234,7 @@ router.post('/addAttendance', (req, res, next) => {
       createdAt: new Date(),
     });
 
-    const assignmentSnapshot =
-      Type === 'In' ? await buildCombinedAssignments(user) : { orders: [], usertasks: [], combined: [] };
-
-    if (Type === 'In' && user?.Mobile_number) {
-      try {
-        await sendWhatsAppText({
-            to: normalizeWhatsAppNumber(user.Mobile_number),
-            body: buildPendingTaskMessage({ user, assignments: assignmentSnapshot }),
-            source: 'ATTENDANCE',
-            activity: 'ATTENDANCE',
-            contactName: user.User_name || '',
-          });
-      } catch (err) {
-        logAttendanceWhatsAppFailure(err);
-      }
-    }
+    const assignmentSnapshot = await afterMark(user, Type);
 
     res.json({
       success: true,
@@ -258,6 +250,45 @@ router.post('/addAttendance', (req, res, next) => {
 
 // All remaining attendance routes require JWT
 router.use(requireAuth);
+
+// ---------- The QR printed in the office ----------
+const qrFailed = (res, error) => {
+  if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+  logger.error({ err: error.message }, 'QR attendance failed');
+  return res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' });
+};
+
+router.get('/qr/code', requireAdminOrOwner, async (_req, res) => {
+  try {
+    res.json({ success: true, code: await attendanceQr.readCode() });
+  } catch (error) { qrFailed(res, error); }
+});
+
+router.post('/qr/code', requireAdminOrOwner, async (_req, res) => {
+  try {
+    res.json({ success: true, code: await attendanceQr.newCode() });
+  } catch (error) { qrFailed(res, error); }
+});
+
+// Both act only for the signed-in person; no name is taken from the request.
+router.post('/qr/today', async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).lean();
+    const result = await attendanceQr.today({ code: req.body?.code, employeeUuid: user.User_uuid });
+    res.json({ success: true, name: user.User_name, ...result });
+  } catch (error) { qrFailed(res, error); }
+});
+
+router.post('/qr/mark', async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).lean();
+    const { code, type } = req.body || {};
+    const result = await attendanceQr.mark({ code, type, employeeUuid: user.User_uuid });
+    res.json({ success: true, name: user.User_name, ...result });
+    // The mark is saved and answered; the WhatsApp message must not hold up the phone.
+    afterMark(user, type).catch(logAttendanceWhatsAppFailure);
+  } catch (error) { qrFailed(res, error); }
+});
 
 router.get("/GetAttendanceList", async (req, res) => {
   try {

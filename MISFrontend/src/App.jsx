@@ -44,6 +44,8 @@ const Login = lazy(() => import('./Pages/login'));
 const Dashboard = lazy(() => import('./Pages/home'));
 const MobileWorkflow = lazy(() => import('./Components/dashboard/WorkflowWidget'));
 const AttendanceReport = lazy(() => import('./Pages/AttendanceReport'));
+const AttendanceQr = lazy(() => import('./Pages/AttendanceQr'));
+const AttendanceScan = lazy(() => import('./Pages/AttendanceScan'));
 const AddUsertask = lazy(() => import('./Pages/addUsertask'));
 const AddCustomer = lazy(() => import('./Pages/addCustomer'));
 const AddUser = lazy(() => import('./Pages/addUser'));
@@ -140,6 +142,7 @@ export default function App() {
           <Route path={ROUTES.REGISTER} element={<Navigate to={ROUTES.LOGIN} replace />} />
           <Route path={ROUTES.UPI_COLLECT_PUBLIC} element={withSuspense(<UpiCollectPublic />)} />
           <Route path={ROUTES.PUBLIC_INVOICE} element={withSuspense(<PublicInvoice />)} />
+          <Route path={ROUTES.ATTENDANCE_SCAN} element={withSuspense(<AttendanceScan />)} />
           <Route path={ROUTES.WORKFLOW_APP} element={<RequireAuth>{withSuspense(<MobileWorkflow standalone />)}</RequireAuth>} />
 
           <Route element={<RequireAuth><ErrorBoundary><Layout /></ErrorBoundary></RequireAuth>}>
@@ -147,6 +150,7 @@ export default function App() {
             <Route path={ROUTES.DASHBOARD} element={<Navigate to={ROUTES.HOME} replace />} />
 
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
+            <Route path={ROUTES.ATTENDANCE_QR} element={adminOnly(<AttendanceQr />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly([...new Set([...OFFICE_ROLES, ...ACCOUNT_ROLES])], <AddCustomer />)} />
             <Route path={ROUTES.ADD_USER} element={adminOnly(<AddUser />)} />

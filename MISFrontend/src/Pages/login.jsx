@@ -21,12 +21,15 @@ import { toast } from '../Components';
 import { useAuth } from '../context/AuthContext';
 import { getStoredToken, setStoredToken } from '../utils/authStorage';
 import { ROUTES } from '../constants/routes';
+import { pendingScan } from '../utils/attendanceScan';
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
   const workflowRequested = location.state?.from === ROUTES.WORKFLOW_APP;
   const inWorkflowApp = workflowRequested && navigator.userAgent.endsWith(' SKWorkflow/2.0');
+  // Scanned the office QR while signed out: go straight back to it.
+  const [scanPath] = useState(pendingScan);
   const [User_name, setUser_Name] = useState('');
   const [Password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -37,6 +40,12 @@ export default function Login() {
   const hasStoredSession = Boolean(userName && getStoredToken());
 
   const ensureMandatoryGoogleDrive = useCallback(async (userGroupValue) => {
+    // Marking attendance needs no Google Drive.
+    if (scanPath) {
+      navigate(scanPath, { replace: true });
+      return true;
+    }
+
     let target = ROUTES.HOME;
     if (userGroupValue === 'Vendor') target = ROUTES.VENDORS;
     else if (workflowRequested) target = ROUTES.WORKFLOW_APP;
@@ -82,7 +91,7 @@ export default function Login() {
       setErrorText(error?.response?.data?.message || 'Google Drive is mandatory and its connection could not be verified. Please try again.');
       return false;
     }
-  }, [navigate, workflowRequested, inWorkflowApp, awaitingDrive]);
+  }, [navigate, scanPath, workflowRequested, inWorkflowApp, awaitingDrive]);
 
   useEffect(() => {
     if (!hasStoredSession || googleCheckStarted) return;
@@ -113,7 +122,7 @@ export default function Login() {
         mobileNumber: data.userMobile || data.userMob || '',
         permissions: data.permissions || {},
       });
-      toast.success('Login successful. Verifying Google Drive...');
+      toast.success(scanPath ? 'Login successful.' : 'Login successful. Verifying Google Drive...');
       await ensureMandatoryGoogleDrive(data.userGroup);
     } catch (error) {
       console.error('Login error:', error);
@@ -196,7 +205,7 @@ export default function Login() {
                 Welcome back
               </Typography>
               <Typography variant="body2" color="text.secondary">
-                {workflowRequested ? 'Sign in with your MIS account' : 'Sign in to access your dashboard'}
+                {workflowRequested ? 'Sign in with your MIS account' : scanPath ? 'Sign in once to mark your attendance' : 'Sign in to access your dashboard'}
               </Typography>
             </Box>
 

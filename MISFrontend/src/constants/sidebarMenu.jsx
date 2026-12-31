@@ -47,6 +47,7 @@ export const SIDEBAR_GROUPS = [
     label: 'Attendance Report',
     items: [
       { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Attendance QR', path: ROUTES.ATTENDANCE_QR, icon: <QrCodeScannerRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
     ],
@@ -164,7 +165,7 @@ export const PRIMARY_NAV = [
   {
     label: 'Admin',
     section: 'admin',
-    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
+    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.ATTENDANCE_QR, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
   },
 ];
 
