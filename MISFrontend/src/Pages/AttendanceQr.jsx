@@ -51,7 +51,7 @@ export default function AttendanceQr() {
         <Paper variant="outlined">
           <Box ref={poster} sx={{ p: 5, textAlign: 'center', bgcolor: '#fff', color: '#000' }}>
             <Typography sx={{ fontSize: 34, fontWeight: 900, mb: 3 }}>Mark your attendance</Typography>
-            <QRCode value={`${window.location.origin}${scanPathFor(code)}`} size={320} style={{ width: '100%', maxWidth: 320, height: 'auto' }} />
+            <QRCode value={`${window.location.origin}${scanPathFor(code)}`} size={320} style={{ display: 'block', margin: '0 auto', width: '100%', maxWidth: 320, height: 'auto' }} />
             <Typography sx={{ fontSize: 18, mt: 3 }}>Scan with your phone camera</Typography>
           </Box>
         </Paper>
