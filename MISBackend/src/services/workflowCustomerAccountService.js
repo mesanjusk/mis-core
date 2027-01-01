@@ -8,6 +8,7 @@ const logger = require('../utils/logger');
 const mongoose = require('mongoose');
 const Counter = require('../repositories/counter');
 const { v5: uuidv5 } = require('uuid');
+const { isOfficeFile } = require('./designFiles/board');
 const DesignIntake = require('./designIntakeService');
 const DESIGN_STAGE = { 1: 'new_design', 2: 'old_design', 3: 'hold', 4: 'ready_to_print', 7: 'approval' };
 const draftUuid = fileId => uuidv5('mis-design-customer:' + fileId, uuidv5.URL);
@@ -31,6 +32,7 @@ async function assignDraftCustomer({ fileId, customerUuid, actor }) {
   if (current.trashed || !current.parents?.[0] || !/\.cdr$/i.test(current.name) || /^\d+\.cdr$/i.test(current.name) || fileId === process.env.DRIVE_TEMPLATE_FILE_ID || /backup|\(copy\)| - copy|^~\$/i.test(current.name)) throw fail('Select an actual customer artwork CDR, not a template or backup.', 400);
   const folder = (await drive.files.get({ fileId: current.parents[0], fields: 'id,name,parents,trashed', supportsAllDrives: true })).data;
   const stage = folderStage(folder, process.env.DRIVE_DAILY_FOLDER_ID);
+  if (!stage && await isOfficeFile(drive, fileId)) throw fail('Choose the customer of this file in Admin > Google Drive sync.');
   if (!stage) throw fail('This file is not in an active Design Board folder. Refresh and retry.');
   const link = await Links.findOne({ driveFileId: fileId }).lean();
   if (link?.orderUuid) return changeCustomer({ orderId: link.orderUuid, fileId, customerUuid, actor });

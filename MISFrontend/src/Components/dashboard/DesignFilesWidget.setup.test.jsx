@@ -29,3 +29,8 @@ it('names the server setting where the folders come from it', async () => {
   open({ configured: false, ownFolders: false });
   expect(await screen.findByText('DRIVE_DAILY_FOLDER_ID')).toBeInTheDocument();
 });
+
+it('tells the admin when the files of 0 Today are not shown, and where to add the folder', async () => {
+  open({ configured: true, ownFolders: true, officeFolderMissing: true });
+  expect(await screen.findByRole('link', { name: 'Add the folder' })).toHaveAttribute('href', '/admin/drive-sync');
+});

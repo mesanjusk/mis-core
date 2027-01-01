@@ -278,7 +278,8 @@ describe("reading", () => {
 
   test("the number of queries does not grow with the groups", async () => {
     const mongoose = require("mongoose");
-    const count = async () => { let n = 0; mongoose.set("debug", () => { n += 1; }); await groups.tree(company); mongoose.set("debug", false); return n; };
+    // Indexes are made in the background after a model is first used; those are not queries of the tree.
+    const count = async () => { let n = 0; mongoose.set("debug", (_collection, method) => { if (method !== "createIndex") n += 1; }); await groups.tree(company); mongoose.set("debug", false); return n; };
     await meanings.ensureFresh();
     const few = await count();
     for (let i = 0; i < 15; i += 1) await add(`Group ${i}`, "2060");

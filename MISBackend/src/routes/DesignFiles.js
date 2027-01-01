@@ -43,6 +43,7 @@ const { getAuthorizedDriveClient } = require('../services/googleDriveOAuthServic
 const Orders = require('../repositories/order');
 const VendorMaster = require('../repositories/vendorMaster');
 const DesignFileLink = require('../repositories/DesignFileLink');
+const DriveWorkFile = require('../repositories/driveWorkFile');
 const DesignProofLog = require('../repositories/DesignProofLog');
 const Customers = require('../repositories/customer');
 const usertaskNumber = require('../services/usertaskNumberService');
@@ -57,7 +58,7 @@ const { normalizePhone } = require('../utils/phone');
 const { updateOrderStage } = require('../services/orderLifecycleService');
 const { customerGroupsFor } = require('../utils/listMeanings');
 const { ORDER_STAGES } = require('../constants/orderStages');
-const { isNewMis } = require('../utils/testMode');
+const { isNewMis, isTestMode } = require('../utils/testMode');
 const { AppSetting } = require('../repositories/appSetting');
 const logger = require('../utils/logger');
 const DesignIntake = require('../services/designIntakeService');
@@ -67,7 +68,7 @@ const WorkflowCustomer = require('../services/workflowCustomerAccountService');
 const { checkLinePrices, isPriceAdmin } = require('../services/linePriceCheck');
 const { normalizePriceChoice } = require('../utils/orderHelpers');
 const { stageLabel, stageColor, syncOrderStagesFromFolders } = require('../services/designFiles/stages');
-const { listFolderFiles, joinOrders } = require('../services/designFiles/board');
+const { boardFolders, isOfficeFile, listBoard, joinOrders } = require('../services/designFiles/board');
 const {
   folderStageNumber,
   extractOrderNumber,
@@ -168,31 +169,35 @@ router.post('/confirm-stage-shortcuts', canManageDesignFiles, async (req, res) =
 });
 
 // ─── GET /api/design-files/config-check ──────────────────────────────────────
-router.get('/config-check', (_req, res) => {
+router.get('/config-check', async (_req, res) => {
+  const folders = await boardFolders().catch(() => []);
   return res.json({
-    configured: !!process.env.DRIVE_DAILY_FOLDER_ID,
+    configured: folders.length > 0 || !!process.env.DRIVE_DAILY_FOLDER_ID,
     archiveConfigured: !!process.env.DRIVE_ARCHIVE_FOLDER_ID,
-    // The new MIS uses only the folders made in Test and go live, never the Render settings.
+    // The new MIS uses the folders made in Test and go live and those of Google Drive sync, never the Render settings.
     ownFolders: isNewMis(),
+    // Live, but the link of the office's 0 Today is not saved in Google Drive sync.
+    officeFolderMissing: isNewMis() && !isTestMode() && !folders.some((f) => f.office),
   });
 });
 
 // ─── GET /api/design-files/scan ──────────────────────────────────────────────
 router.get('/scan', async (_req, res) => {
   try {
-    const dailyFolderId = process.env.DRIVE_DAILY_FOLDER_ID;
-    if (!dailyFolderId) {
+    const folders = await boardFolders();
+    if (!folders.length) {
       return res.status(400).json({ success: false, message: 'DRIVE_DAILY_FOLDER_ID not configured' });
     }
 
     const drive = await getAuthorizedDriveClient();
 
-    const { numbered, files } = await listFolderFiles(drive, dailyFolderId);
+    const { numbered, files } = await listBoard(drive, folders);
     const enriched = await joinOrders(files);
 
     // 5c. Auto-sync order.stage to match wherever the file physically sits
     // in Drive (design-loop folders only — see syncOrderStagesFromFolders).
-    await syncOrderStagesFromFolders(enriched);
+    // Not for the office's own files: those follow Google Drive sync, where a file in 0 Today stays an enquiry.
+    await syncOrderStagesFromFolders(enriched.filter((f) => !f.officeFile));
 
     // 6. Build summary
     const summary = {
@@ -230,38 +235,17 @@ router.get('/scan', async (_req, res) => {
 // ─── GET /api/design-files/order/:orderUuid ──────────────────────────────────
 router.get('/order/:orderUuid', async (req, res) => {
   try {
-    const order = await Orders.findOne({ Order_uuid: req.params.orderUuid }, { Order_Number: 1 }).lean();
+    const order = await Orders.findOne({ Order_uuid: req.params.orderUuid }, { Order_uuid: 1, Order_Number: 1 }).lean();
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
-    const dailyFolderId = process.env.DRIVE_DAILY_FOLDER_ID;
-    if (!dailyFolderId) return res.json({ success: true, files: [] });
+    const folders = await boardFolders();
+    if (!folders.length) return res.json({ success: true, files: [] });
 
     const drive = await getAuthorizedDriveClient();
-    const allFolders = await listChildren(drive, dailyFolderId, 'application/vnd.google-apps.folder');
-    const numbered = allFolders
-      .map((f) => ({ ...f, stageNumber: folderStageNumber(f.name) }))
-      .filter((f) => f.stageNumber !== null);
-
-    const matches = [];
-    await Promise.all(
-      numbered.map(async (folder) => {
-        const files = await listChildren(drive, folder.id);
-        files.forEach((file) => {
-          if (extractOrderNumber(file.name) === order.Order_Number) {
-            matches.push({
-              fileId: file.id,
-              fileName: file.name,
-              modifiedTime: file.modifiedTime,
-              createdTime: file.createdTime,
-              stageNumber: folder.stageNumber,
-              stageLabel: stageLabel(folder.stageNumber),
-              stageColor: stageColor(folder.stageNumber),
-              folderName: folder.name,
-            });
-          }
-        });
-      })
-    );
+    const { files } = await listBoard(drive, folders);
+    const matches = (await joinOrders(files))
+      .filter((f) => f.orderUuid === order.Order_uuid)
+      .map(({ fileId, fileName, modifiedTime, createdTime, stageNumber, stageLabel: label, stageColor: color, folderName }) => ({ fileId, fileName, modifiedTime, createdTime, stageNumber, stageLabel: label, stageColor: color, folderName }));
 
     matches.sort((a, b) => a.stageNumber - b.stageNumber);
     return res.json({ success: true, orderNumber: order.Order_Number, files: matches });
@@ -361,7 +345,13 @@ router.post('/link-order', canManageDesignFiles, async (req, res) => {
           const meta = metaMap[fileId] || {};
           const currentName = meta.fileName || '';
 
-          if (alreadyPrefixedWithOrder(currentName, order.Order_Number)) {
+          if (await isOfficeFile(drive, fileId)) {
+            // The sync keeps this link and puts the number in front of the name.
+            await DriveWorkFile.updateOne({ driveFileId: fileId }, { $set: { orderUuid: order.Order_uuid } }, { upsert: true });
+            renameResults[fileId] = { status: 'skipped' };
+            continue;
+          }
+          if (!order.Order_Number || alreadyPrefixedWithOrder(currentName, order.Order_Number)) {
             renameResults[fileId] = { status: 'skipped' };
             continue;
           }
@@ -467,7 +457,7 @@ router.post('/create-file', canManageDesignFiles, async (req, res) => {
     const templateFileId = process.env.DRIVE_TEMPLATE_FILE_ID;
     if (!templateFileId) return res.status(400).json({ success: false, message: 'DRIVE_TEMPLATE_FILE_ID not configured' });
 
-    const dailyFolderId = process.env.DRIVE_DAILY_FOLDER_ID;
+    const dailyFolderId = (await boardFolders())[0]?.id;
     if (!dailyFolderId) return res.status(400).json({ success: false, message: 'DRIVE_DAILY_FOLDER_ID not configured' });
 
     let drive;
@@ -563,7 +553,7 @@ router.post('/assign', canManageDesignFiles, async (req, res) => {
       const drive = await getAuthorizedDriveClient();
       const current = fileName || '';
       const alreadyTagged = new RegExp(`\\[${party.Customer_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\]`, 'i').test(current);
-      if (current && !alreadyTagged) {
+      if (current && !alreadyTagged && !await isOfficeFile(drive, fileId)) {
         const dot = current.lastIndexOf('.');
         const base = dot !== -1 ? current.slice(0, dot) : current;
         const ext = dot !== -1 ? current.slice(dot) : '';
