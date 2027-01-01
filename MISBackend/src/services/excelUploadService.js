@@ -13,6 +13,11 @@ const Itemgroup = require('../repositories/itemgroup');
 const RateCard = require('../repositories/rateCard');
 const Transaction = require('../repositories/transaction');
 const { OPENING_BALANCE_SOURCE, postCustomerOpeningBalance } = require('./customerOpeningBalanceService');
+const { nameKey } = require('../constants/ledgerGroups');
+const meanings = require('../utils/listMeanings');
+const { knownCompany } = require('./companyContextService');
+const { loadHierarchy } = require('./ledgerGroupHierarchy');
+const { KINDS, kindOf, ownGroup } = require('./ledgerService');
 const { readOrders, saveOrder } = require('./orderUploadService');
 const { WEDDING_CARD_NAME } = require('../utils/weddingCardItems');
 const logger = require('../utils/logger');
@@ -74,8 +79,34 @@ async function groupsFor(Model, extra = '') {
   };
 }
 
+/**
+ * The customer group and the ledger group of a row. Most files name only the ledger
+ * group (Sundry Debtors); one typed under Customer Group by mistake counts too.
+ */
+function ledgerReader(tree, groups) {
+  return async (row) => {
+    const typed = text(row.group), known = groups.get(typed);
+    const named = (value) => tree.rows.filter((g) => nameKey(g.group_name) === nameKey(value));
+    const wanted = text(row.ledger) || (typed && !known && named(typed).length ? typed : '');
+    if (!wanted) return typed ? { group: groups.name(typed), ledger: '' } : { message: 'Ledger group is empty.' };
+    const found = named(wanted);
+    if (found.length !== 1) return { message: found.length ? `There are ${found.length} ledger groups named ${wanted}. Rename one first.` : `There is no ledger group named ${wanted}. Check the spelling.` };
+    const kind = kindOf(tree, found[0].group_uuid);
+    try {
+      const group = text(row.ledger) && typed ? typed : meanings.customerGroupName(KINDS[kind]?.purpose || 'regular');
+      const ledger = await ownGroup(tree, found[0].group_uuid, group);
+      return { group: groups.name(group), ledger, vendor: kind === 'supplier', shown: found[0].group_name };
+    } catch (error) {
+      if (!error.isOperational) throw error;
+      return { message: error.message };
+    }
+  };
+}
+
 async function readCustomers(rows, groups) {
   if (!rows.length) return [];
+  await meanings.ensureFresh();
+  const ledgerOf = ledgerReader(await loadHierarchy(await knownCompany()), groups);
   const [existing, balances] = await Promise.all([
     Customers.find({}).select('Customer_uuid Customer_name Mobile_number Opening_balance').lean(),
     Transaction.distinct('Journal_entry.Account_id', { Source: OPENING_BALANCE_SOURCE }),
@@ -84,7 +115,7 @@ async function readCustomers(rows, groups) {
   const mobiles = new Map(existing.filter((c) => c.Mobile_number).map((c) => [mobileOf(c.Mobile_number) || c.Mobile_number, c.Customer_name]));
   const posted = new Set(balances);
   const seen = new Set();
-  return rows.map((row) => {
+  const read = async (row) => {
     const name = text(row.name);
     const error = (message) => ({ report: report(row, name, 'error', message) });
     if (!name) return error('Name is empty.');
@@ -103,22 +134,26 @@ async function readCustomers(rows, groups) {
       }
       return { report: report(row, name, 'new', 'Already in the MIS; the opening balance will be added.'), old, amount, side };
     }
-    if (!text(row.group)) return error('Customer group is empty.');
     const mobile = mobileOf(row.mobile);
     if (mobile === null) return error('Mobile number must have 10 digits.');
     if (mobile && mobiles.has(mobile)) return error(`This mobile number is already used for ${mobiles.get(mobile)}.`);
-    const roles = ROLES[keyOf(row.type)];
-    if (!roles) return error('Type must be Customer, Vendor or Both.');
+    if (!ROLES[keyOf(row.type)]) return error('Type must be Customer, Vendor or Both.');
+    const { group, ledger, vendor, shown, message } = await ledgerOf(row);
+    if (message) return error(message);
+    const roles = !text(row.type) && vendor ? ROLES.vendor : ROLES[keyOf(row.type)];
     if (mobile) mobiles.set(mobile, name);
     return {
-      report: report(row, name, 'new'), amount, side,
+      report: report(row, name, 'new', shown ? `Under ${shown}` : ''), amount, side,
       doc: {
         Customer_uuid: uuid(), Customer_name: name, ...(mobile ? { Mobile_number: mobile } : {}), Email: text(row.email),
-        Customer_group: groups.name(row.group), PartyRoles: roles,
+        Customer_group: group, Ledger_group_uuid: ledger, PartyRoles: roles,
         Opening_balance: amount, Opening_balance_type: side || 'debit',
       },
     };
-  });
+  };
+  const out = [];
+  for (const row of rows) out.push(await read(row));
+  return out;
 }
 
 async function saveCustomer(entry, { openingDate, createdBy }) {
