@@ -1,6 +1,6 @@
 import * as XLSX from 'xlsx';
 
-// The three sheets of the upload file. The server checks every value
+// The sheets of the upload file. The server checks every value
 // (excelUploadService.js); this only finds the columns and the rows.
 export const SHEETS = {
   customers: {
@@ -14,6 +14,10 @@ export const SHEETS = {
     title: 'Items',
     columns: [['name', 'Item Name'], ['group', 'Item Group'], ['unit', 'Unit'], ['type', 'Type'], ['description', 'Description']],
   },
+  orders: {
+    title: 'Orders',
+    columns: [['type', 'Type'], ['number', 'No'], ['name', 'Customer Name'], ['mobile', 'Mobile'], ['details', 'Details']],
+  },
   prices: {
     title: 'Prices',
     columns: [
@@ -25,7 +29,7 @@ export const SHEETS = {
 
 const HELP = [
   ['How to fill this file'],
-  ['Fill the Customers, Items and Prices sheets. Do not change the first row of a sheet. A sheet may stay empty.'],
+  ['Fill the Customers, Items, Orders and Prices sheets. Do not change the first row of a sheet. A sheet may stay empty.'],
   ['Names already in the MIS are skipped, so you can upload the same file again.'],
   [],
   ['Customers', 'Name', 'Mobile', 'Customer Group', 'Type', 'Email', 'Opening Balance', 'Dr or Cr'],
@@ -40,6 +44,12 @@ const HELP = [
   ['Example', 'Visiting Card', 'Cards', 'Nos', 'Finished', ''],
   ['Example', 'Flex Banner', 'Banners', 'Sq Ft', 'Finished', ''],
   ['', 'Type: Finished, Service, Raw Material or Consumable. Empty means the usual type of the group.'],
+  [],
+  ['Orders', 'Type', 'No', 'Customer Name', 'Mobile', 'Details'],
+  ['Example', 'Order', 1, 'Asha Traders', '9800000001', 'Visiting Card'],
+  ['Example', 'Enquiry', 1, 'City School', '', 'ID Card'],
+  ['', 'Type: Order or Enquiry. Empty No means the next number.'],
+  ['', 'A customer who is not in the MIS yet is added. Two mobile numbers: put a comma between them.'],
   [],
   ['Prices', 'Item Name', 'Priced By', 'Rate', 'From Qty', 'To Qty', 'Fixed Price', 'Minimum Sq Ft', 'GST %'],
   ['Example', 'Mug', 'Piece', 150, '', '', '', '', 18],
@@ -67,7 +77,7 @@ export const downloadTemplate = () => XLSX.writeFile(buildTemplate(), 'MIS_uploa
 
 const plain = (value) => String(value ?? '').toLowerCase().replace(/[^a-z0-9%]/g, '');
 
-/** { customers, items, prices, problems } from the bytes of an Excel file. */
+/** { customers, items, orders, prices, problems } from the bytes of an Excel file. */
 export function readWorkbook(bytes) {
   const book = XLSX.read(bytes, { type: 'array' });
   const out = { problems: [] };
@@ -92,24 +102,26 @@ export function readWorkbook(bytes) {
       ['row', row], ...columns.map(([field, label]) => [field, cells[head.indexOf(plain(label))] ?? '']),
     ]));
   }
-  if (!found) out.problems.push('This file has no Customers, Items or Prices sheet. Use the sample file.');
-  else if (!out.problems.length && !out.customers.length && !out.items.length && !out.prices.length) out.problems.push('The sheets are empty.');
+  if (!found) out.problems.push('This file has no Customers, Items, Orders or Prices sheet. Use the sample file.');
+  else if (!out.problems.length && Object.keys(SHEETS).every((key) => !out[key].length)) out.problems.push('The sheets are empty.');
   return out;
 }
 
 const PART = 50;
+// Each order also gets its jobs and its design file.
+const ORDER_PART = 3;
 
 /**
  * The rows that passed the check, in parts small enough for one request:
- * customers, then items, then prices. All price rows of an item stay together.
+ * customers, then items, orders and prices. All price rows of an item stay together.
  */
 export function savingParts(file, checked) {
-  const good = (key) => new Set(checked[key].filter((r) => r.status === 'new').map((r) => r.row));
+  const good = (key) => new Set((checked[key] || []).filter((r) => r.status === 'new').map((r) => r.row));
   const parts = [];
-  for (const key of ['customers', 'items']) {
+  for (const [key, size] of [['customers', PART], ['items', PART], ['orders', ORDER_PART]]) {
     const wanted = good(key);
-    const rows = file[key].filter((r) => wanted.has(r.row));
-    for (let i = 0; i < rows.length; i += PART) parts.push({ [key]: rows.slice(i, i + PART) });
+    const rows = (file[key] || []).filter((r) => wanted.has(r.row));
+    for (let i = 0; i < rows.length; i += size) parts.push({ [key]: rows.slice(i, i + size) });
   }
   const nameOf = (row) => String(row.name).trim().replace(/\s+/g, ' ').toLowerCase();
   const wanted = good('prices');

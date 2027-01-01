@@ -15,8 +15,16 @@ async function nextOf(counterId, field) {
   return Number(counter?.seq || 1);
 }
 
-const nextOrderNumber = () => nextOf("order_number", "Order_Number");
-const nextEnquiryNumber = () => nextOf("enquiry_number", "Enquiry_Number");
+/** `wanted`: a number given by staff (Excel upload). The series then goes on after it. */
+async function take(counterId, field, wanted) {
+  if (!wanted) return nextOf(counterId, field);
+  const last = await Orders.findOne({ [field]: { $gt: 0 } }, { [field]: 1 }).sort({ [field]: -1 }).lean();
+  await Counter.updateOne({ _id: counterId }, { $max: { seq: Math.max(Number(last?.[field] || 0), wanted) } }, { upsert: true });
+  return wanted;
+}
+
+const nextOrderNumber = (wanted = 0) => take("order_number", "Order_Number", wanted);
+const nextEnquiryNumber = (wanted = 0) => take("enquiry_number", "Enquiry_Number", wanted);
 
 /**
  * Turns an enquiry into an order: gives it the next order number and today as
