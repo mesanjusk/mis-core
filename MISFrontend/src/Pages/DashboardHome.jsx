@@ -67,7 +67,7 @@ export default function DashboardHome({ active = true, onTeam, onHome = false, a
   useReloadOnChange(() => { if (root.current?.offsetParent) load(); }, active);
   // Coming back to the tab shows the latest figures.
   useEffect(() => { if (active) load(); }, [active, load]);
-  useEffect(() => { fetchUsers().then((res) => setTeam((res?.data?.result || []).filter((u) => u.User_name))).catch(() => {}); }, []);
+  useEffect(() => { fetchUsers().then((res) => setTeam((res?.data?.result || []).filter((u) => u.User_name && !u.Office_pc))).catch(() => {}); }, []);
 
   // The popup is drawn over every page, so it closes before the page changes.
   useEffect(() => {

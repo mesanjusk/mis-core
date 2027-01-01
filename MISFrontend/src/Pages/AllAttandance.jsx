@@ -36,6 +36,7 @@ import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import toast from "react-hot-toast";
 import axios from "../apiClient";
 import { isSuperAdminRole } from "../constants/roles";
+import Popup from "../Components/Popup";
 import DeliveryDateSidebar from "../Components/reports/DeliveryDateSidebar";
 import {
   fetchUserNames,
@@ -187,6 +188,7 @@ export default function AllAttandance() {
   const [ledgerLoading, setLedgerLoading] = useState(false);
   const [ledgerError, setLedgerError] = useState("");
   const [mapDialogOpen, setMapDialogOpen] = useState(false);
+  const [workOf, setWorkOf] = useState(null);
   const [mapTarget, setMapTarget] = useState(null);
   const [mapAccountId, setMapAccountId] = useState("");
   const [mappingAccount, setMappingAccount] = useState(false);
@@ -887,6 +889,12 @@ export default function AllAttandance() {
                           <Stack direction="row" spacing={0.5} alignItems="center" flexWrap="wrap">
                             {row.User_group && <Typography variant="caption" color="text.secondary">{row.User_group}</Typography>}
                             <SourceBadge source={row.Source} />
+                            {row.Work && (
+                              <Chip size="small" variant="outlined" onClick={() => setWorkOf(row)}
+                                color={row.Work.every((w) => w.Done) ? "success" : "warning"}
+                                label={`${row.Work.filter((w) => w.Done).length} of ${row.Work.length} tasks done`}
+                                sx={{ height: 20, fontSize: 10.5 }} />
+                            )}
                           </Stack>
                           {row.AccountID ? (
                             <Tooltip title={row.AccountID}>
@@ -1044,6 +1052,15 @@ export default function AllAttandance() {
           </Paper>
         </Stack>
       </Box>
+
+      <Popup open={Boolean(workOf)} title={workOf?.User_name || ""} subtitle={workOf ? `Work on ${fmtDate(workOf.DateISO)}` : ""} onClose={() => setWorkOf(null)}>
+        {[...(workOf?.Work || [])].sort((a, b) => Number(a.Done) - Number(b.Done)).map((w) => (
+          <Stack key={w.Ref} direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ p: 1, borderBottom: "1px solid", borderColor: "divider" }}>
+            <Typography variant="body2" fontWeight={700}>{w.Title}</Typography>
+            <Chip size="small" color={w.Done ? "success" : "warning"} label={w.Done ? "Complete" : w.Reason} />
+          </Stack>
+        ))}
+      </Popup>
 
       <Dialog open={mapDialogOpen} onClose={closeMapDialog} fullWidth maxWidth="sm">
         <DialogTitle>Map Ledger Account</DialogTitle>

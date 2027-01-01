@@ -20,6 +20,7 @@ export default function PendingOrders({ tasks, onOpen, showPerson = false }) {
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', gap: 0.5, flexShrink: 0 }}>
+            {task.doneBy && <Chip size="small" color="success" label={`${task.doneBy} finished`} />}
             {task.overdue && <Chip size="small" color="error" variant="outlined" label="Late" />}
             <Chip size="small" label={stageOf(task)} sx={{ bgcolor: 'primary.main', color: 'primary.contrastText' }} />
           </Box>

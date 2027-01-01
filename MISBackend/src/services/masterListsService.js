@@ -5,7 +5,7 @@
 const { createHash } = require("crypto");
 const mongoose = require("mongoose");
 const { v4: uuid } = require("uuid");
-const { LISTS, PAGES, ACCESS } = require("../constants/masterLists");
+const { LISTS, PAGES, ACCESS, PENDING_REASONS } = require("../constants/masterLists");
 const meanings = require("../utils/listMeanings");
 const { atomically } = require("../utils/atomically");
 const { tierFor, resolveHierarchyRole, normalizeRole } = require("../utils/roleHierarchy");
@@ -389,6 +389,8 @@ const FIRST = {
   "user-groups": ["Admin User", "Office User"],
 };
 const STARTED = "master_lists_v1";
+// Lists made after that; each is filled once.
+const FIRST_LATER = { "pending-reasons": PENDING_REASONS };
 
 /**
  * Fills the lists once with what the screens offered before, and always adds a
@@ -409,6 +411,8 @@ async function prepareMasterLists() {
     if (def.byId) continue;
     const have = new Set((await rowsOf(kind, def)).map((d) => key(d[def.nameField])));
     const wanted = first ? [...FIRST[kind] || []] : [];
+    const later = FIRST_LATER[kind] && !await AppSetting.exists({ key: `${STARTED}:${kind}` });
+    if (later) wanted.push(...FIRST_LATER[kind]);
     if (first && kind === "customer-groups") for (const p of ["regular", "payable", "bank"]) {
       const purposes = [...have].map((n) => meanings.customerPurpose(n));
       if (!purposes.includes(p)) wanted.push(meanings.CUSTOMER_PURPOSES[p].name);
@@ -420,6 +424,7 @@ async function prepareMasterLists() {
       have.add(key(name));
       await put(kind, def, name);
     }
+    if (later) await AppSetting.upsertSetting({ key: `${STARTED}:${kind}`, value: {}, description: `The list ${def.title} was filled the first time.` });
   }
   if (first) await AppSetting.upsertSetting({ key: STARTED, value: { added }, description: "The master lists were filled the first time; staff look after them now." });
   await meanings.reload();

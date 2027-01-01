@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import axios from '../apiClient';
@@ -79,4 +79,36 @@ it('without a login there is no sign-in form; an office PC goes straight in', ()
   signIn('office_pc');
   open('/login');
   expect(screen.getByText('Home page')).toBeTruthy();
+});
+
+it('the day ends only after each task is complete or pending with a reason', async () => {
+  signIn('attendance');
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const work = [{ id: 'fixed:Clean', kind: 'fixed', title: 'Clean' }, { id: 'task:1', kind: 'task', title: 'Call the vendor' }];
+  const day = { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }], next: ['Lunch Out', 'Out'], work, reasons: ['Waiting for customer'] };
+  const added = { id: 'task:2', kind: 'task', title: 'New work' };
+  let tries = 0;
+  axios.post.mockImplementation(async (url) => {
+    if (url.endsWith('/today')) return { data: day };
+    tries += 1;
+    if (tries === 1) throw { response: { status: 409, data: { message: 'Mark each task', work: [...work, added], reasons: day.reasons } } };
+    return { data: { name: 'Ramesh', marks: day.marks, next: [] } };
+  });
+  open('/scan-attendance?code=abc');
+  expect(await screen.findByText('Call the vendor')).toBeTruthy(); // seen after starting the day
+  expect(screen.queryByText('Complete')).toBeNull();
+  fireEvent.click(screen.getByText('End day'));
+  const row = (name) => within(screen.getByRole('group', { name }));
+  expect(screen.getByText('2 left to mark')).toBeDisabled();
+  fireEvent.click(row('Clean').getByText('Complete'));
+  fireEvent.click(row('Call the vendor').getByText('Pending'));
+  expect(screen.getByText('1 left to mark')).toBeDisabled();
+  fireEvent.click(row('Call the vendor').getByText('Waiting for customer'));
+  fireEvent.click(screen.getByText('End day'));
+  fireEvent.click(await screen.findByText('New work').then(() => row('New work').getByText('Complete')));
+  fireEvent.click(screen.getByText('End day'));
+  expect(await screen.findByText('Your day is complete.')).toBeTruthy();
+  expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'Out', work: [
+    { id: 'fixed:Clean', done: true }, { id: 'task:1', done: false, reason: 'Waiting for customer' }, { id: 'task:2', done: true },
+  ] });
 });

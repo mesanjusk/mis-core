@@ -6,4 +6,6 @@ export const openLoginLink = (token) => axios.post('/api/users/login-link', { to
 export const fetchOfficePcs = () => axios.get('/api/users/office-pcs');
 export const addOfficePc = () => axios.post('/api/users/office-pcs');
 export const signOutOfficePc = (userUuid) => axios.post(`/api/users/office-pcs/${userUuid}/sign-out`);
+export const setOfficePcPeople = (pcUuid, userUuids) => axios.post(`/api/users/office-pcs/${pcUuid}/people`, { userUuids });
+export const setFixedTasks = (userUuid, tasks) => axios.post(`/api/users/fixed-tasks/${userUuid}`, { tasks });
 export const deleteUser = (userUuid) => axios.delete(`/api/users/DeleteUser/${userUuid}`);

@@ -56,7 +56,7 @@ async function useLink(token) {
 }
 
 // ---------- Office PCs ----------
-const listPcs = () => Users.find({ Office_pc: true }).select('User_uuid User_name User_group Office_pc_since').sort({ _id: 1 }).lean();
+const listPcs = () => Users.find({ Office_pc: true }).select('User_uuid User_name User_group Office_pc_since Pc_users').sort({ _id: 1 }).lean();
 
 /** Adds the next office PC: "PC 1", "PC 2", ... */
 async function addPc(by) {

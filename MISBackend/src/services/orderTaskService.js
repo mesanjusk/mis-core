@@ -140,6 +140,15 @@ async function getPendingOrdersForUser(userOrName) {
   };
 }
 
+/** Every open order that is with this person now, whatever its stage. */
+async function getOpenOrdersOf(userName) {
+  const rows = (await Orders.find({ stage: { $nin: Array.from(CLOSED_STAGES) }, 'Status.Assigned': userName })
+    .select('Order_Number Enquiry_Number enquiryDate Customer_uuid orderNote stage dueDate Status isTemporary createdAt').sort({ dueDate: 1, createdAt: 1 }).lean())
+    .filter((row) => getLatestStatusTask(row)?.Assigned === userName && isPendingOrder(row));
+  const names = await buildCustomerNameMap(rows);
+  return rows.map((row) => ({ ...decorateOrder(row), customerName: names.get(row.Customer_uuid) || '' }));
+}
+
 function normalizeMobile(value) {
   if (!String(value || '').trim()) return '';
   // Same country-code-aware normalization used by every other WhatsApp send
@@ -196,6 +205,7 @@ async function getPendingTasksOverview() {
       assignedTo: normalizeAssignedLabel(decorated.latestStatusTask?.Assigned),
       assignedToType: decorated.latestStatusTask?.AssignedType || 'user',
       assignedBy: decorated.latestStatusTask?.AssignedBy || '',
+      doneBy: decorated.latestStatusTask?.Done_at ? decorated.latestStatusTask.Done_by : '',
       dueDate: row.dueDate,
       overdue: decorated.overdue,
       stageUpdatedAt: decorated.latestStatusTask?.CreatedAt || row.updatedAt || null,
@@ -385,6 +395,9 @@ async function assignOrderToUser({ orderId, userId, userName, vendorId, assigned
     last.AssignedBy = assignedBy;
     last.Delivery_Date = order.dueDate || new Date();
     last.CreatedAt = new Date();
+    // Given again, so it is to be done again.
+    last.Done_at = undefined;
+    last.Done_by = undefined;
   }
 
   order.stageHistory = Array.isArray(order.stageHistory) ? order.stageHistory : [];
@@ -457,6 +470,7 @@ module.exports = {
   buildDefaultDueDate,
   getTomorrowDueDate,
   getPendingOrdersForUser,
+  getOpenOrdersOf,
   getPendingTasksOverview,
   assignOrderToUser,
   rolloverPendingOrders,

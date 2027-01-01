@@ -55,7 +55,8 @@ async function today({ code, employeeUuid, now = new Date() }) {
 // 24-hour, as the dashboard saves it: the reports read this text.
 const timeText = (now) => now.toLocaleTimeString('en-GB', { timeZone: BUSINESS_TIMEZONE, hourCycle: 'h23' });
 
-async function mark({ code, employeeUuid, type, now = new Date() }) {
+/** `checkWork` gives the answered tasks to keep with the end of the day, or refuses. */
+async function mark({ code, employeeUuid, type, checkWork, now = new Date() }) {
   await checkCode(code);
   const attendance = await todayOf(employeeUuid, now);
   if (typeof type !== 'string' || !allowed(attendance, type)) {
@@ -74,17 +75,19 @@ async function mark({ code, employeeUuid, type, now = new Date() }) {
     return view(made);
   }
 
+  const work = type === 'Out' && checkWork ? await checkWork() : undefined;
+
   // One update with its own check, so a double tap cannot save the mark twice.
   const saved = await Attendance.findOneAndUpdate(
     { _id: attendance._id, 'User.Type': { $ne: type }, User: { $size: attendance.User.length } },
     {
       $push: { User: { Type: type, Time: time, SourceCommand: 'qr', CreatedAt: now } },
-      ...(type === 'Out' ? { $set: { Status: 'Completed' } } : {}),
+      ...(type === 'Out' ? { $set: { Status: 'Completed', ...(work ? { Work: work } : {}) } } : {}),
     },
     { new: true }
   );
   if (!saved) throw refuse(409, 'Your attendance was just marked. Please scan again to see it.');
-  return view(saved);
+  return { ...view(saved), ...(work ? { answered: work } : {}) };
 }
 
 module.exports = { readCode, newCode, today, mark };

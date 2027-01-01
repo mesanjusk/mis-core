@@ -19,6 +19,7 @@ const { tierFor } = require('../utils/roleHierarchy');
 const { accessName, ensureFresh } = require('../utils/listMeanings');
 const { ATTENDANCE_ONLY, OFFICE_PC, sessionAnswer } = require('../utils/sessionToken');
 const { makeLinks, useLink, listPcs, addPc, signOutPc } = require('../services/loginLinkService');
+const { setPcPeople, setFixedTasks } = require('../services/dayWorkService');
 
 async function validateUserAccountLink(accountId, excludeUserId = null) {
   const cleanAccountId = String(accountId || '').trim();
@@ -148,6 +149,28 @@ router.post('/office-pcs/:userUuid/sign-out', requireAuth, requireAdminOrOwner, 
   } catch (error) { next(error); }
 });
 
+
+// Who sits at which PC, and what each person does every day.
+const sendError = (res, next, error) => (error.status
+  ? res.status(error.status).json({ success: false, message: error.message }) : next(error));
+
+router.post('/office-pcs/:userUuid/people', requireAuth, requireAdminOrOwner, validate({ body: z.object({
+  userUuids: z.array(z.string().min(1)).max(200),
+}) }), async (req, res, next) => {
+  try {
+    await setPcPeople(req.params.userUuid, req.body.userUuids);
+    res.json({ success: true });
+  } catch (error) { sendError(res, next, error); }
+});
+
+router.post('/fixed-tasks/:userUuid', requireAuth, requireAdminOrOwner, validate({ body: z.object({
+  tasks: z.array(z.string().min(1)).max(100),
+}) }), async (req, res, next) => {
+  try {
+    await setFixedTasks(req.params.userUuid, req.body.tasks);
+    res.json({ success: true });
+  } catch (error) { sendError(res, next, error); }
+});
 
 // ADD USER — Admin/Owner only.
 // User creation is account creation: the User_group in the payload is

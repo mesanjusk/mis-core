@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom';
 import { Stack } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
 import WorkflowWidget from '../Components/dashboard/WorkflowWidget';
+import PcWork from '../Components/dashboard/PcWork';
+import { isOfficePc } from '../utils/authStorage';
 import DashboardHome from './DashboardHome';
 import { homeTabPath } from './homeTabPath';
 
@@ -14,6 +16,7 @@ export default function WorkflowHome({ active = true, showBoard = true, showTeam
   const [toolbar, setToolbar] = useState(null);
   return (
     <Stack spacing={1.5}>
+      {isOfficePc() && <PcWork />}
       <DashboardHome active={active} onHome actionsSlot={toolbar} onTeam={showTeam ? () => navigate(homeTabPath('teamFollowup')) : undefined} />
       {showBoard && userName && <WorkflowWidget actionsRef={setToolbar} />}
     </Stack>

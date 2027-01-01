@@ -52,7 +52,7 @@ export default function AddUsertask() {
     axios.get('/api/users/GetUserList')
       .then((res) => {
         if (res.data.success) {
-          setUserOptions(res.data.result.filter((item) => isOfficeRole(accessOf(item))));
+          setUserOptions(res.data.result.filter((item) => !item.Office_pc && isOfficeRole(accessOf(item))));
         }
       })
       .catch((err) => console.error('Error fetching user options:', err));
