@@ -145,7 +145,7 @@ export default function DriveSync() {
 
       {stopped && data.items && (
         <Alert severity="info">
-          Nothing is saved yet. This is what MIS would do. If you still have orders and enquiries to upload, do that first in <Link component={RouterLink} to={ROUTES.EXCEL_UPLOAD}>Excel Upload</Link>; the files then join them. Turn off the automatic design files of the old MIS before you start, or both number the same files.
+          The Design Board already shows the files of 0 Today. No enquiry or order is made from them yet. This is what MIS would do. If you still have orders and enquiries to upload, do that first in <Link component={RouterLink} to={ROUTES.EXCEL_UPLOAD}>Excel Upload</Link>; the files then join them. Turn off the automatic design files of the old MIS before you start, or both number the same files.
           {data.testing && <><br />This MIS is still for testing. <Link component={RouterLink} to={ROUTES.GO_LIVE}>Go live</Link> first.</>}
         </Alert>
       )}

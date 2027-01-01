@@ -84,6 +84,10 @@ function MiniBadge({ icon: Icon, label, sx }) {
   );
 }
 
+// 45, or E-12 while it is an enquiry.
+const orderName = (file) => String(file.orderNumber ?? file.enquiryLabel ?? '');
+const orderTitle = (file) => (file.orderNumber == null && file.enquiryLabel ? `Enquiry ${file.enquiryLabel}` : `Order #${file.orderNumber}`);
+
 function StatusBadges({ file, sx }) {
   const createdLabel = formatCreatedDate(file.createdTime);
   const hasAny = createdLabel || file.isTemporaryOrder || file.printJobNumber != null
@@ -95,7 +99,7 @@ function StatusBadges({ file, sx }) {
       {file.isTemporaryOrder && <MiniBadge label="TEMP" sx={{ color: 'warning.800' }} />}
       {file.printJobNumber != null && <MiniBadge label={pjLabel(file.printJobNumber)} sx={{ color: 'success.800' }} />}
       {file.matched && !file.isDraft && (
-        <MiniBadge icon={TagRoundedIcon} label={String(file.orderNumber)} sx={{ color: 'success.700' }} />
+        <MiniBadge icon={TagRoundedIcon} label={orderName(file)} sx={{ color: 'success.700' }} />
       )}
       {file.customerName && (
         <MiniBadge icon={PersonRoundedIcon} label={file.customerName} sx={{ color: 'info.800' }} />
@@ -128,14 +132,16 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   const needsRename = file.matched && file.orderNumber != null && !alreadyPrefixedWithOrder(file.fileName, file.orderNumber);
 
   const actions = [];
-  if (/\.cdr$/i.test(file.fileName || '') && (file.orderUuid || [1,2,3,4,7].includes(file.stageNumber))) {
+  // The customer, number and order of the office's own files come from Google Drive sync.
+  const office = Boolean(file.officeFile);
+  if (!office && /\.cdr$/i.test(file.fileName || '') && (file.orderUuid || [1,2,3,4,7].includes(file.stageNumber))) {
     actions.push({ key: 'mapCustomer', label: 'Select actual customer account', icon: PersonRoundedIcon, color: 'primary.main', run: async () => {
       setMapOpen(true); setMapError(''); setMappedCustomer(null);
       try { const { data } = await axios.get('/api/customers/GetCustomerList'); setCustomerOptions((data.result || []).filter(c => c.Customer_group !== 'Temp')); }
       catch { setMapError('Could not load customers. Close and retry.'); }
     } });
   }
-  if (file.stageNumber === 5 && onConfirm && (!file.orderUuid || file.isTemporaryOrder)) {
+  if (!office && file.stageNumber === 5 && onConfirm && (!file.orderUuid || file.isTemporaryOrder)) {
     actions.push({ key: 'confirm', label: 'Confirm as real MIS order', icon: AssignmentTurnedInRoundedIcon, color: 'success.main', run: () => onConfirm(file) });
   }
   if (file.stageNumber === 6 && file.printJobNumber != null && onEditPrintJob) {
@@ -144,10 +150,10 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   if (file.stageNumber === 6 && file.printJobNumber == null && onCreatePrintJob) {
     actions.push({ key: 'createPJ', label: 'Create print job', icon: ReceiptLongRoundedIcon, color: 'warning.main', run: () => onCreatePrintJob(file) });
   }
-  if (file.orderUuid && onRelink && !file.autoDesignIntake) {
+  if (file.orderUuid && onRelink && !office && !file.autoDesignIntake) {
     actions.push({ key: 'relink', label: `Change order (currently #${file.orderNumber})`, icon: SwapHorizRoundedIcon, color: 'info.main', run: () => onRelink(file) });
   }
-  if (needsRename && onRename) {
+  if (!office && needsRename && onRename) {
     actions.push({ key: 'rename', label: `Rename to start with #${file.orderNumber}`, icon: DriveFileRenameOutlineRoundedIcon, color: 'text.secondary', run: () => onRename(file) });
   }
   // Design Board → Print: one step that moves the order on, assigns it, and
@@ -159,14 +165,14 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
   if (canMoveToPrint) {
     actions.push({
       key: 'movePrint',
-      label: `Move Order #${file.orderNumber} to Print & assign`,
+      label: `Move ${orderTitle(file)} to Print & assign`,
       icon: LocalPrintshopRoundedIcon,
       color: 'primary.main',
       submenu: 'print',
     });
   }
   if (file.orderUuid && !file.isTemporaryOrder && file.orderStage !== 'delivered' && onDeliver) {
-    actions.push({ key: 'deliver', label: `Mark Order #${file.orderNumber} as delivered`, icon: LocalShippingRoundedIcon, color: 'success.main', run: () => onDeliver(file) });
+    actions.push({ key: 'deliver', label: `Mark ${orderTitle(file)} as delivered`, icon: LocalShippingRoundedIcon, color: 'success.main', run: () => onDeliver(file) });
   }
   const confirmed = isConfirmedOrder(file);
   const hasAssign = !!onAssign;
@@ -220,7 +226,7 @@ function FileActions({ file, onRename, onConfirm, onCreatePrintJob, onEditPrintJ
         {view === 'print' ? (
           [
             <MenuItem key="hdr" disabled sx={{ opacity: '1 !important', fontSize: 11, fontWeight: 700, color: 'text.secondary' }}>
-              Move #{file.orderNumber} to Print — assign to
+              Move {orderTitle(file)} to Print — assign to
             </MenuItem>,
             <Divider key="div" />,
             ...(printParties === null ? [<MenuItem key="loading" disabled>Loading…</MenuItem>] : []),
@@ -374,7 +380,7 @@ export function FileListRow({ file, checked, onToggle, onRename, onConfirm, onCr
   const subText = file.isDraft
     ? (file.assignedToName ? `Assigned: ${file.assignedToName}` : '')
     : isUnmatched
-    ? `Order #${file.extractedOrderNumber || '?'} not found`
+    ? file.officeFile ? 'No order yet' : `Order #${file.extractedOrderNumber || '?'} not found`
     : file.matched && file.orderStage
     ? `MIS: ${file.orderStage}`
     : '';
@@ -520,7 +526,7 @@ export function FileCard({ file, checked, onToggle, onRename, onConfirm, onCreat
   const subText = file.isDraft
     ? (file.assignedToName ? `Assigned: ${file.assignedToName}` : '')
     : isUnmatched
-    ? `Order #${file.extractedOrderNumber || '?'} not found`
+    ? file.officeFile ? 'No order yet' : `Order #${file.extractedOrderNumber || '?'} not found`
     : file.matched && file.orderStage
     ? `MIS: ${file.orderStage}`
     : '';

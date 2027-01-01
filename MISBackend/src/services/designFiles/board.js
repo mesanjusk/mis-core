@@ -1,14 +1,49 @@
 // The files on the Design Board: read from the numbered folders in Google Drive
 // and joined to their orders and to the people they are assigned to.
+//
+// The new MIS has a folder of its own ("MIS New"), and the office's 0 Today, whose
+// link is saved in Google Drive sync. The board shows both.
 const Orders = require('../../repositories/order');
 const Customers = require('../../repositories/customer');
+const DriveWorkFile = require('../../repositories/driveWorkFile');
+const { AppSetting } = require('../../repositories/appSetting');
+const { isNewMis, isTestMode } = require('../../utils/testMode');
+const { enquiryLabel } = require('../../utils/orderNumbers');
 const { getAuthorizedDriveClient } = require('../googleDriveOAuthService');
 const { stageLabel, stageColor } = require('./stages');
 const { folderStageNumber, extractOrderNumber, listChildren, TEMP_CUSTOMER_UUID, applyLinks, applyAssignments } = require('./fileHelpers');
 const logger = require('../../utils/logger');
 
+/** The office's 0 Today, once its link is saved and this MIS is live. */
+async function officeFolder() {
+  if (!isNewMis() || isTestMode()) return '';
+  return (await AppSetting.getSetting('drive_sync', {}))?.daily || '';
+}
+
+/** The folders the board reads: [{ id, office }]. */
+async function boardFolders() {
+  const own = process.env.DRIVE_DAILY_FOLDER_ID || '';
+  const office = await officeFolder();
+  return [...(office ? [{ id: office, office: true }] : []), ...(own && own !== office ? [{ id: own, office: false }] : [])];
+}
+
+/** A file lying in the office's 0 Today. MIS does not rename those from the board; the sync does. */
+async function isOfficeFile(drive, fileId) {
+  const office = await officeFolder();
+  if (!office) return false;
+  const parentOf = async (id) => (await drive.files.get({ fileId: id, fields: 'id,parents', supportsAllDrives: true })).data.parents?.[0] || '';
+  const folder = await parentOf(fileId);
+  return Boolean(folder) && (folder === office || await parentOf(folder) === office);
+}
+
+/** The files of all folders of the board. */
+async function listBoard(drive, folders) {
+  const read = await Promise.all((folders || await boardFolders()).map((f) => listFolderFiles(drive, f.id, f.office)));
+  return { numbered: read.flatMap((r) => r.numbered), files: read.flatMap((r) => r.files) };
+}
+
 /** The numbered folders and their files. */
-async function listFolderFiles(drive, dailyFolderId) {
+async function listFolderFiles(drive, dailyFolderId, office = false) {
   // 1. Get all numbered subfolders
   const allFolders = await listChildren(drive, dailyFolderId, 'application/vnd.google-apps.folder');
   const numbered = allFolders
@@ -33,7 +68,9 @@ async function listFolderFiles(drive, dailyFolderId) {
         stageNumber: folder.stageNumber,
         stageLabel: stageLabel(folder.stageNumber),
         stageColor: stageColor(folder.stageNumber),
-        extractedOrderNumber: extractOrderNumber(file.name),
+        // Staff and the old MIS number the office's files too, so there a number in the name proves nothing.
+        extractedOrderNumber: office ? null : extractOrderNumber(file.name),
+        ...(office ? { officeFile: true } : {}),
       }));
     })
   );
@@ -46,15 +83,24 @@ async function listFolderFiles(drive, dailyFolderId) {
 async function joinOrders(allFiles) {
   // 3. Batch-fetch all matching orders from MIS (by filename-extracted number)
   const orderNumbers = [...new Set(allFiles.map((f) => f.extractedOrderNumber).filter(Boolean))];
+  const officeIds = allFiles.filter((f) => f.officeFile).map((f) => f.fileId);
+  const work = officeIds.length ? await DriveWorkFile.find({ driveFileId: { $in: officeIds }, orderUuid: { $gt: '' } }, { driveFileId: 1, orderUuid: 1 }).lean() : [];
   const orders = allFiles.length
     ? await Orders.find(
-        { $or: [{ Order_Number: { $in: orderNumbers } }, { autoDesignIntake: true, 'driveFile.fileId': { $in: allFiles.map(f => f.fileId) } }] },
-        { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, orderNote: 1, isTemporary: 1, Customer_uuid: 1, autoDesignIntake: 1, autoDesignName: 1, driveFile: 1 }
+        { $or: [{ Order_Number: { $in: orderNumbers } }, { autoDesignIntake: true, 'driveFile.fileId': { $in: allFiles.map(f => f.fileId) } },
+          ...(officeIds.length ? [{ 'driveFile.fileId': { $in: officeIds } }, { Order_uuid: { $in: work.map((w) => w.orderUuid) } }] : [])] },
+        { Order_uuid: 1, Order_Number: 1, Enquiry_Number: 1, stage: 1, Amount: 1, orderNote: 1, isTemporary: 1, Customer_uuid: 1, autoDesignIntake: 1, autoDesignName: 1, driveFile: 1 }
       ).lean()
     : [];
   const orderByNumber = {};
   orders.forEach((o) => { orderByNumber[o.Order_Number] = o; });
   const intakeByFileId = new Map(orders.filter(o => o.autoDesignIntake && o.driveFile?.fileId).map(o => [o.driveFile.fileId, o]));
+
+  // The office's files: what the sync linked, else the order that names this file.
+  const byUuid = new Map(orders.map((o) => [o.Order_uuid, o]));
+  const office = new Set(officeIds);
+  const officeOrder = new Map(orders.filter((o) => office.has(o.driveFile?.fileId)).map((o) => [o.driveFile.fileId, o]));
+  work.forEach((w) => { if (byUuid.has(w.orderUuid)) officeOrder.set(w.driveFileId, byUuid.get(w.orderUuid)); });
 
   // Customer names for the assign menu / row badges — orders only carry
   // Customer_uuid, so resolve display names once per batch here.
@@ -71,12 +117,13 @@ async function joinOrders(allFiles) {
   // 4. Enrich files with matched order data (filename-based matching)
   let enriched = allFiles.map((file) => {
     const numericMatch = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
-    const order = intakeByFileId.get(file.fileId) || (numericMatch?.autoDesignIntake ? null : numericMatch);
+    const order = officeOrder.get(file.fileId) || intakeByFileId.get(file.fileId) || (numericMatch?.autoDesignIntake ? null : numericMatch);
     return {
       ...file,
       matched: !!order,
       orderUuid: order?.Order_uuid || null,
       orderNumber: order?.Order_Number || file.extractedOrderNumber || null,
+      ...(enquiryLabel(order) && !order.Order_Number ? { enquiryLabel: enquiryLabel(order) } : {}),
       orderStage: order?.stage || null,
       orderAmount: order?.Amount || null,
       isTemporaryOrder: order?.isTemporary || false,
@@ -101,9 +148,9 @@ const WAIT_MS = 6_000;
 let kept = { at: 0, files: [] };
 let running = null;
 
-async function readFolders() {
+async function readFolders(folders) {
   const drive = await getAuthorizedDriveClient();
-  const { files } = await listFolderFiles(drive, process.env.DRIVE_DAILY_FOLDER_ID);
+  const { files } = await listBoard(drive, folders);
   kept = { at: Date.now(), files: files.filter((f) => BOARD_STAGES.has(f.stageNumber)) };
 }
 
@@ -113,9 +160,10 @@ async function readFolders() {
  * does not answer, the files read last are used.
  */
 async function boardFiles() {
-  if (!process.env.DRIVE_DAILY_FOLDER_ID) return [];
+  const folders = await boardFolders();
+  if (!folders.length) return [];
   if (Date.now() - kept.at > KEEP_MS) {
-    running ||= readFolders().finally(() => { running = null; });
+    running ||= readFolders(folders).finally(() => { running = null; });
     let timer;
     const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Google Drive did not answer in time')), WAIT_MS); });
     try { await Promise.race([running, late]); } catch (err) {
@@ -127,4 +175,4 @@ async function boardFiles() {
 }
 const forgetBoard = () => { kept = { at: 0, files: [] }; };
 
-module.exports = { listFolderFiles, joinOrders, boardFiles, forgetBoard };
+module.exports = { boardFolders, isOfficeFile, listBoard, joinOrders, boardFiles, forgetBoard };

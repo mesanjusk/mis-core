@@ -96,6 +96,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const [error, setError] = useState('');
   // '' when the folders are set, else where they are to be set: 'goLive' or 'server'.
   const [configMissing, setConfigMissing] = useState('');
+  const [officeFolderMissing, setOfficeFolderMissing] = useState(false);
   const [archiveConfigured, setArchiveConfigured] = useState(false);
   const [reconnectRequired, setReconnectRequired] = useState(false);
   const [activeTab, setActiveTab] = useState(() => (
@@ -126,6 +127,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
       setArchiveConfigured(!!cfgRes.data?.archiveConfigured);
       if (archiveOnly) return;
       setConfigMissing(cfgRes.data?.configured ? '' : cfgRes.data?.ownFolders ? 'goLive' : 'server');
+      setOfficeFolderMissing(!!cfgRes.data?.officeFolderMissing);
       if (!cfgRes.data?.configured) return;
       const res = await scanDesignFiles(true);
       setData(res.data);
@@ -268,7 +270,7 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
   const filteredFiles = activeTabDef.stageFilter ? files.filter((f) => activeTabDef.stageFilter(f)) : [];
   const selectedFiles = filteredFiles.filter((f) => selectedIds.has(f.fileId));
   const canSelect = !activeTabDef.viewOnly && activeTab !== 'archive';
-  const unmatchedInView = filteredFiles.filter((f) => !f.matched && !f.isDraft);
+  const unmatchedInView = filteredFiles.filter((f) => !f.matched && !f.isDraft && !f.officeFile);
 
   function tabCount(tab) {
     if (tab.key === 'board') return files.filter((f) => BOARD_STAGE_NUMBERS.has(f.stageNumber)).length;
@@ -286,6 +288,11 @@ export default function DesignFilesWidget({ archiveOnly = false } = {}) {
 
   return (
     <Box sx={{ borderRadius: 2, border: 'none', overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: { xs: 'auto', md: 480 } }}>
+      {officeFolderMissing && isAdmin && !archiveOnly && (
+        <Alert severity="info" action={<Button size="small" component={RouterLink} to={ROUTES.DRIVE_SYNC}>Add the folder</Button>}>
+          The files of your 0 Today folder are not shown yet. Save its link in Google Drive sync.
+        </Alert>
+      )}
 
       {/* ── Toolbar: tabs + actions + refresh, single row ── */}
       {!archiveOnly && <Stack

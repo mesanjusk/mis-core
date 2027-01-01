@@ -90,7 +90,7 @@ export default function GoLive() {
       </Step>}
 
       <Step title="2. Google Drive" state={drive.on ? 'On' : drive.connected ? 'Connected' : 'Not connected'} ok={drive.on}>
-        <Typography variant="body2">This MIS makes its own folder, “MIS New”. Your own 0 Today and 1 Month folders are used only when you start the <Link component={RouterLink} to={ROUTES.DRIVE_SYNC}>Google Drive sync</Link>.</Typography>
+        <Typography variant="body2">This MIS makes its own folder, “MIS New”. Your own 0 Today and 1 Month folders are chosen in <Link component={RouterLink} to={ROUTES.DRIVE_SYNC}>Google Drive sync</Link>; after going live the Design Board shows the files of 0 Today.</Typography>
         {!drive.configured && <Alert severity="warning">The Google sign-in keys are missing on the server.</Alert>}
         {drive.configured && !drive.connected && <>
           <Typography variant="body2">Add this address once in Google Cloud Console, under your OAuth client → Authorized redirect URIs. Then connect.</Typography>
