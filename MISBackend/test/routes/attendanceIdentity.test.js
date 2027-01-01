@@ -23,9 +23,9 @@ app.use((err, _req, res, _next) => res.status(err.statusCode || 500).json({ mess
 
 const as = (userGroup) => {
   Users.findById.mockReturnValue({
-    select: () => ({ lean: async () => ({ _id: 'u1', User_name: 'Ramesh', User_group: userGroup, Session_version: 0, permissions: {} }) }),
+    select: () => ({ lean: async () => ({ _id: 'u1', User_name: 'Ramesh', User_group: userGroup, Session_version: 0, Office_pc: true, permissions: {} }) }),
   });
-  return `Bearer ${jwt.sign({ id: 'u1', sv: 0 }, process.env.ACCESS_TOKEN_SECRET)}`;
+  return `Bearer ${jwt.sign({ id: 'u1', sv: 0, scope: 'office_pc' }, process.env.ACCESS_TOKEN_SECRET)}`;
 };
 
 describe.each(['addAttendance', 'setAttendanceState'])('%s', (route) => {

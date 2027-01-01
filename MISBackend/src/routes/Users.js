@@ -17,8 +17,8 @@ const { requireAdminOrOwner } = require('../middleware/authorize');
 const { maskMobileNumbers } = require('../utils/mobileVisibility');
 const { tierFor } = require('../utils/roleHierarchy');
 const { accessName, ensureFresh } = require('../utils/listMeanings');
-const { ATTENDANCE_ONLY, sessionAnswer } = require('../utils/sessionToken');
-const { makeLinks, useLink } = require('../services/loginLinkService');
+const { ATTENDANCE_ONLY, OFFICE_PC, sessionAnswer } = require('../utils/sessionToken');
+const { makeLinks, useLink, listPcs, addPc, signOutPc } = require('../services/loginLinkService');
 
 async function validateUserAccountLink(accountId, excludeUserId = null) {
   const cleanAccountId = String(accountId || '').trim();
@@ -54,9 +54,9 @@ async function validateUserAccountLink(accountId, excludeUserId = null) {
 }
 
 
-// LOGIN
-router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.string().min(1), Password: z.string().min(1), attendanceOnly: z.boolean().optional() }) }), async (req, res) => {
-  const { User_name, Password, attendanceOnly } = req.body;
+// LOGIN — admins only. Staff use the office PCs, and their phone for attendance.
+router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.string().min(1), Password: z.string().min(1) }) }), async (req, res) => {
+  const { User_name, Password } = req.body;
 
   try {
     // Guard: ACCESS_TOKEN_SECRET must be set
@@ -72,6 +72,9 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
     const isValidPassword = verifyPassword(Password, user.Password);
 
     if (isValidPassword) {
+      if (tierFor(user.User_group) < 4) {
+        return res.json({ status: "notadmin", message: "Only an admin can sign in here. Please use an office PC." });
+      }
 
       // Migrate plain-text passwords to scrypt on first login
       if (!isHashedPassword(user.Password)) {
@@ -87,8 +90,7 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
       req.auditLogin = "success";
       res.json({
         status: "exist",
-        // Signing in from the scanned QR opens attendance, not the MIS.
-        ...sessionAnswer(user, attendanceOnly ? ATTENDANCE_ONLY : undefined),
+        ...sessionAnswer(user),
       });
 
     } else {
@@ -101,7 +103,7 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
 });
 
 
-// ONE-TIME LOGIN LINKS — made by the super admin, each used once by its person.
+// ONE-TIME LOGIN LINKS — made by the super admin, each used once, on that person's phone or that office PC.
 router.post('/login-links', requireAuth, requireAdminOrOwner, validate({ body: z.object({
   userUuids: z.array(z.string().min(1)).min(1).max(500),
 }) }), async (req, res, next) => {
@@ -120,8 +122,29 @@ router.post('/login-link', validate({ body: z.object({ token: z.string().min(20)
     const user = await useLink(req.body.token);
     req.user = { id: String(user._id), userName: user.User_name, userGroup: user.User_group };
     req.auditLogin = 'success';
-    logger.info({ user: user.User_name }, 'Signed in for attendance by one-time link');
-    res.set('Cache-Control', 'no-store').json({ success: true, userName: user.User_name, ...sessionAnswer(user, ATTENDANCE_ONLY) });
+    logger.info({ user: user.User_name }, 'Signed in by one-time link');
+    res.set('Cache-Control', 'no-store').json({ success: true, userName: user.User_name, ...sessionAnswer(user, user.Office_pc ? OFFICE_PC : ATTENDANCE_ONLY) });
+  } catch (error) { next(error); }
+});
+
+// OFFICE PCS — the computers the MIS opens on.
+router.get('/office-pcs', requireAuth, requireAdminOrOwner, async (_req, res, next) => {
+  try { res.json({ success: true, result: await listPcs() }); } catch (error) { next(error); }
+});
+
+router.post('/office-pcs', requireAuth, requireAdminOrOwner, async (req, res, next) => {
+  try {
+    const pc = await addPc(req.user);
+    logger.info({ by: req.user.userName, pc: pc.User_name }, 'Office PC added');
+    res.status(201).json({ success: true, result: { User_uuid: pc.User_uuid, User_name: pc.User_name } });
+  } catch (error) { next(error); }
+});
+
+router.post('/office-pcs/:userUuid/sign-out', requireAuth, requireAdminOrOwner, async (req, res, next) => {
+  try {
+    const pc = await signOutPc({ userUuid: req.params.userUuid, by: req.user });
+    logger.info({ by: req.user.userName, pc: pc.User_name }, 'Office PC signed out');
+    res.json({ success: true });
   } catch (error) { next(error); }
 });
 

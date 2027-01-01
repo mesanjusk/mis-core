@@ -3,9 +3,10 @@ const AppError = require('../utils/AppError');
 const logger = require('../utils/logger');
 const Users = require('../repositories/users');
 const { ensureFresh } = require('../utils/listMeanings');
-const { ATTENDANCE_ONLY } = require('../utils/sessionToken');
+const { ATTENDANCE_ONLY, OFFICE_PC } = require('../utils/sessionToken');
+const { tierFor } = require('../utils/roleHierarchy');
 
-// All that a login made by a one-time link or from the scanned QR may do.
+// All that a login for attendance only may do.
 const ATTENDANCE_PATHS = ['/api/attendance/qr/today', '/api/attendance/qr/mark'];
 
 /** The bare JWT from an `Authorization: Bearer <token>` header. */
@@ -53,15 +54,15 @@ const resolveSession = async (payload, req) => {
   const id = payload.id || payload._id || payload.userId;
   if (!id) throw invalidSession('Invalid token payload');
 
+  const forAttendance = req?.method === 'POST' && ATTENDANCE_PATHS.includes(String(req.originalUrl).split('?')[0]);
   // Any scope this server does not know is refused everywhere.
-  if (payload.scope && !(payload.scope === ATTENDANCE_ONLY
-    && req?.method === 'POST' && ATTENDANCE_PATHS.includes(String(req.originalUrl).split('?')[0]))) {
-    throw new AppError('This login is only for attendance. Sign in with your password to use the MIS.', 403);
+  if (payload.scope && payload.scope !== OFFICE_PC && !(payload.scope === ATTENDANCE_ONLY && forAttendance)) {
+    throw new AppError('This login is only for attendance. The MIS opens only on the office PCs.', 403);
   }
 
   await ensureFresh();
   const user = await Users.findById(id)
-    .select('User_name User_group permissions Session_version')
+    .select('User_name User_group permissions Session_version Office_pc')
     .lean();
 
   if (!user) {
@@ -74,6 +75,13 @@ const resolveSession = async (payload, req) => {
   if (tokenVersion !== storedVersion) {
     logger.info({ id, path: req?.originalUrl }, 'Token presented after session revocation');
     throw invalidSession('Session has expired. Please log in again.');
+  }
+
+  // The MIS opens for admins and on the office PCs, for nobody else. A staff login
+  // from before this rule may still mark attendance, and becomes attendance-only then.
+  const mayOpenMis = payload.scope === OFFICE_PC ? user.Office_pc : tierFor(user.User_group) >= 4;
+  if (!forAttendance && !mayOpenMis) {
+    throw invalidSession('The MIS opens only on the office PCs.');
   }
 
   if (req) req._permissions = user.permissions || {};

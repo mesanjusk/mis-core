@@ -24,8 +24,8 @@ app.use(errorHandler);
 let n = 0;
 async function signIn(User_group, permissions) {
   n += 1;
-  const user = await Users.create({ User_name: `U${n}`, User_group, Password: "x", Amount: 0, Mobile_number: `90000000${n}`, ...(permissions ? { permissions } : {}) });
-  const token = jwt.sign({ id: String(user._id), sv: 0 }, process.env.ACCESS_TOKEN_SECRET);
+  const user = await Users.create({ User_name: `U${n}`, User_group, Password: "x", Office_pc: true, Amount: 0, Mobile_number: `90000000${n}`, ...(permissions ? { permissions } : {}) });
+  const token = jwt.sign({ id: String(user._id), sv: 0, scope: "office_pc" }, process.env.ACCESS_TOKEN_SECRET);
   const call = (method) => (url, body) => request(app)[method](`/api/ledger-groups${url}`).set("Authorization", `Bearer ${token}`).send(body);
   return { user, token, get: call("get"), post: call("post"), put: call("put"), patch: call("patch"), delete: call("delete") };
 }

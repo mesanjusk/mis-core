@@ -61,26 +61,50 @@ describe('a login for attendance only', () => {
   });
 });
 
+describe('who may open the MIS', () => {
+  const ask = async (row, scope, originalUrl = '/api/x') => {
+    mockUserRow({ _id: 'u1', User_name: 'X', Session_version: 0, ...row });
+    const next = jest.fn();
+    await requireAuth({ ...reqWith(sign({ id: 'u1', sv: 0, ...(scope ? { scope } : {}) })), method: 'POST', originalUrl }, {}, next);
+    return next.mock.calls[0][0]?.statusCode || 200;
+  };
+
+  test.each([
+    ['an admin', { User_group: 'Admin User' }, undefined, 200],
+    ['an owner', { User_group: 'Owner' }, undefined, 200],
+    ['an office PC', { User_group: 'Office User', Office_pc: true }, 'office_pc', 200],
+    ['a staff login from before', { User_group: 'Office User' }, undefined, 401],
+    ['a manager login from before', { User_group: 'Manager' }, undefined, 401],
+    ['a person with a PC login', { User_group: 'Admin User' }, 'office_pc', 401],
+  ])('%s', async (_who, row, scope, status) => {
+    expect(await ask(row, scope)).toBe(status);
+  });
+
+  test('a staff login from before may still mark attendance', async () => {
+    expect(await ask({ User_group: 'Office User' }, undefined, '/api/attendance/qr/today')).toBe(200);
+  });
+});
+
 describe('requireAuth checks the account behind the token', () => {
   test('rejects a token whose user no longer exists', async () => {
     mockUserRow(null);
     const next = jest.fn();
-    await requireAuth(reqWith(sign({ id: 'gone', userGroup: 'admin', sv: 0 })), {}, next);
+    await requireAuth(reqWith(sign({ id: 'gone', userGroup: 'admin', sv: 0, scope: 'office_pc' })), {}, next);
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ statusCode: 401 }));
   });
 
   test('rejects a token issued before a session revocation', async () => {
-    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 3 });
+    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 3, Office_pc: true });
     const next = jest.fn();
-    await requireAuth(reqWith(sign({ id: 'u1', sv: 2 })), {}, next);
+    await requireAuth(reqWith(sign({ id: 'u1', sv: 2, scope: 'office_pc' })), {}, next);
     expect(next).toHaveBeenCalledWith(
       expect.objectContaining({ statusCode: 401, message: expect.stringMatching(/expired/i) })
     );
   });
 
   test('accepts a token whose session version still matches', async () => {
-    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 3 });
-    const req = reqWith(sign({ id: 'u1', sv: 3 }));
+    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 3, Office_pc: true });
+    const req = reqWith(sign({ id: 'u1', sv: 3, scope: 'office_pc' }));
     const next = jest.fn();
     await requireAuth(req, {}, next);
     expect(next).toHaveBeenCalledWith();
@@ -89,18 +113,18 @@ describe('requireAuth checks the account behind the token', () => {
 
   test('uses the current role, not the role written into the token', async () => {
     // Token still claims admin; the account has since been demoted.
-    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0 });
-    const req = reqWith(sign({ id: 'u1', userGroup: 'admin', sv: 0 }));
+    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0, Office_pc: true });
+    const req = reqWith(sign({ id: 'u1', userGroup: 'admin', sv: 0, scope: 'office_pc' }));
     await requireAuth(req, {}, jest.fn());
     expect(req.user.userGroup).toBe('worker');
   });
 
   test('a demoted admin no longer passes a permission check by token role', async () => {
     mockUserRow({
-      _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0,
+      _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0, Office_pc: true,
       permissions: { canDeleteTransactions: false },
     });
-    const req = reqWith(sign({ id: 'u1', userGroup: 'admin', sv: 0 }));
+    const req = reqWith(sign({ id: 'u1', userGroup: 'admin', sv: 0, scope: 'office_pc' }));
     await requireAuth(req, {}, jest.fn());
 
     const next = jest.fn();
@@ -110,10 +134,10 @@ describe('requireAuth checks the account behind the token', () => {
 
   test('caches permissions so a following check does not re-query', async () => {
     mockUserRow({
-      _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0,
+      _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0, Office_pc: true,
       permissions: { canExportData: true },
     });
-    const req = reqWith(sign({ id: 'u1', sv: 0 }));
+    const req = reqWith(sign({ id: 'u1', sv: 0, scope: 'office_pc' }));
     await requireAuth(req, {}, jest.fn());
     Users.findById.mockClear();
 
@@ -148,7 +172,7 @@ describe('requirePermission fails closed on a missing account', () => {
 describe('optionalAuth', () => {
   test('leaves the caller unidentified when the session is revoked', async () => {
     mockUserRow(null);
-    const req = reqWith(sign({ id: 'gone', sv: 0 }));
+    const req = reqWith(sign({ id: 'gone', sv: 0, scope: 'office_pc' }));
     const next = jest.fn();
     await optionalAuth(req, {}, next);
     expect(req.user).toBeUndefined();
@@ -156,8 +180,8 @@ describe('optionalAuth', () => {
   });
 
   test('identifies the caller when the session is valid', async () => {
-    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0 });
-    const req = reqWith(sign({ id: 'u1', sv: 0 }));
+    mockUserRow({ _id: 'u1', User_name: 'Staff', User_group: 'worker', Session_version: 0, Office_pc: true });
+    const req = reqWith(sign({ id: 'u1', sv: 0, scope: 'office_pc' }));
     await optionalAuth(req, {}, jest.fn());
     expect(req.user.userName).toBe('Staff');
   });

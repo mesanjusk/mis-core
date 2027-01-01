@@ -61,11 +61,11 @@ const tokenFor = (userGroup) => {
   Users.findById.mockReturnValue({
     select: () => ({
       lean: async () => ({
-        _id: 'u-1', User_name: 'tester', User_group: userGroup, Session_version: 0,
+        _id: 'u-1', User_name: 'tester', User_group: userGroup, Session_version: 0, Office_pc: true,
       }),
     }),
   });
-  return jwt.sign({ id: 'u-1', userName: 'tester', userGroup, sv: 0 }, process.env.ACCESS_TOKEN_SECRET);
+  return jwt.sign({ id: 'u-1', userName: 'tester', userGroup, sv: 0, scope: 'office_pc' }, process.env.ACCESS_TOKEN_SECRET);
 };
 
 const NEW_USER = {

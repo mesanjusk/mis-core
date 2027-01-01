@@ -1,12 +1,14 @@
-// One-time login links: the super admin sends each person a link, they open it
-// once on their own phone, and that browser can then mark their attendance by
-// scanning the office QR. It opens nothing else of the MIS.
+// One-time login links, made by the super admin.
+// - For a person: opened once on their own phone, that browser can then mark their
+//   attendance by scanning the office QR. It opens nothing else of the MIS.
+// - For an office PC: opened once on that PC, that browser can then use the MIS.
 //
 // A link is as good as a password until it is used, so only its hash is stored,
 // it works once, it expires, and only someone who may set passwords can make it.
 const crypto = require('crypto');
 const Users = require('../repositories/users');
 const { levelOf } = require('./editApprovalService');
+const { hashPassword } = require('../utils/password');
 
 const VALID_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -48,7 +50,35 @@ async function useLink(token) {
   if (!user || Number(user.Login_link.sv) !== Number(user.Session_version || 0)) {
     throw refuse(400, 'This link was already used or is too old. Please ask the admin for a new one.');
   }
-  return user;
+  if (!user.Office_pc) return user;
+  // One browser for each PC: the one signed in before stops working.
+  return Users.findByIdAndUpdate(user._id, { $inc: { Session_version: 1 }, $set: { Office_pc_since: new Date() } }, { new: true }).lean();
 }
 
-module.exports = { makeLinks, useLink };
+// ---------- Office PCs ----------
+const listPcs = () => Users.find({ Office_pc: true }).select('User_uuid User_name User_group Office_pc_since').sort({ _id: 1 }).lean();
+
+/** Adds the next office PC: "PC 1", "PC 2", ... */
+async function addPc(by) {
+  if (await levelOf(by) !== 'super') throw refuse(403, 'Only the super admin can add an office PC.');
+  const taken = new Set(await Users.distinct('User_name'));
+  let n = 1;
+  while (taken.has(`PC ${n}`)) n += 1;
+  // A PC has no phone. Letters only, so that no message is ever sent to it.
+  const noPhone = [...crypto.randomBytes(12)].map((b) => String.fromCharCode(97 + (b % 26))).join('');
+  return Users.create({
+    User_name: `PC ${n}`, User_group: 'Office User', Amount: 0, Office_pc: true,
+    Mobile_number: `office-pc-${noPhone}`, Password: hashPassword(crypto.randomBytes(32).toString('hex')),
+  });
+}
+
+/** Closes the MIS on that PC until a new link is opened there. */
+async function signOutPc({ userUuid, by }) {
+  if (await levelOf(by) !== 'super') throw refuse(403, 'Only the super admin can sign out an office PC.');
+  const pc = await Users.findOneAndUpdate({ User_uuid: userUuid, Office_pc: true },
+    { $inc: { Session_version: 1 }, $unset: { Login_link: 1, Office_pc_since: 1 } }, { new: true }).lean();
+  if (!pc) throw refuse(404, 'Office PC not found.');
+  return pc;
+}
+
+module.exports = { makeLinks, useLink, listPcs, addPc, signOutPc };

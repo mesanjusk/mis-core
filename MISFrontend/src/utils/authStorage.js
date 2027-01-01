@@ -76,18 +76,22 @@ export function setStoredToken(token) {
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-/**
- * True when this browser was signed in by a one-time link, which may only mark
- * attendance. The server enforces it; this only picks the right screen.
- */
-export function isAttendanceOnly() {
+// What this browser's login may open (MISBackend/src/utils/sessionToken.js). The
+// server enforces it; this only picks the right screen.
+function sessionScope() {
   try {
     const body = getStoredToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(body)).scope === "attendance";
+    return JSON.parse(atob(body)).scope || "";
   } catch {
-    return false;
+    return "";
   }
 }
+
+/** A person's phone: it may only mark attendance. */
+export const isAttendanceOnly = () => sessionScope() === "attendance";
+
+/** An office PC, signed in by its link. Nobody there could sign it in again. */
+export const isOfficePc = () => sessionScope() === "office_pc";
 
 export function clearStoredToken() {
   localStorage.removeItem(TOKEN_KEY);

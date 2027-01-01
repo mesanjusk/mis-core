@@ -25,12 +25,12 @@ const Transaction = require('../../src/repositories/transaction');
 process.env.ACCESS_TOKEN_SECRET = 'test-secret';
 
 const tokenFor = (userGroup) =>
-  jwt.sign({ id: 'u1', userName: 'Staff', userGroup }, process.env.ACCESS_TOKEN_SECRET);
+  jwt.sign({ id: 'u1', userName: 'Staff', userGroup, scope: 'office_pc' }, process.env.ACCESS_TOKEN_SECRET);
 
 /** The permissions row requirePermission will read for the acting user. */
 const mockPermissions = (permissions) => {
   Users.findById.mockReturnValue({
-    select: () => ({ lean: () => Promise.resolve(permissions === null ? null : { permissions }) }),
+    select: () => ({ lean: () => Promise.resolve(permissions === null ? null : { permissions, Office_pc: true }) }),
   });
 };
 

@@ -14,6 +14,7 @@ async function autoAssignStep(step, order) {
   if (!step.autoAssignGroup) return null;
   try {
     const users = await Users.find({
+      Office_pc: { $ne: true }, // a PC does no work itself
       $or: [
         { User_group: groupsWorkingAs(new RegExp(step.autoAssignGroup, 'i')) },
         { Role: new RegExp(step.autoAssignGroup, 'i') },

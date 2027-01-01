@@ -30,6 +30,11 @@ const UsersSchema = new mongoose.Schema({
     select: false,
   },
 
+  // An office PC, not a person: its browser is signed in by a link and has no
+  // password. Since when it is signed in; unset while it is not.
+  Office_pc: { type: Boolean, default: undefined },
+  Office_pc_since: { type: Date },
+
   // Short-lived, single-use OAuth state rows. Stored on the existing Users
   // collection so starting an OAuth flow never needs to create another Mongo
   // collection (production can be at the provider collection limit).
