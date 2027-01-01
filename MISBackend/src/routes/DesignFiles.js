@@ -235,7 +235,7 @@ router.get('/scan', async (_req, res) => {
 // ─── GET /api/design-files/order/:orderUuid ──────────────────────────────────
 router.get('/order/:orderUuid', async (req, res) => {
   try {
-    const order = await Orders.findOne({ Order_uuid: req.params.orderUuid }, { Order_Number: 1 }).lean();
+    const order = await Orders.findOne({ Order_uuid: req.params.orderUuid }, { Order_uuid: 1, Order_Number: 1 }).lean();
     if (!order) return res.status(404).json({ success: false, message: 'Order not found' });
 
     const folders = await boardFolders();
