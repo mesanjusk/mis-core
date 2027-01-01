@@ -321,6 +321,8 @@ async function reconcileNames(files) {
 let running = false;
 async function tick() {
   if (running || !configured()) return;
+  // The office's own folders are used instead: no blank files, and no order numbers kept for them.
+  if ((await AppSetting.getSetting('drive_sync', {}))?.on) return;
   running = true;
   const lease = randomUUID();
   let locked = false;

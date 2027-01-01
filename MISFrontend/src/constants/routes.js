@@ -78,6 +78,7 @@ export const ROUTES = {
   ADMIN_API: '/admin/api',
   APPROVALS: '/admin/approvals',
   GO_LIVE: '/admin/go-live',
+  DRIVE_SYNC: '/admin/drive-sync',
   ADMIN_USER_PERMISSIONS: '/admin/user-permissions',
   ADMIN_GROUP_PERMISSIONS: '/admin/group-permissions',
 };

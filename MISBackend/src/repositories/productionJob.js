@@ -78,6 +78,8 @@ const productionJobSchema = new mongoose.Schema(
     // (services/orderJobService.js): which item or add-on it stands for.
     order_key: { type: String, default: '' },
     work_name: { type: String, default: '' },
+    // Size, quantity and paper, read from the names of its print files.
+    print_details: { type: String, default: '' },
     quantity: { type: Number, default: 0 },
     // Expected until someone confirms the bill; jobValue is what was posted.
     estimatedCost: { type: Number, default: 0 },

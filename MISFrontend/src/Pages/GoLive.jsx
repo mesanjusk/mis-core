@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, LinearProgress, Link, Paper, Stack, TextField, Typography } from '@mui/material';
 import api from '../apiClient.js';
 import { ROUTES } from '../constants/routes';
@@ -90,7 +90,7 @@ export default function GoLive() {
       </Step>}
 
       <Step title="2. Google Drive" state={drive.on ? 'On' : drive.connected ? 'Connected' : 'Not connected'} ok={drive.on}>
-        <Typography variant="body2">This MIS makes its own folder, “MIS New”. The folders of the old MIS are never used.</Typography>
+        <Typography variant="body2">This MIS makes its own folder, “MIS New”. Your own 0 Today and 1 Month folders are used only when you start the <Link component={RouterLink} to={ROUTES.DRIVE_SYNC}>Google Drive sync</Link>.</Typography>
         {!drive.configured && <Alert severity="warning">The Google sign-in keys are missing on the server.</Alert>}
         {drive.configured && !drive.connected && <>
           <Typography variant="body2">Add this address once in Google Cloud Console, under your OAuth client → Authorized redirect URIs. Then connect.</Typography>

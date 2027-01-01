@@ -276,6 +276,17 @@ const OrdersSchema = new mongoose.Schema(
       error: { type: String, default: null },
       createdAt: { type: Date, default: null },
     },
+    // Brought in from the office's Drive folders (services/driveSync): the folder its file is
+    // in, and its print files. waitPrint: its job is made when the first print file comes.
+    driveWork: {
+      type: new mongoose.Schema({
+        folder: { type: String, default: "" }, waitPrint: { type: Boolean, default: false },
+        // How far its files already moved it, so a stage changed by staff stays.
+        reached: { type: String, enum: ["", "final", "print"], default: "" },
+        print: { type: new mongoose.Schema({ files: Number, quantity: Number, details: String }, { _id: false }), default: undefined },
+      }, { _id: false }),
+      default: undefined,
+    },
     isTemporary: { type: Boolean, default: false, index: true },
     autoDesignIntake: { type: Boolean, default: false },
     autoDesignName: { type: String, default: '' },

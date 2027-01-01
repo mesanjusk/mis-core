@@ -94,6 +94,7 @@ const NetworkFileSettings = lazy(() => import('./Pages/NetworkFileSettings'));
 const MasterLists = lazy(() => import('./Pages/MasterLists'));
 const Approvals = lazy(() => import('./Pages/Approvals'));
 const GoLive = lazy(() => import('./Pages/GoLive'));
+const DriveSync = lazy(() => import('./Pages/DriveSync'));
 const AdminUserPermissions = lazy(() => import('./Pages/AdminUserPermissions'));
 const AdminGroupPermissions = lazy(() => import('./Pages/AdminGroupPermissions'));
 
@@ -213,6 +214,7 @@ export default function App() {
             {MOVED_PAGES.map(([from, to]) => <Route key={from} path={from} element={<MovedTo to={to} />} />)}
             <Route path={ROUTES.APPROVALS} element={adminOnly(<Approvals />)} />
             <Route path={ROUTES.GO_LIVE} element={adminOnly(<GoLive />)} />
+            <Route path={ROUTES.DRIVE_SYNC} element={adminOnly(<DriveSync />)} />
             <Route path={ROUTES.ADMIN_BUSINESS_PROFILE} element={adminOnly(<BusinessProfileSettings />)} />
             <Route path={ROUTES.ADMIN_NETWORK_FILES} element={adminOnly(<NetworkFileSettings />)} />
             <Route path={ROUTES.ADMIN_USER_PERMISSIONS} element={adminOnly(<AdminUserPermissions />)} />

@@ -51,7 +51,11 @@ async function workOf(order) {
     if (covered.includes(name)) continue;
     own.push({ order_key: `item:${name}:${n}`, work_name: String(line.Item).trim(), quantity: Number(line.Quantity) || 0, itemUuid: line.Item_uuid });
   }
-  if (!own.length && !wanted.length) own.push({ order_key: "note", work_name: String(order.orderNote || "Order").trim().slice(0, 120), quantity: 1 });
+  if (!own.length && !wanted.length) {
+    // From Google Drive: the job starts with its first print file.
+    if (order.driveWork?.waitPrint && ORDER_STAGES.indexOf(order.stage) < ORDER_STAGES.indexOf("print")) return [];
+    own.push({ order_key: "note", work_name: String(order.orderNote || "Order").trim().slice(0, 120), quantity: order.driveWork?.print?.quantity || 1 });
+  }
   if (own.length) {
     const items = await Items.find({ Item_uuid: { $in: own.map((o) => o.itemUuid).filter(Boolean) } }).select("Item_uuid preferredVendorUuids defaultPurchaseRate").lean();
     const usual = await VendorMaster.find({ Vendor_uuid: { $in: items.flatMap((i) => i.preferredVendorUuids || []) }, Active: { $ne: false } }).select("Vendor_uuid Vendor_name").lean();
@@ -87,7 +91,7 @@ async function syncOrderJobs(orderUuid, { user = "" } = {}) {
       order_number: order.Order_Number, work_name: work.work_name, quantity: work.quantity, estimatedCost: work.estimatedCost,
       vendor_uuid: vendorUuid, vendor_name: vendorName, status: done ? "completed" : vendorUuid ? "sent" : "draft",
       job_type: mapVendorJobType(work.work_name), expected_completion: order.dueDate || null,
-      notes: `Order ${order.Order_Number}: ${work.work_name}`,
+      notes: `Order ${order.Order_Number}: ${work.work_name}`, print_details: work.order_key === "note" ? order.driveWork?.print?.details || "" : "",
       doneAt: done ? old?.doneAt || now : null, doneBy: done ? old?.doneBy || user : "",
       linkedOrders: [{ orderUuid, orderNumber: order.Order_Number, orderItemLineId: work.order_key, quantity: work.quantity, outputQuantity: work.quantity }],
     };

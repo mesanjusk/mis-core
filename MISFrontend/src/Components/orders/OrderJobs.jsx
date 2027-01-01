@@ -41,7 +41,7 @@ export default function OrderJobs({ orderUuid, workRows = [] }) {
           const fixed = Boolean(job.billedAt) || !job.order_key;
           return (
             <li key={job.job_uuid} className={`flex flex-wrap items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs ${done ? 'bg-green-50 text-green-900' : 'bg-slate-50 text-slate-700'}`}>
-              <span className="min-w-0"><span className="font-semibold">{label}</span> {job.work_name || job.notes || job.job_type}{job.quantity > 1 ? ` · ${job.quantity}` : ''}</span>
+              <span className="min-w-0"><span className="font-semibold">{label}</span> {job.work_name || job.notes || job.job_type}{job.quantity > 1 ? ` · ${job.quantity}` : ''}{job.print_details && <span className="block">{job.print_details}</span>}</span>
               <span className="flex flex-wrap items-center gap-2">
                 {fixed ? <span className="font-semibold">{job.vendor_name}</span> : (
                   <select aria-label={`Who does ${label}`} disabled={Boolean(busy) || done} value={job.vendor_uuid || ''} onChange={(e) => save(job, { vendorUuid: e.target.value })}
