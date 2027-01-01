@@ -18,7 +18,7 @@ async function childrenOf(drive, ids) {
     do {
       const { data } = await drive.files.list({
         q: `(${part.map((id) => `'${id}' in parents`).join(" or ")}) and trashed = false`,
-        fields: "nextPageToken,incompleteSearch,files(id,name,mimeType,parents,createdTime,modifiedTime,webViewLink)",
+        fields: "nextPageToken,incompleteSearch,files(id,name,mimeType,parents,createdTime,modifiedTime,webViewLink,size,appProperties)",
         pageSize: 1000, pageToken, supportsAllDrives: true, includeItemsFromAllDrives: true,
       });
       if (data.incompleteSearch) throw new Error("Google Drive gave an incomplete list.");

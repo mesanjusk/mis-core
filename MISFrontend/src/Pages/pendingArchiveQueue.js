@@ -7,7 +7,7 @@ export function pendingArchiveFiles(snapshot) {
   return (snapshot?.dates || []).flatMap((date) =>
     (date.sections || []).flatMap((section) =>
       (section.files || []).flatMap((file) => {
-        if (!file?.fileId || isConfirmedArchiveOrder(file) || seen.has(file.fileId)) return [];
+        if (!file?.fileId || file.officeFile || isConfirmedArchiveOrder(file) || seen.has(file.fileId)) return [];
         seen.add(file.fileId);
         return [{
           ...file,

@@ -10,12 +10,13 @@ export function archiveFolderSummary(dateGroups = []) {
   );
   const confirmed = files.filter(isConfirmedArchiveOrder).length;
   const total = files.length;
-  const pending = total - confirmed;
+  // The office's own older files have no order in this MIS; they are not waiting for one.
+  const pending = files.filter((file) => !file.officeFile && !isConfirmedArchiveOrder(file)).length;
   return {
     total,
     confirmed,
     pending,
-    status: total === 0 ? 'empty' : pending > 0 ? 'pending' : 'confirmed',
+    status: pending > 0 ? 'pending' : total > 0 && confirmed === total ? 'confirmed' : 'empty',
   };
 }
 

@@ -74,6 +74,7 @@ export default function DriveSync() {
   const [busy, setBusy] = useState('');
   const [links, setLinks] = useState({ daily: '', archive: '' });
   const [changing, setChanging] = useState(false);
+  const [clients, setClients] = useState('');
 
   const read = useCallback(async () => {
     setBusy('Reading the folders…'); setError('');
@@ -141,11 +142,20 @@ export default function DriveSync() {
             <Button variant="contained" size="small" disabled={locked || !links.daily.trim() || !links.archive.trim()} onClick={async () => { if (await send('/folders', links, 'Checking the folders…', 'Folders saved')) setChanging(false); }}>Save folders</Button>
           </Stack>
         )}
+        {data.clients && <Typography variant="body2" sx={{ mt: 1 }}>
+          <Link href={data.clients.link} target="_blank" rel="noreferrer">{data.clients.name}</Link>: its customer folders are on the 3 Clients tab of the Design Board. MIS only reads it.
+        </Typography>}
+        {data.canChange && (!data.clients || changing) && (
+          <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center" sx={{ mt: 2 }}>
+            <TextField size="small" sx={{ flex: '1 1 220px' }} label="Link of 3 Clients" value={clients} onChange={(e) => setClients(e.target.value)} helperText="Shows your customer folders on the Design Board." />
+            <Button variant="contained" size="small" disabled={locked || !clients.trim()} onClick={() => send('/clients', { link: clients }, 'Checking the folder…', '3 Clients saved')}>Save 3 Clients</Button>
+          </Stack>
+        )}
       </Paper>
 
       {stopped && data.items && (
         <Alert severity="info">
-          The Design Board already shows the files of 0 Today. No enquiry or order is made from them yet. This is what MIS would do. If you still have orders and enquiries to upload, do that first in <Link component={RouterLink} to={ROUTES.EXCEL_UPLOAD}>Excel Upload</Link>; the files then join them. Turn off the automatic design files of the old MIS before you start, or both number the same files.
+          The Design Board already shows the files of 0 Today and 1 Month. No enquiry or order is made from them yet. This is what MIS would do. If you still have orders and enquiries to upload, do that first in <Link component={RouterLink} to={ROUTES.EXCEL_UPLOAD}>Excel Upload</Link>; the files then join them. Turn off the automatic design files of the old MIS before you start, or both number the same files.
           {data.testing && <><br />This MIS is still for testing. <Link component={RouterLink} to={ROUTES.GO_LIVE}>Go live</Link> first.</>}
         </Alert>
       )}

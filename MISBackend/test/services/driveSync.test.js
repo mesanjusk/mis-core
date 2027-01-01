@@ -187,3 +187,13 @@ test("it starts only when MIS is live, and uses no number kept for a blank file"
   await sync.stop(); // the order waited for a print file; now it gets its job
   expect(await ProductionJob.countDocuments({})).toBe(1);
 });
+
+test("the office's 3 Clients is saved on its own, also while the sync runs", async () => {
+  dir("clients-folder", "3 Clients", "work-folder");
+  await AppSetting.updateOne({ key: "drive_sync" }, { $set: { "value.on": true } });
+  await expect(sync.setClients({ link: "month-folder" })).rejects.toThrow("0 Today or 1 Month");
+  await expect(sync.setClients({ link: "" })).rejects.toThrow("Paste the Google Drive link");
+  await sync.setClients({ link: "https://drive.google.com/drive/folders/clients-folder?usp=sharing" });
+  expect((await sync.status()).clients).toMatchObject({ name: "3 Clients" });
+  expect((await AppSetting.getSetting("drive_sync"))).toMatchObject({ daily: "daily-folder", archive: "month-folder", clients: "clients-folder" });
+});

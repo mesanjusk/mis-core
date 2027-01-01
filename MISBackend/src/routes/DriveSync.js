@@ -23,6 +23,7 @@ const route = (run, { superOnly = false } = {}) => async (req, res) => {
 
 router.get("/", route(async () => {}));
 router.post("/folders", route((req) => sync.setFolders(req.body || {}), { superOnly: true }));
+router.post("/clients", route((req) => sync.setClients(req.body || {}), { superOnly: true }));
 router.post("/choose", route((req) => sync.choose(req.body || {}, req.user?.userName)));
 router.post("/start", route(() => sync.start(), { superOnly: true }));
 router.post("/stop", route(() => sync.stop(), { superOnly: true }));
