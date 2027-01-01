@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
+import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded';
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
 import PrintRoundedIcon from '@mui/icons-material/PrintRounded';
 import QRCode from 'react-qr-code';
@@ -53,6 +54,16 @@ export default function AttendanceQr() {
       .catch((err) => setError(err?.response?.data?.message || 'Could not load the QR.'));
   }, []);
 
+  const scanLink = `${window.location.origin}${scanPathFor(code || '')}`;
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(scanLink);
+      toast.success('Attendance link copied.');
+    } catch {
+      toast.error('Could not copy the link.');
+    }
+  };
+
   const create = async () => {
     if (code && !window.confirm('Make a new QR? The printed one will stop working and you must print again.')) return;
     setBusy(true);
@@ -82,7 +93,7 @@ export default function AttendanceQr() {
         <Paper variant="outlined">
           <Box ref={poster} sx={{ p: 5, textAlign: 'center', bgcolor: '#fff', color: '#000' }}>
             <Typography sx={{ fontSize: 34, fontWeight: 900, mb: 3 }}>Mark your attendance</Typography>
-            <QRCode value={`${window.location.origin}${scanPathFor(code)}`} size={320} style={{ display: 'block', margin: '0 auto', width: '100%', maxWidth: 320, height: 'auto' }} />
+            <QRCode value={scanLink} size={320} style={{ display: 'block', margin: '0 auto', width: '100%', maxWidth: 320, height: 'auto' }} />
             <Typography sx={{ fontSize: 18, mt: 3 }}>Scan with your phone camera</Typography>
           </Box>
         </Paper>
@@ -97,10 +108,17 @@ export default function AttendanceQr() {
             Download for printing
           </Button>
         )}
+        {code && <Button variant="outlined" startIcon={<ContentCopyRoundedIcon />} onClick={copyLink}>Copy attendance link</Button>}
         <Button variant={code ? 'outlined' : 'contained'} disabled={busy} onClick={create}>
           {code ? 'Make a new QR' : 'Create the QR'}
         </Button>
       </Stack>
+
+      {code && (
+        <Typography variant="body2" color="text.secondary">
+          The attendance link is for phones that cannot scan. It also works outside the office, so send it only to those people. “Make a new QR” stops it.
+        </Typography>
+      )}
 
       <StaffLoginLinks />
     </Stack>
