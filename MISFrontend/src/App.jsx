@@ -41,6 +41,8 @@ const MOVED_PAGES = [
 ];
 
 const Login = lazy(() => import('./Pages/login'));
+const Closed = lazy(() => import('./Pages/Closed'));
+const OfficePcs = lazy(() => import('./Pages/OfficePcs'));
 const LoginLink = lazy(() => import('./Pages/LoginLink'));
 const Dashboard = lazy(() => import('./Pages/home'));
 const MobileWorkflow = lazy(() => import('./Components/dashboard/WorkflowWidget'));
@@ -138,9 +140,11 @@ export default function App() {
       <Toaster position="top-center" containerStyle={{ zIndex: 5000 }} />
       <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', color: 'text.primary' }}>
         <Routes>
-          <Route path={ROUTES.ROOT} element={withSuspense(<Login />)} />
-          <Route path={ROUTES.LOGIN} element={withSuspense(<Login />)} />
+          <Route path={ROUTES.ROOT} element={withSuspense(<Closed />)} />
+          <Route path={ROUTES.LOGIN} element={withSuspense(<Closed />)} />
+          <Route path={ROUTES.ADMIN_LOGIN} element={withSuspense(<Login />)} />
           <Route path={ROUTES.LOGIN_LINK} element={withSuspense(<LoginLink />)} />
+          <Route path={ROUTES.PC_LINK} element={withSuspense(<LoginLink pc />)} />
           <Route path={ROUTES.REGISTER} element={<Navigate to={ROUTES.LOGIN} replace />} />
           <Route path={ROUTES.UPI_COLLECT_PUBLIC} element={withSuspense(<UpiCollectPublic />)} />
           <Route path={ROUTES.PUBLIC_INVOICE} element={withSuspense(<PublicInvoice />)} />
@@ -152,6 +156,7 @@ export default function App() {
             <Route path={ROUTES.DASHBOARD} element={<Navigate to={ROUTES.HOME} replace />} />
 
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
+            <Route path={ROUTES.OFFICE_PCS} element={adminOnly(<OfficePcs />)} />
             <Route path={ROUTES.ATTENDANCE_QR} element={adminOnly(<AttendanceQr />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly([...new Set([...OFFICE_ROLES, ...ACCOUNT_ROLES])], <AddCustomer />)} />

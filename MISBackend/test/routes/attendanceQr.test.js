@@ -31,8 +31,8 @@ beforeAll(() => Attendance.init());
 test('only an admin or owner sees or makes the QR', async () => {
   const staff = await person('Ramesh');
   const boss = await person('Boss', 'Admin User');
-  expect((await post('code', staff.token)).status).toBe(403);
-  expect((await request(app).get('/api/attendance/qr/code').set('Authorization', `Bearer ${staff.token}`)).status).toBe(403);
+  expect((await post('code', staff.token)).status).toBe(401);
+  expect((await request(app).get('/api/attendance/qr/code').set('Authorization', `Bearer ${staff.token}`)).status).toBe(401);
   const made = await post('code', boss.token);
   expect(made.body.code).toMatch(/^[0-9a-f]{32}$/);
   const read = await request(app).get('/api/attendance/qr/code').set('Authorization', `Bearer ${boss.token}`);

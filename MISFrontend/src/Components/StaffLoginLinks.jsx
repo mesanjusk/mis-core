@@ -22,7 +22,7 @@ export default function StaffLoginLinks() {
 
   useEffect(() => {
     fetchUsers()
-      .then(({ data }) => setUsers([...data.result].sort((a, b) => a.User_name.localeCompare(b.User_name))))
+      .then(({ data }) => setUsers(data.result.filter((user) => !user.Office_pc).sort((a, b) => a.User_name.localeCompare(b.User_name))))
       .catch(() => setError('Could not load the users.'));
   }, []);
 

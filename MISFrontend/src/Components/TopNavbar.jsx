@@ -48,6 +48,7 @@ import { DATA_CHANGED } from '../utils/dataChanged';
 import { useHomeTabsBar } from '../hooks/useHomeTabsBar';
 import { useTeamFollowup } from '../hooks/useTeamFollowup';
 import { LIVE_RELEASE } from '../utils/liveRelease';
+import { isOfficePc } from '../utils/authStorage';
 
 const today = () => new Date().toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -358,10 +359,12 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
           <MenuItem dense onClick={() => { setMenuAnchor(null); dashCtx?.openCustomize?.(); }}>
             <ListItemIcon><DashboardCustomizeRoundedIcon fontSize="small" /></ListItemIcon> Customize
           </MenuItem>
-          <Divider />
-          <MenuItem dense onClick={() => { setMenuAnchor(null); handleLogout(); }} sx={{ color: 'error.main' }}>
-            <ListItemIcon><LogoutRoundedIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon> Logout
-          </MenuItem>
+          {!isOfficePc() && <Divider />}
+          {!isOfficePc() && (
+            <MenuItem dense onClick={() => { setMenuAnchor(null); handleLogout(); }} sx={{ color: 'error.main' }}>
+              <ListItemIcon><LogoutRoundedIcon fontSize="small" sx={{ color: 'error.main' }} /></ListItemIcon> Logout
+            </MenuItem>
+          )}
         </Menu>
       </Toolbar>
 

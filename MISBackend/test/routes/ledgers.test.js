@@ -26,8 +26,8 @@ app.use(errorHandler);
 let n = 0;
 async function signIn(User_group, permissions = {}) {
   n += 1;
-  const user = await Users.create({ User_name: `L${n}`, User_group, Password: "x", Amount: 0, Mobile_number: `91000000${n}`, permissions });
-  const token = jwt.sign({ id: String(user._id), sv: 0 }, process.env.ACCESS_TOKEN_SECRET);
+  const user = await Users.create({ User_name: `L${n}`, User_group, Password: "x", Office_pc: true, Amount: 0, Mobile_number: `91000000${n}`, permissions });
+  const token = jwt.sign({ id: String(user._id), sv: 0, scope: "office_pc" }, process.env.ACCESS_TOKEN_SECRET);
   return (method, url, body) => request(app)[method](`/api${url}`).set("Authorization", `Bearer ${token}`).send(body);
 }
 const add = (as, Ledger_name, Ledger_group_uuid, more = {}) => as("post", "/ledgers", { Ledger_name, Ledger_group_uuid, ...more });

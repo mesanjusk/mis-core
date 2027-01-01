@@ -2,11 +2,17 @@ const jwt = require('jsonwebtoken');
 const { accessName } = require('./listMeanings');
 
 /**
- * The scope of a login made by a one-time link or from the scanned QR: it may
- * only mark its own attendance (requireAuth enforces it). A password login on
- * the normal login page has no scope.
+ * What a login may open; requireAuth enforces it.
+ * - ATTENDANCE_ONLY: a person's phone. It may only mark its own attendance.
+ * - OFFICE_PC: a browser on an office PC, signed in by that PC's link.
+ * - none: an admin who signed in with a password.
  */
 const ATTENDANCE_ONLY = 'attendance';
+const OFFICE_PC = 'office_pc';
+
+// An office PC has nobody to sign it in again. It stays signed in until an admin
+// signs it out, which raises its Session_version.
+const OFFICE_PC_EXPIRY = '1825d';
 
 /** The login token of a user. `sv` lets a password or role change end it early (see requireAuth). */
 const signSession = (user, scope) => jwt.sign(
@@ -18,7 +24,7 @@ const signSession = (user, scope) => jwt.sign(
     ...(scope ? { scope } : {}),
   },
   process.env.ACCESS_TOKEN_SECRET,
-  { expiresIn: process.env.JWT_EXPIRY || '30d' }
+  { expiresIn: scope === OFFICE_PC ? OFFICE_PC_EXPIRY : process.env.JWT_EXPIRY || '30d' }
 );
 
 /** What a browser needs to be signed in as this user. */
@@ -33,8 +39,13 @@ const sessionAnswer = (user, scope) => ({
 
 const RENEW_AFTER_S = 24 * 60 * 60;
 
-/** A fresh token when the caller's is over a day old, so daily use never runs out. It may do no more than the old one. */
-const renewedToken = (user, session) =>
-  (Date.now() / 1000 - Number(session.iat || 0) > RENEW_AFTER_S ? { token: signSession(user, session.scope) } : {});
+/**
+ * The token a browser keeps after scanning the QR, always for attendance only: a
+ * full login is replaced at once, and one over a day old is renewed so that daily
+ * use never runs out.
+ */
+const tokenAfterScan = (user, session) =>
+  (session.scope !== ATTENDANCE_ONLY || Date.now() / 1000 - Number(session.iat || 0) > RENEW_AFTER_S
+    ? { token: signSession(user, ATTENDANCE_ONLY) } : {});
 
-module.exports = { ATTENDANCE_ONLY, signSession, sessionAnswer, renewedToken };
+module.exports = { ATTENDANCE_ONLY, OFFICE_PC, signSession, sessionAnswer, tokenAfterScan };

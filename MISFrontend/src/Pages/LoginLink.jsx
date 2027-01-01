@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
 
@@ -9,12 +10,12 @@ import { openLoginLink } from '../services/userService';
 import { isAttendanceOnly, setStoredToken } from '../utils/authStorage';
 
 /**
- * A one-time login link, opened on the person's own phone. It signs in on the
- * button, not on opening, so a chat app's link preview cannot use it up. The
- * token is after the # and so is never sent as part of the address. The login
- * it gives can only mark attendance.
+ * A one-time login link, opened on the person's own phone, or on an office PC
+ * (`pc`). It signs in on the button, not on opening, so a chat app's link preview
+ * cannot use it up. The token is after the # and so is never sent as part of the
+ * address. The server decides what the login opens: attendance, or the MIS.
  */
-export default function LoginLink() {
+export default function LoginLink({ pc = false }) {
   const [token] = useState(() => window.location.hash.slice(1));
   const { userName, setAuthData } = useAuth();
   const signedIn = useIsAuthenticated();
@@ -32,7 +33,7 @@ export default function LoginLink() {
         userName: data.userName, userGroup: data.userGroup,
         mobileNumber: data.userMobile || '', permissions: data.permissions || {},
       });
-      window.history.replaceState(window.history.state, '', ROUTES.LOGIN_LINK);
+      window.history.replaceState(window.history.state, '', pc ? ROUTES.PC_LINK : ROUTES.LOGIN_LINK);
       setDone(true);
     } catch (err) {
       setError(err?.response?.data?.message || 'No connection to the MIS. Please check your internet and try again.');
@@ -49,25 +50,29 @@ export default function LoginLink() {
           {error && <Alert severity="error">{error}</Alert>}
           {done || (signedIn && (error || !token)) ? (
             <>
-              <Alert severity="success">You are signed in as {userName}. From now on, just scan the QR in the office.</Alert>
-              {!isAttendanceOnly() && <Button component={Link} to={ROUTES.HOME}>Open MIS</Button>}
+              <Alert severity="success">
+                You are signed in as {userName}. {isAttendanceOnly() ? 'From now on, just scan the QR in the office.' : 'This browser will remember it.'}
+              </Alert>
+              {!isAttendanceOnly() && <Button variant="contained" component={Link} to={ROUTES.HOME}>Open MIS</Button>}
             </>
           ) : (
             <>
               <Typography color="text.secondary">
-                Do this once, on your own phone. This browser will then remember you for attendance.
+                {pc
+                  ? 'Do this once, on the office PC. The MIS will then open in this browser without a password.'
+                  : 'Do this once, on your own phone. This browser will then remember you for attendance.'}
               </Typography>
-              {token && signedIn && !isAttendanceOnly() && (
+              {!pc && token && signedIn && !isAttendanceOnly() && (
                 <Alert severity="warning">
                   This browser is signed in to the MIS as {userName}. This link will change it to attendance only.
                 </Alert>
               )}
               {token && !error.startsWith('This link') && (
                 <Button variant="contained" size="large" disabled={busy} onClick={signIn} sx={{ py: 1.75, fontWeight: 700 }}>
-                  Sign in on this phone
+                  {pc ? 'Sign in on this PC' : 'Sign in on this phone'}
                 </Button>
               )}
-              <Button component={Link} to={ROUTES.LOGIN} size="small">Use my password</Button>
+              {!token && <Alert severity="info">This link is not complete. Please ask the admin for a new one.</Alert>}
             </>
           )}
         </Stack>
@@ -75,3 +80,5 @@ export default function LoginLink() {
     </Box>
   );
 }
+
+LoginLink.propTypes = { pc: PropTypes.bool };

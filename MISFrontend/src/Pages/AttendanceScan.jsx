@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 
-import { ROUTES } from '../constants/routes';
+import Notice from '../Components/Notice';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
 import { fetchQrToday, markByQr } from '../services/attendanceService';
 import { setStoredToken } from '../utils/authStorage';
-import { forgetScan, rememberScan } from '../utils/attendanceScan';
 
 const LABELS = { In: 'Start day', 'Lunch Out': 'Go for lunch', 'Lunch In': 'Back from lunch', Out: 'End day' };
 const DONE = { In: 'Day started', 'Lunch Out': 'Lunch started', 'Lunch In': 'Back from lunch', Out: 'Day ended' };
@@ -17,7 +16,8 @@ const clock = (time) => {
   return `${Number(h) % 12 || 12}:${m} ${Number(h) < 12 ? 'AM' : 'PM'}`;
 };
 
-// Each scan keeps the login alive, so a daily user is never asked again.
+// Each scan keeps the login alive, so a daily user never needs a new link. It also
+// takes away any fuller login this browser had.
 const keepSignedIn = (data) => { if (data.token) setStoredToken(data.token); };
 
 /** Opened on a phone by scanning the QR printed in the office. */
@@ -31,25 +31,26 @@ export default function AttendanceScan() {
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
-  // Before the redirect below runs, so the login page can find it.
-  if (!signedIn && code) rememberScan(code);
-
   useEffect(() => {
     if (!signedIn || !code) return undefined;
     let active = true;
-    rememberScan(code);
     setError('');
     fetchQrToday(code)
-      .then(({ data }) => { keepSignedIn(data); if (active) { setDay(data); forgetScan(); } })
+      .then(({ data }) => { keepSignedIn(data); if (active) setDay(data) })
       .catch((err) => {
-        if (err?.response?.status === 401) return; // on the way to login
-        forgetScan();
+        if (err?.response?.status === 401) return; // signed out: the page opens again
         if (active) setError(err?.response?.data?.message || 'No connection to the MIS. Please check your internet.');
       });
     return () => { active = false; };
   }, [code, signedIn, attempt]);
 
-  if (!signedIn) return <Navigate to={ROUTES.LOGIN} replace />;
+  if (!signedIn) {
+    return (
+      <Notice title="Attendance">
+        This phone is not set up yet. Ask the admin for your attendance link, open it once in this browser, and then scan the QR again.
+      </Notice>
+    );
+  }
 
   const mark = async (type) => {
     if (type === 'Out' && !window.confirm('End your day now?')) return;

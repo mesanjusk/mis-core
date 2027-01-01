@@ -34,6 +34,7 @@ import { ACCOUNT_ROLES, canViewPrintSent, isRoleAllowed } from '../../constants/
 import { getVisibleHomeTabs } from '../../Pages/homeTabs';
 import { assignDesignFile, moveDesignFileOrderToPrint, scanDesignFiles } from '../../services/designFileService';
 import { initialsFor } from '../../utils/avatarColor';
+import { isOfficePc } from '../../utils/authStorage';
 import WorkflowTeam from './WorkflowTeam';
 
 const ICONS = [CalendarTodayOutlined, FolderOutlined, GroupsOutlined, PauseCircleOutlineRounded,
@@ -433,7 +434,7 @@ export default function WorkflowApp({
               <Typography component="h2" variant="subtitle1" fontWeight={850}>{userName || 'Account'}</Typography>
               {userGroup && <Typography variant="body2" color="text.secondary">{userGroup}</Typography>}
               {userName && <Typography variant="body2" color="text.secondary">{noCounts ? '—' : jobs.filter((job) => job.assignee === userName).length} assigned jobs</Typography>}
-              {userName && <Button onClick={onSignOut} startIcon={<LogoutRounded />} variant="outlined" color="error">Sign out</Button>}
+              {userName && !isOfficePc() && <Button onClick={onSignOut} startIcon={<LogoutRounded />} variant="outlined" color="error">Sign out</Button>}
             </Stack>
           )}
         </Box>

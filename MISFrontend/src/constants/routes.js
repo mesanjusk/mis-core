@@ -5,6 +5,9 @@ export const ROUTES = {
   ROOT: '/',
   LOGIN: '/login',
   LOGIN_LINK: '/login-link',
+  PC_LINK: '/pc-link',
+  // Typed by admins; no page links to it.
+  ADMIN_LOGIN: '/admin-login',
   REGISTER: '/register',
   HOME: '/home',
   WORKFLOW_APP: '/workflow-app',
@@ -12,6 +15,7 @@ export const ROUTES = {
 
   ATTENDANCE_REPORT: '/attendance/report',
   ATTENDANCE_QR: '/admin/attendance-qr',
+  OFFICE_PCS: '/admin/office-pcs',
   // Printed inside the office QR: changing it breaks the printed copy.
   ATTENDANCE_SCAN: '/scan-attendance',
 

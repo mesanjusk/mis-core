@@ -21,7 +21,7 @@ const key = (name) => String(name || '').trim().toLowerCase();
  * first, then whoever else holds orders: nobody, the customer or a vendor.
  */
 export function pendingByPerson(users, byUser, tasks) {
-  const people = new Map(users.filter((u) => u.User_name).map((u) => [key(u.User_name), { name: u.User_name, uuid: u.User_uuid, user: true, orders: [], tasks: [] }]));
+  const people = new Map(users.filter((u) => u.User_name && !u.Office_pc).map((u) => [key(u.User_name), { name: u.User_name, uuid: u.User_uuid, user: true, orders: [], tasks: [] }]));
   for (const group of byUser) {
     if (!people.has(key(group.userName))) people.set(key(group.userName), { name: group.userName, user: false, orders: [], tasks: [] });
     people.get(key(group.userName)).orders.push(...group.tasks);

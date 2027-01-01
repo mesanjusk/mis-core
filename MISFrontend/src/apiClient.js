@@ -175,7 +175,9 @@ client.interceptors.response.use(
         redirectingToLogin = true;
         clearApiCache();
         clearStoredToken();
-        window.location.href = '/login';
+        // The scan page says itself what a signed-out phone must do.
+        if (window.location.pathname === '/scan-attendance') window.location.reload();
+        else window.location.href = '/login';
       }
       return Promise.reject(error);
     }

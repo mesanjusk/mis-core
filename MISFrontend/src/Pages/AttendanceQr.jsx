@@ -75,7 +75,7 @@ export default function AttendanceQr() {
       <Typography variant="h6" fontWeight={800}>Attendance QR</Typography>
       <Typography variant="body2" color="text.secondary">
         Print this once and put it up in the office. Staff scan it with their phone camera and mark their own
-        attendance. They sign in the first time only: with their password, or with a login link from below.
+        attendance. Each phone needs its link from below once, before the first scan. A phone that scans opens attendance only, also for an admin.
       </Typography>
 
       {code && (

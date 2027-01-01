@@ -28,8 +28,8 @@ beforeAll(async () => {
 afterAll(async () => { await new Promise((done) => { server.close(done); server.closeAllConnections?.(); }); await mongoose.disconnect(); await mongo.stop(); });
 
 const person = async (name, group, n) => {
-  const user = await Users.create({ User_name: name, User_group: group, Password: "x", Amount: 0, Mobile_number: `90000000${n}` });
-  return { id: String(user._id), token: jwt.sign({ id: String(user._id) }, process.env.ACCESS_TOKEN_SECRET) };
+  const user = await Users.create({ User_name: name, User_group: group, Password: "x", Office_pc: true, Amount: 0, Mobile_number: `90000000${n}` });
+  return { id: String(user._id), token: jwt.sign({ id: String(user._id), scope: "office_pc" }, process.env.ACCESS_TOKEN_SECRET) };
 };
 const call = async (who, method, path, body) => {
   const res = await fetch(base + path, { method, headers: { authorization: `Bearer ${who.token}`, "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });

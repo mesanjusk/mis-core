@@ -26,7 +26,7 @@ const Transaction   = require('../../src/repositories/transaction');
 
 process.env.ACCESS_TOKEN_SECRET = 'test-secret';
 
-const token = jwt.sign({ id: 'u1', userName: 'Staff', userGroup: 'office user', sv: 0 },
+const token = jwt.sign({ id: 'u1', userName: 'Staff', userGroup: 'office user', sv: 0, scope: 'office_pc' },
   process.env.ACCESS_TOKEN_SECRET);
 
 const app = express();
@@ -38,7 +38,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   Users.findById.mockReturnValue({
     select: () => ({ lean: async () => ({
-      _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0, permissions: {},
+      _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0, Office_pc: true, permissions: {},
     }) }),
   });
 });
@@ -152,7 +152,7 @@ describe('shared documents are built from server-held records', () => {
   test('a user denied posting cannot create a shared document', async () => {
     Users.findById.mockReturnValue({
       select: () => ({ lean: async () => ({
-        _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0,
+        _id: 'u1', User_name: 'Staff', User_group: 'office user', Session_version: 0, Office_pc: true,
         permissions: { canPostTransactions: false },
       }) }),
     });

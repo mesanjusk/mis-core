@@ -49,6 +49,8 @@ succeed or fail together go inside `atomically()` (`src/utils/atomically.js`).
 ## Operations
 
 - `GET /` — the process is up. `GET /ready` — the database answers too (200 or 503).
-- `JWT_EXPIRY` sets how long a login lasts (default `30d`).
+- `JWT_EXPIRY` sets how long an admin's or a phone's login lasts (default `30d`). An office PC stays signed in.
+- There is no staff password login. Admins sign in at `/admin-login`. Office PCs are added in Admin → Office PCs and
+  signed in once by a link. Staff phones get an attendance link in Admin → Attendance QR, which opens attendance only.
 - `TEST_MODE=true` is for a trial copy: no automatic jobs, no WhatsApp or email,
   no Drive changes. Never set it on the live service.

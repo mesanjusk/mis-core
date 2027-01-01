@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import axios from '../apiClient';
 import { AuthProvider } from '../context/AuthContext';
 import AttendanceScan from './AttendanceScan';
-import Login from './login';
+import Closed from './Closed';
 import { RequireAuth } from '../Components/routeGuards';
 
 vi.mock('../apiClient', () => ({ default: { get: vi.fn(), post: vi.fn() }, getApiBase: () => '' }));
@@ -15,33 +15,41 @@ const open = (path) => render(
   <MemoryRouter initialEntries={[path]}>
     <AuthProvider><Routes>
       <Route path="/scan-attendance" element={<AttendanceScan />} />
-      <Route path="/login" element={<Login />} />
+      <Route path="/login" element={<Closed />} />
       <Route path="/home" element={<RequireAuth><p>Home page</p></RequireAuth>} />
     </Routes></AuthProvider>
   </MemoryRouter>
 );
 
 const api = (url, body) => {
-  if (url === '/api/users/login') return Promise.resolve({ data: { token: 't', userGroup: 'Office User' } });
   if (url === '/api/attendance/qr/today') return Promise.resolve({ data: { name: 'Ramesh', marks: [], next: ['In'] } });
   return Promise.resolve({ data: { name: 'Ramesh', marks: [{ Type: body.type, Time: '09:35:06' }], next: ['Lunch Out', 'Out'] } });
 };
 
-it('a signed-out person signs in, returns to the scan and starts the day', async () => {
-  axios.post.mockImplementation(api);
-  const { container } = open('/scan-attendance?code=abc');
-  const [name, password] = container.querySelectorAll('input');
-  fireEvent.change(name, { target: { value: 'Ramesh' } });
-  fireEvent.change(password, { target: { value: 'secret-1' } });
-  fireEvent.submit(container.querySelector('form'));
+const token = (scope) => `h.${btoa(JSON.stringify(scope ? { scope } : {}))}.s`;
+const signIn = (scope) => { localStorage.setItem('mis_userName', 'Ramesh'); localStorage.setItem('mis_token', token(scope)); };
 
+it('starts the day, and takes a full login away from the browser', async () => {
+  signIn();
+  axios.post.mockImplementation(async (url, body) => {
+    const { data } = await api(url, body);
+    return { data: url.endsWith('/today') ? { ...data, token: token('attendance') } : data };
+  });
+  const scan = open('/scan-attendance?code=abc');
   fireEvent.click(await screen.findByText('Start day'));
-  expect(axios.post).toHaveBeenCalledWith('/api/users/login', { User_name: 'Ramesh', Password: 'secret-1', attendanceOnly: true });
-  expect(screen.queryByText('Open MIS')).toBeNull();
   expect(await screen.findByText('9:35 AM')).toBeTruthy();
   expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'In' });
-  expect(axios.get).not.toHaveBeenCalled(); // no Google Drive check on the way
-  expect(sessionStorage.length).toBe(0);
+  scan.unmount();
+  open('/home');
+  expect(await screen.findByText(/Scan the QR in the office/)).toBeTruthy();
+  expect(screen.queryByText('Home page')).toBeNull();
+});
+
+it('a phone that is not set up is told to ask for a link, with no password form', () => {
+  const { container } = open('/scan-attendance?code=abc');
+  expect(screen.getByText(/Ask the admin for your attendance link/)).toBeTruthy();
+  expect(container.querySelector('input')).toBeNull();
+  expect(axios.post).not.toHaveBeenCalled();
 });
 
 it('shows why an old QR is refused', async () => {
@@ -52,15 +60,23 @@ it('shows why an old QR is refused', async () => {
   expect(await screen.findByText('This QR is not valid any more.')).toBeTruthy();
 });
 
-it('a login by link opens the attendance page only, until a password is used', async () => {
-  localStorage.setItem('mis_userName', 'Ramesh');
-  localStorage.setItem('mis_token', `h.${btoa(JSON.stringify({ scope: 'attendance' }))}.s`);
-  const home = open('/home');
-  expect(await screen.findByText(/Scan the QR in the office/)).toBeTruthy();
-  expect(screen.queryByText('Home page')).toBeNull();
-  expect(screen.queryByText('Open MIS')).toBeNull();
+it('a phone login opens the attendance page only, whatever address is typed', async () => {
+  for (const path of ['/home', '/login']) {
+    signIn('attendance');
+    const page = open(path);
+    expect(await screen.findByText(/Scan the QR in the office/)).toBeTruthy();
+    expect(screen.queryByText('Home page')).toBeNull();
+    page.unmount();
+  }
   expect(axios.post).not.toHaveBeenCalled();
-  home.unmount();
+});
+
+it('without a login there is no sign-in form; an office PC goes straight in', () => {
+  const closed = open('/login');
+  expect(screen.getByText(/opens only on the office PCs/)).toBeTruthy();
+  expect(closed.container.querySelector('input')).toBeNull();
+  closed.unmount();
+  signIn('office_pc');
   open('/login');
-  expect(await screen.findByText('Sign In')).toBeTruthy();
+  expect(screen.getByText('Home page')).toBeTruthy();
 });

@@ -89,7 +89,7 @@ its log.
    stays the same, so Google sign-in, WhatsApp and the website keep working.
 4. Move sanjusk.in as described under "The website" below, then resume it.
 5. Connect the existing Vercel project to this repository (root `MISFrontend`).
-6. Sign in, open an old order, a ledger and a design file, and create one order.
+6. Sign in at `/admin-login`, open an old order, a ledger and a design file, and create one order.
    Its number must follow the last old one. Place a test order on sanjusk.in; it must
    show in the MIS Orders list within a minute.
 7. Delete the two GitHub secrets and the trial Render service.

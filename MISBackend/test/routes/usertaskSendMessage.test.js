@@ -60,13 +60,13 @@ const Users = require('../../src/repositories/users');
 Users.findById.mockImplementation((id) => ({
   select: () => ({
     lean: async () => ({
-      _id: id, User_name: 'tester', User_group: 'Office User', Session_version: 0,
+      _id: id, User_name: 'tester', User_group: 'Office User', Session_version: 0, Office_pc: true,
       permissions: {},
     }),
   }),
 }));
 
-const TOKEN = jwt.sign({ id: 'u-1', userName: 'tester', sv: 0 }, process.env.ACCESS_TOKEN_SECRET);
+const TOKEN = jwt.sign({ id: 'u-1', userName: 'tester', sv: 0, scope: 'office_pc' }, process.env.ACCESS_TOKEN_SECRET);
 const post = (body) =>
   request(app).post('/api/usertasks/send-message').set('Authorization', `Bearer ${TOKEN}`).send(body);
 
@@ -151,7 +151,7 @@ describe('POST /api/usertasks/send-message', () => {
     // A token of its own: the limiter keys on user id + path, so reusing the
     // shared one would start this test partway through the window the
     // preceding cases already spent.
-    const burstToken = jwt.sign({ id: 'u-burst', userName: 'burst', sv: 0 }, process.env.ACCESS_TOKEN_SECRET);
+    const burstToken = jwt.sign({ id: 'u-burst', userName: 'burst', sv: 0, scope: 'office_pc' }, process.env.ACCESS_TOKEN_SECRET);
     const burstPost = () =>
       request(app)
         .post('/api/usertasks/send-message')
