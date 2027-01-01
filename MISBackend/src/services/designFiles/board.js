@@ -14,26 +14,34 @@ const { stageLabel, stageColor } = require('./stages');
 const { folderStageNumber, extractOrderNumber, listChildren, TEMP_CUSTOMER_UUID, applyLinks, applyAssignments } = require('./fileHelpers');
 const logger = require('../../utils/logger');
 
-/** The office's 0 Today, once its link is saved and this MIS is live. */
-async function officeFolder() {
-  if (!isNewMis() || isTestMode()) return '';
-  return (await AppSetting.getSetting('drive_sync', {}))?.daily || '';
+/** The office's 0 Today, 1 Month and 3 Clients, once their links are saved and this MIS is live. */
+async function officeFolders() {
+  const saved = !isNewMis() || isTestMode() ? null : await AppSetting.getSetting('drive_sync', {});
+  return { daily: saved?.daily || '', archive: saved?.archive || '', clients: saved?.clients || '' };
 }
 
 /** The folders the board reads: [{ id, office }]. */
 async function boardFolders() {
   const own = process.env.DRIVE_DAILY_FOLDER_ID || '';
-  const office = await officeFolder();
+  const office = (await officeFolders()).daily;
   return [...(office ? [{ id: office, office: true }] : []), ...(own && own !== office ? [{ id: own, office: false }] : [])];
 }
 
-/** A file lying in the office's 0 Today. MIS does not rename those from the board; the sync does. */
+/**
+ * A file lying in the office's 0 Today or 1 Month. MIS does not rename those from
+ * the board; the sync does. The deepest is 1 Month / 2025-2026 / month / day / Final / folder / file.
+ */
 async function isOfficeFile(drive, fileId) {
-  const office = await officeFolder();
-  if (!office) return false;
-  const parentOf = async (id) => (await drive.files.get({ fileId: id, fields: 'id,parents', supportsAllDrives: true })).data.parents?.[0] || '';
-  const folder = await parentOf(fileId);
-  return Boolean(folder) && (folder === office || await parentOf(folder) === office);
+  const saved = await officeFolders();
+  const office = [saved.daily, saved.archive].filter(Boolean);
+  const own = [process.env.DRIVE_DAILY_FOLDER_ID, process.env.DRIVE_ARCHIVE_FOLDER_ID];
+  let id = fileId;
+  for (let level = 0; office.length && level < 7; level += 1) {
+    id = (await drive.files.get({ fileId: id, fields: 'id,parents', supportsAllDrives: true })).data?.parents?.[0];
+    if (!id || own.includes(id)) return false;
+    if (office.includes(id)) return true;
+  }
+  return false;
 }
 
 /** The files of all folders of the board. */
@@ -175,4 +183,4 @@ async function boardFiles() {
 }
 const forgetBoard = () => { kept = { at: 0, files: [] }; };
 
-module.exports = { boardFolders, isOfficeFile, listBoard, joinOrders, boardFiles, forgetBoard };
+module.exports = { officeFolders, boardFolders, isOfficeFile, listBoard, joinOrders, boardFiles, forgetBoard };

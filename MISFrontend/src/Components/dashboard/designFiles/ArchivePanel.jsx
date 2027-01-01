@@ -31,7 +31,9 @@ import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded';
 import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded';
 import ExpandLessRoundedIcon from '@mui/icons-material/ExpandLessRounded';
 import FileDownloadRoundedIcon from '@mui/icons-material/FileDownloadRounded';
+import { Link as RouterLink } from 'react-router-dom';
 import axios from '../../../apiClient';
+import { ROUTES } from '../../../constants/routes';
 import {
   applyArchiveConfirmation,
   normalizeArchiveScan,
@@ -131,9 +133,9 @@ function ArchiveDateGroup({ dateGroup, onConfirm, onCreatePrintJob, onEditPrintJ
             <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10, lineHeight: 1 }}>{dateGroup.monthName}</Typography>
           )}
         </Box>
-        <Chip label={folderSummary.pending ? `${folderSummary.pending} pending` : 'All confirmed'}
+        {folderSummary.status !== 'empty' && <Chip label={folderSummary.pending ? `${folderSummary.pending} pending` : 'All confirmed'}
           size="small" color={folderSummary.pending ? 'warning' : 'success'}
-          sx={{ fontWeight: 700, fontSize: 10, height: 20, '& .MuiChip-label': { px: 0.75 } }} />
+          sx={{ fontWeight: 700, fontSize: 10, height: 20, '& .MuiChip-label': { px: 0.75 } }} />}
         <Chip label={`${dateGroup.fileCount} file${dateGroup.fileCount !== 1 ? 's' : ''}`} size="small"
           sx={{ fontSize: 10, height: 18, bgcolor: 'background.paper', '& .MuiChip-label': { px: 0.75 } }} />
       </Stack>
@@ -155,7 +157,7 @@ function ArchiveDateGroup({ dateGroup, onConfirm, onCreatePrintJob, onEditPrintJ
 /** One folder in the archive browser — month or date. */
 function FolderTile({ name, caption, onOpen, summary }) {
   const folderColor = archiveFolderStatusSx[summary?.status || 'empty'];
-  const hasFiles = (summary?.total || 0) > 0;
+  const hasStatus = Boolean(summary) && summary.status !== 'empty';
   return (
     <Paper
       variant="outlined"
@@ -171,7 +173,7 @@ function FolderTile({ name, caption, onOpen, summary }) {
       <Box sx={{ minWidth: 0, flex: 1 }}>
         <Typography variant="body2" fontWeight={700} noWrap sx={{ fontSize: 12.5 }}>{name}</Typography>
         <Typography variant="caption" color="text.secondary" sx={{ fontSize: 10.5 }}>{caption}</Typography>
-        {hasFiles && <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontSize: 10,
+        {hasStatus && <Typography variant="caption" sx={{ display: 'block', mt: 0.25, fontSize: 10,
           fontWeight: 800, color: folderColor.color }}>
           {summary.pending ? `⚠ ${summary.pending} pending confirmation` : '✓ All confirmed'}
         </Typography>}
@@ -230,6 +232,11 @@ function ClientFoldersBrowser({ onExit = null, onSetup = null, refreshKey = 0 })
       <MyComputerCrumbs trail={trail} />
       {state.loading && <LinearProgress sx={{ height: 2, mb: 1 }} aria-label="Loading 3 Clients" />}
       {state.error && <Alert severity="error" sx={{ mb: 1 }}>{state.error}</Alert>}
+      {!state.loading && data?.officeMissing && onSetup && (
+        <Alert severity="info" sx={{ mb: 1 }} action={<Button size="small" component={RouterLink} to={ROUTES.DRIVE_SYNC}>Add the folder</Button>}>
+          The customer folders of your 3 Clients folder are not shown yet. Save its link in Google Drive sync.
+        </Alert>
+      )}
       {!state.loading && data && data.configured === false && (
         <Alert severity="info" action={onSetup && <Button size="small" onClick={onSetup}>Set up</Button>}>
           The 3 Clients folder has not been set up yet.{onSetup ? '' : ' Ask an admin to set it up.'}
@@ -407,7 +414,7 @@ export function ArchivePanel({ onConfirm, confirmation, onEditPrintJob, viewMode
   const selectedIds = new Set(Object.keys(selectedMap));
 
   const allFiles = archiveData?.dates?.flatMap((d) => d.sections.flatMap((s) => s.files)) || [];
-  const unmatchedFiles = allFiles.filter((f) => !f.matched && !f.isDraft);
+  const unmatchedFiles = allFiles.filter((f) => !f.matched && !f.isDraft && !f.officeFile);
 
   const exportArchiveCSV = (selectedOnly = false) => {
     const rows = selectedOnly ? selectedFiles : allFiles;

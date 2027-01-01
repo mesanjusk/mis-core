@@ -246,8 +246,8 @@ const DRIVE_FOLDER_MIME = 'application/vnd.google-apps.folder';
 const DRIVE_SHORTCUT_MIME = 'application/vnd.google-apps.shortcut';
 const CLIENT_FOLDER_MAX_DEPTH = 4;
 
-/** Folder names from 3 Clients down to folderId, or null when it is not inside. */
-async function clientFolderPath(drive, folderId, rootId) {
+/** Folder names from one of the 3 Clients folders down to folderId, or null when it is not inside. */
+async function clientFolderPath(drive, folderId, rootIds) {
   const trail = [];
   let current = folderId;
   for (let depth = 0; depth < CLIENT_FOLDER_MAX_DEPTH; depth += 1) {
@@ -255,7 +255,7 @@ async function clientFolderPath(drive, folderId, rootId) {
     if (!data || data.trashed || data.mimeType !== DRIVE_FOLDER_MIME) return null;
     trail.unshift({ id: data.id, name: data.name });
     const parents = data.parents || [];
-    if (parents.includes(rootId)) return trail;
+    if (parents.some((id) => rootIds.includes(id))) return trail;
     if (!parents.length) return null;
     [current] = parents;
   }

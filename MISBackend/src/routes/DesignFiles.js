@@ -51,7 +51,7 @@ const Transaction = require('../repositories/transaction');
 const Usertasks = require('../repositories/usertask');
 const { upsertVendorJob } = require('../services/vendorJobService');
 const { postCustomerInvoice } = require('../services/accountingPostingService');
-const { ensureArchiveOrderFolderSafe, isWaitingPrintFolder, parseFolderDate, monthFolderSortKey } = require('../services/driveArchiveFolderService');
+const { ensureArchiveOrderFolderSafe } = require('../services/driveArchiveFolderService');
 const { assignOrderToUser } = require('../services/orderTaskService');
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const { normalizePhone } = require('../utils/phone');
@@ -68,13 +68,12 @@ const WorkflowCustomer = require('../services/workflowCustomerAccountService');
 const { checkLinePrices, isPriceAdmin } = require('../services/linePriceCheck');
 const { normalizePriceChoice } = require('../utils/orderHelpers');
 const { stageLabel, stageColor, syncOrderStagesFromFolders } = require('../services/designFiles/stages');
-const { boardFolders, isOfficeFile, listBoard, joinOrders } = require('../services/designFiles/board');
+const { archiveFolders, scanArchives } = require('../services/designFiles/archive');
+const { officeFolders, boardFolders, isOfficeFile, listBoard, joinOrders } = require('../services/designFiles/board');
 const {
   folderStageNumber,
   extractOrderNumber,
   listChildren,
-  applyLinks,
-  applyAssignments,
   alreadyPrefixedWithOrder,
   sanitize,
   getOrCreateTempCustomer,
@@ -84,7 +83,6 @@ const {
   DRIVE_FOLDER_MIME,
   DRIVE_SHORTCUT_MIME,
   clientFolderPath,
-  archiveSectionStage,
 } = require('../services/designFiles/fileHelpers');
 
 const router = express.Router();
@@ -173,7 +171,7 @@ router.get('/config-check', async (_req, res) => {
   const folders = await boardFolders().catch(() => []);
   return res.json({
     configured: folders.length > 0 || !!process.env.DRIVE_DAILY_FOLDER_ID,
-    archiveConfigured: !!process.env.DRIVE_ARCHIVE_FOLDER_ID,
+    archiveConfigured: (await archiveFolders().catch(() => [])).length > 0 || !!process.env.DRIVE_ARCHIVE_FOLDER_ID,
     // The new MIS uses the folders made in Test and go live and those of Google Drive sync, never the Render settings.
     ownFolders: isNewMis(),
     // Live, but the link of the office's 0 Today is not saved in Google Drive sync.
@@ -1406,38 +1404,45 @@ router.post('/update-print-job', canManageDesignFiles, async (req, res) => {
 
 router.get('/client-folders', async (req, res) => {
   try {
-    const { clientsFolderId } = await ClientFolders.status();
-    if (!clientsFolderId) {
-      return res.json({ success: true, configured: false, path: [], folders: [], files: [] });
+    // MIS's own 3 Clients and the office's. A customer in both is one folder with two ids.
+    const office = (await officeFolders()).clients;
+    const roots = [...new Set([office, (await ClientFolders.status()).clientsFolderId].filter(Boolean))];
+    const officeMissing = isNewMis() && !isTestMode() && !office;
+    if (!roots.length) {
+      return res.json({ success: true, configured: false, officeMissing, path: [], folders: [], files: [] });
     }
     const requested = String(req.query?.folderId || '').trim();
-    if (requested && !/^[A-Za-z0-9_-]{10,100}$/.test(requested)) {
+    if (requested && !/^[A-Za-z0-9_-]{10,100}(,[A-Za-z0-9_-]{10,100}){0,4}$/.test(requested)) {
       return res.status(400).json({ success: false, message: 'Invalid folder' });
     }
     const drive = await getAuthorizedDriveClient();
-    let folderId = clientsFolderId;
+    let folderIds = roots;
     let path = [];
-    if (requested && requested !== clientsFolderId) {
-      path = await clientFolderPath(drive, requested, clientsFolderId);
-      if (!path) return res.status(404).json({ success: false, message: 'That folder is not inside 3 Clients.' });
-      folderId = requested;
+    if (requested && !roots.includes(requested)) {
+      folderIds = requested.split(',');
+      const paths = await Promise.all(folderIds.map((id) => clientFolderPath(drive, id, roots)));
+      if (paths.some((found) => !found)) return res.status(404).json({ success: false, message: 'That folder is not inside 3 Clients.' });
+      [path] = paths;
     }
 
     const children = [];
-    let pageToken;
-    do {
-      const { data } = await drive.files.list({
-        q: `'${folderId}' in parents and trashed = false`,
-        fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,shortcutDetails(targetId,targetMimeType))',
-        pageSize: 1000,
-        pageToken,
-        supportsAllDrives: true,
-        includeItemsFromAllDrives: true,
-      });
-      children.push(...(data.files || []));
-      pageToken = data.nextPageToken || null;
-    } while (pageToken);
+    for (const folderId of folderIds) {
+      let pageToken;
+      do {
+        const { data } = await drive.files.list({
+          q: `'${folderId}' in parents and trashed = false`,
+          fields: 'nextPageToken, files(id,name,mimeType,modifiedTime,shortcutDetails(targetId,targetMimeType))',
+          pageSize: 1000,
+          pageToken,
+          supportsAllDrives: true,
+          includeItemsFromAllDrives: true,
+        });
+        children.push(...(data.files || []));
+        pageToken = data.nextPageToken || null;
+      } while (pageToken);
+    }
 
+    const sameName = (a, b) => String(a).trim().toLowerCase() === String(b).trim().toLowerCase();
     const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true });
     const folders = [];
     const files = [];
@@ -1445,7 +1450,11 @@ router.get('/client-folders', async (req, res) => {
       const isShortcut = child.mimeType === DRIVE_SHORTCUT_MIME;
       const targetMime = isShortcut ? child.shortcutDetails?.targetMimeType : child.mimeType;
       // Folder shortcuts would lead outside 3 Clients; only real sub-folders are browsable.
-      if (child.mimeType === DRIVE_FOLDER_MIME) folders.push({ id: child.id, name: child.name });
+      if (child.mimeType === DRIVE_FOLDER_MIME) {
+        const same = folderIds.length > 1 && folders.find((f) => sameName(f.name, child.name) && f.id.split(',').length < 5);
+        if (same) same.id += `,${child.id}`;
+        else folders.push({ id: child.id, name: child.name });
+      }
       else if (targetMime !== DRIVE_FOLDER_MIME) {
         const fileId = isShortcut ? child.shortcutDetails?.targetId : child.id;
         if (fileId) files.push({ fileId, fileName: child.name, modifiedTime: child.modifiedTime || null, shortcut: isShortcut });
@@ -1453,7 +1462,7 @@ router.get('/client-folders', async (req, res) => {
     }
     folders.sort(byName);
     files.sort((a, b) => String(b.fileName || '').localeCompare(String(a.fileName || ''), undefined, { numeric: true }));
-    return res.json({ success: true, configured: true, path, folders, files });
+    return res.json({ success: true, configured: true, officeMissing, path, folders, files });
   } catch (err) {
     logger.error({ err: err?.message }, 'design-files/client-folders error');
     return res.status(err?.reconnectRequired ? 401 : 500).json({
@@ -1466,185 +1475,11 @@ router.get('/client-folders', async (req, res) => {
 
 router.get('/scan-archive', async (_req, res) => {
   try {
-    const archiveFolderId = process.env.DRIVE_ARCHIVE_FOLDER_ID;
-    if (!archiveFolderId) {
+    const folders = await archiveFolders();
+    if (!folders.length) {
       return res.status(400).json({ success: false, message: 'DRIVE_ARCHIVE_FOLDER_ID not configured' });
     }
-
-    const drive = await getAuthorizedDriveClient();
-
-    // 1. Get ALL month subfolders, sorted chronologically
-    const monthSubfolders = await listChildren(drive, archiveFolderId, 'application/vnd.google-apps.folder');
-    if (!monthSubfolders.length) {
-      return res.json({ success: true, months: [], dates: [], summary: { total: 0, unmatched: 0 } });
-    }
-
-    monthSubfolders.sort((a, b) => {
-      const [ya, ma] = monthFolderSortKey(a.name);
-      const [yb, mb] = monthFolderSortKey(b.name);
-      return ya !== yb ? ya - yb : ma - mb;
-    });
-
-    const allFilesFlat = [];
-    const allDateGroups = [];
-
-    // 2. For each month folder, scan all date subfolders
-    for (const monthFolder of monthSubfolders) {
-      const dateFolders = await listChildren(drive, monthFolder.id, 'application/vnd.google-apps.folder');
-      dateFolders.sort((a, b) => b.name.localeCompare(a.name));
-
-      const monthDateGroups = await Promise.all(
-        dateFolders.map(async (dateFolder) => {
-          const sectionFolders = await listChildren(drive, dateFolder.id, 'application/vnd.google-apps.folder');
-
-          const sections = await Promise.all(
-            sectionFolders.map(async (sectionFolder) => {
-              const sectionStageNum = archiveSectionStage(sectionFolder.name);
-              const files = (await listChildren(drive, sectionFolder.id)).filter((file) => !isWaitingPrintFolder(file));
-              const mapped = files.map((file) => ({
-                fileId: file.id,
-                fileName: file.name,
-                modifiedTime: file.modifiedTime,
-                createdTime: file.createdTime,
-                size: file.size || null,
-                dateFolderName: dateFolder.name,
-                monthFolderName: monthFolder.name,
-                sectionFolderName: sectionFolder.name,
-                isFolder: file.mimeType === DRIVE_FOLDER_MIME,
-                stageNumber: sectionStageNum,
-                stageLabel: sectionStageNum ? stageLabel(sectionStageNum) : sectionFolder.name,
-                stageColor: sectionStageNum ? stageColor(sectionStageNum) : null,
-                extractedOrderNumber: extractOrderNumber(file.name),
-              }));
-              allFilesFlat.push(...mapped);
-              return {
-                sectionName: sectionFolder.name,
-                stageNumber: sectionStageNum,
-                stageLabel: sectionStageNum ? stageLabel(sectionStageNum) : sectionFolder.name,
-                stageColor: sectionStageNum ? stageColor(sectionStageNum) : null,
-                files: mapped,
-              };
-            })
-          );
-
-          // Flat files directly in the date folder (no section subfolder)
-          const flatFiles = (await listChildren(drive, dateFolder.id)).filter(
-            (f) => f.mimeType !== 'application/vnd.google-apps.folder'
-          );
-          const flatMapped = flatFiles.map((file) => ({
-            fileId: file.id,
-            fileName: file.name,
-            modifiedTime: file.modifiedTime,
-            createdTime: file.createdTime,
-            size: file.size || null,
-            dateFolderName: dateFolder.name,
-            monthFolderName: monthFolder.name,
-            sectionFolderName: null,
-            stageNumber: null,
-            stageLabel: null,
-            stageColor: null,
-            extractedOrderNumber: extractOrderNumber(file.name),
-          }));
-          if (flatMapped.length) {
-            allFilesFlat.push(...flatMapped);
-            sections.push({ sectionName: 'Other', stageNumber: null, stageLabel: null, stageColor: null, files: flatMapped });
-          }
-
-          const fileCount = sections.reduce((s, sec) => s + sec.files.length, 0);
-          return {
-            dateName: dateFolder.name,
-            monthName: monthFolder.name,
-            dateFolderId: dateFolder.id,
-            sections: sections.filter((s) => s.files.length > 0),
-            fileCount,
-          };
-        })
-      );
-
-      allDateGroups.push(...monthDateGroups.filter((d) => d.fileCount > 0));
-    }
-
-    // Sort all date groups newest-first across all months
-    allDateGroups.sort((a, b) => {
-      const da = parseFolderDate(a.dateName);
-      const db = parseFolderDate(b.dateName);
-      if (!da && !db) return 0;
-      if (!da) return 1;
-      if (!db) return -1;
-      return db - da;
-    });
-
-    // 3. Batch-match by order number across all files
-    const orderNumbers = [...new Set(allFilesFlat.map((f) => f.extractedOrderNumber).filter(Boolean))];
-    const orders = orderNumbers.length
-      ? await Orders.find(
-          { Order_Number: { $in: orderNumbers } },
-          { Order_uuid: 1, Order_Number: 1, stage: 1, Amount: 1, isTemporary: 1, Customer_uuid: 1 }
-        ).lean()
-      : [];
-    const orderByNumber = {};
-    orders.forEach((o) => { orderByNumber[o.Order_Number] = o; });
-
-    const archiveCustomerUuids = [...new Set(orders.map((o) => o.Customer_uuid).filter(Boolean))];
-    const archiveCustomerNameByUuid = {};
-    if (archiveCustomerUuids.length) {
-      const customerDocs = await Customers.find(
-        { Customer_uuid: { $in: archiveCustomerUuids } },
-        { Customer_uuid: 1, Customer_name: 1 }
-      ).lean();
-      customerDocs.forEach((c) => { archiveCustomerNameByUuid[c.Customer_uuid] = c.Customer_name; });
-    }
-
-    function enrichFile(file) {
-      const order = file.extractedOrderNumber ? orderByNumber[file.extractedOrderNumber] || null : null;
-      return {
-        ...file,
-        matched: !!order,
-        orderUuid: order?.Order_uuid || null,
-        orderNumber: order?.Order_Number || file.extractedOrderNumber || null,
-        orderStage: order?.stage || null,
-        orderAmount: order?.Amount || null,
-        isTemporaryOrder: order?.isTemporary || false,
-        customerName: order ? archiveCustomerNameByUuid[order.Customer_uuid] || null : null,
-      };
-    }
-
-    // 4. Apply enrichment to the nested structure
-    const enrichedDates = allDateGroups.map((dateGroup) => ({
-      ...dateGroup,
-      sections: dateGroup.sections.map((section) => ({
-        ...section,
-        files: section.files.map(enrichFile),
-      })),
-    }));
-
-    // 5. Apply DesignFileLink matches for archive files
-    const allEnrichedFlat = enrichedDates.flatMap((d) => d.sections.flatMap((s) => s.files));
-    let linkedEnrichedFlat = await applyLinks(allEnrichedFlat);
-    linkedEnrichedFlat = await applyAssignments(linkedEnrichedFlat);
-    const linkedById = {};
-    linkedEnrichedFlat.forEach((f) => { linkedById[f.fileId] = f; });
-
-    const finalDates = enrichedDates.map((dateGroup) => ({
-      ...dateGroup,
-      sections: dateGroup.sections.map((section) => ({
-        ...section,
-        files: section.files.map((f) => linkedById[f.fileId] || f),
-      })),
-    }));
-
-    const summary = {
-      total: linkedEnrichedFlat.length,
-      matched: linkedEnrichedFlat.filter((f) => f.matched).length,
-      unmatched: linkedEnrichedFlat.filter((f) => !f.matched).length,
-    };
-
-    return res.json({
-      success: true,
-      months: monthSubfolders.map((m) => m.name),
-      dates: finalDates,
-      summary,
-    });
+    return res.json({ success: true, ...await scanArchives(await getAuthorizedDriveClient(), folders) });
   } catch (err) {
     logger.error({ err }, 'design-files/scan-archive error');
     if (err?.reconnectRequired) {

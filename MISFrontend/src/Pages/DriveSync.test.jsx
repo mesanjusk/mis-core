@@ -53,3 +53,14 @@ test('finds the folders first', async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Find 0 Today and 1 Month' }));
   expect(await screen.findByLabelText('Link of 0 Today')).toBeTruthy();
 });
+
+test('the link of 3 Clients is saved on its own', async () => {
+  api.get.mockResolvedValue(answer({ on: true, lastRunAt: 'now', clients: null }));
+  api.post.mockResolvedValue(answer({ on: true, lastRunAt: 'now', clients: { name: '3 Clients', link: 'z' } }));
+  open();
+  fireEvent.change(await screen.findByLabelText('Link of 3 Clients'), { target: { value: 'link' } });
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save 3 Clients' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Save 3 Clients' }));
+  expect(await screen.findByRole('link', { name: '3 Clients' })).toBeTruthy();
+  expect(api.post.mock.calls[0]).toEqual(['/api/drive-sync/clients?read=1', { link: 'link' }, expect.anything()]);
+});

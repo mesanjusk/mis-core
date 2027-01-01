@@ -37,6 +37,12 @@ describe('archive date and month folder alerts', () => {
     ])).toEqual({ total: 4, confirmed: 3, pending: 1, status: 'pending' });
   });
 
+  it('does not wait for orders for the older files of the office', () => {
+    const office = { ...pending('9'), officeFile: true };
+    expect(archiveFolderSummary([date([office])])).toEqual({ total: 1, confirmed: 0, pending: 0, status: 'empty' });
+    expect(archiveFolderSummary([date([office, pending('1')])])).toMatchObject({ pending: 1, status: 'pending' });
+  });
+
   it('leaves an empty folder neutral and provides distinct green/amber appearances', () => {
     expect(archiveFolderSummary([]).status).toBe('empty');
     expect(archiveFolderStatusSx.pending.bgcolor).not.toBe(archiveFolderStatusSx.confirmed.bgcolor);

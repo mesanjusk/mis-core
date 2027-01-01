@@ -68,6 +68,15 @@ async function setFolders({ daily, archive, from } = {}) {
   await save({ daily: a.id, archive: b.id, dailyName: a.name, archiveName: b.name, from: day, error: "" });
 }
 
+/** The office's 3 Clients. The Design Board only shows it, so this can change while the sync runs. */
+async function setClients({ link } = {}) {
+  if (!isNewMis()) throw refuse(409, "This is only for the new MIS.");
+  const folder = await checkFolder(await connect(), link, "3 Clients");
+  const s = await load();
+  if ([s.daily, s.archive].includes(folder.id)) throw refuse(400, "This is the folder of 0 Today or 1 Month. Paste the link of 3 Clients.");
+  await save({ clients: folder.id, clientsName: folder.name });
+}
+
 // ---------- What is there ----------
 async function look(drive, setting) {
   const seen = await readFolders(drive, setting);
@@ -97,6 +106,7 @@ async function status({ read = false } = {}) {
   const out = {
     on: s.on, testing: isTestMode(), newMis: isNewMis(), from: s.from, startedAt: s.startedAt, lastRunAt: s.lastRunAt, error: s.error,
     folders: s.daily && s.archive ? { daily: { name: s.dailyName, link: `https://drive.google.com/drive/folders/${s.daily}` }, archive: { name: s.archiveName, link: `https://drive.google.com/drive/folders/${s.archive}` } } : null,
+    clients: s.clients ? { name: s.clientsName, link: `https://drive.google.com/drive/folders/${s.clients}` } : null,
     items: null,
   };
   if (!read || !out.folders) return out;
@@ -318,4 +328,4 @@ function init() {
   round();
 }
 
-module.exports = { KEY, status, setFolders, choose, start, stop, run, init, isOn };
+module.exports = { KEY, status, setFolders, setClients, choose, start, stop, run, init, isOn };
