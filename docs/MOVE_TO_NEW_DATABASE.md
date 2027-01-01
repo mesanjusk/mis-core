@@ -7,6 +7,15 @@
 > the parts about the website's settings and about switching the servers still apply.
 > The old MIS stays available for old records.
 
+## Customers of the old MIS (1 January)
+
+Only the customers and vendors come along, without balances or old entries. Admin opens
+**Excel Upload > Customers of the old MIS**: first it shows every name with its ledger group,
+then it adds them. Customers go under Sundry Debtors, vendors under Sundry Creditors. It can
+run again; nobody is added twice. The server needs `OLD_MONGO_URI` for this, which is only
+read. Remove it afterwards. Open orders and enquiries come from the Orders sheet of the
+upload file and keep their numbers. Do that **after** going live: going live removes orders.
+
 ## Testing and going live
 
 Admin > Test and go live does both. While testing, the new MIS has its own database, uses

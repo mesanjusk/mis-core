@@ -1,5 +1,5 @@
 /**
- * Adds customers, items and prices from the rows of an Excel file.
+ * Adds customers, items, prices, orders and enquiries from the rows of an Excel file.
  *
  * Nothing already in the MIS is changed: a name that exists is skipped, so the same
  * file can be uploaded again after fixing a few rows. The one addition to an
@@ -13,6 +13,7 @@ const Itemgroup = require('../repositories/itemgroup');
 const RateCard = require('../repositories/rateCard');
 const Transaction = require('../repositories/transaction');
 const { OPENING_BALANCE_SOURCE, postCustomerOpeningBalance } = require('./customerOpeningBalanceService');
+const { readOrders, saveOrder } = require('./orderUploadService');
 const { WEDDING_CARD_NAME } = require('../utils/weddingCardItems');
 const logger = require('../utils/logger');
 
@@ -219,7 +220,7 @@ async function readPrices(rows, itemsByName) {
   });
 }
 
-async function excelUpload({ customers = [], items = [], prices = [], openingDate, save = false, createdBy = 'system' }) {
+async function excelUpload({ customers = [], items = [], prices = [], orders = [], openingDate, save = false, createdBy = 'system' }) {
   const [customerGroups, itemGroups, existingItems] = await Promise.all([
     groupsFor(Customergroup), groupsFor(Itemgroup, 'Item_group_uuid defaultItemType stockTrackedDefault'),
     items.length || prices.length ? Items.find({}).select('Item_uuid Item_name Item_group unit').lean() : [],
@@ -229,6 +230,7 @@ async function excelUpload({ customers = [], items = [], prices = [], openingDat
     customers: await readCustomers(customers, customerGroups),
     items: await readItems(items, itemGroups, itemsByName),
     prices: await readPrices(prices, itemsByName),
+    orders: await readOrders(orders, mobileOf),
   };
   const newGroups = { customers: [...customerGroups.missing.values()], items: [...itemGroups.missing.values()] };
 
@@ -261,8 +263,18 @@ async function excelUpload({ customers = [], items = [], prices = [], openingDat
       });
     });
   }
+  if (save) {
+    for (const entry of read.orders.filter(({ report: { status } }) => status === 'new')) {
+      try {
+        entry.report.message = await saveOrder(entry, { createdBy });
+        entry.report.status = 'saved';
+      } catch (error) {
+        Object.assign(entry.report, { status: 'error', message: reasonOf(error, 'order') });
+      }
+    }
+  }
   const reports = (entries) => entries.map((entry) => entry.report);
-  return { newGroups, customers: reports(read.customers), items: reports(read.items), prices: reports(read.prices) };
+  return { newGroups, customers: reports(read.customers), items: reports(read.items), prices: reports(read.prices), orders: reports(read.orders) };
 }
 
-module.exports = { excelUpload, MAX_ROWS };
+module.exports = { excelUpload, mobileOf, MAX_ROWS };

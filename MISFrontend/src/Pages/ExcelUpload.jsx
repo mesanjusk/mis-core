@@ -6,6 +6,7 @@ import {
 import DownloadRoundedIcon from '@mui/icons-material/DownloadRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
 import axios from '../apiClient';
+import OldCustomers from '../Components/OldCustomers';
 import { SHEETS, downloadTemplate, readWorkbook, savingParts } from '../utils/excelUpload';
 
 // The new MIS starts on this day; the date can be changed on the screen.
@@ -88,11 +89,11 @@ export default function ExcelUpload() {
   const save = async () => {
     setError(''); setBusy('Saving…'); setProgress(0);
     const parts = savingParts(file, result);
-    const latest = Object.fromEntries(KEYS.map((key) => [key, new Map(result[key].map((r) => [r.row, r]))]));
+    const latest = Object.fromEntries(KEYS.map((key) => [key, new Map((result[key] || []).map((r) => [r.row, r]))]));
     try {
       for (const [i, part] of parts.entries()) {
-        const { data } = await axios.post('/api/excel-upload', { ...part, openingDate, save: true });
-        for (const key of KEYS) data.result[key].forEach((r) => latest[key].set(r.row, r));
+        const { data } = await axios.post('/api/excel-upload', { ...part, openingDate, save: true }, { timeout: 120000 });
+        for (const key of KEYS) (data.result[key] || []).forEach((r) => latest[key].set(r.row, r));
         setProgress(Math.round(((i + 1) / parts.length) * 100));
       }
       setDone(true);
@@ -105,7 +106,7 @@ export default function ExcelUpload() {
     }
   };
 
-  const all = result ? KEYS.flatMap((key) => result[key]) : [];
+  const all = result ? KEYS.flatMap((key) => result[key] || []) : [];
   const ready = count(all, 'new');
   const wrong = count(all, 'error');
   const newGroups = result && !done ? [...result.newGroups.customers, ...result.newGroups.items] : [];
@@ -114,7 +115,7 @@ export default function ExcelUpload() {
     <Box sx={{ p: { xs: 1, md: 2 }, maxWidth: 1000, mx: 'auto' }}>
       <Typography variant="h5" fontWeight={900}>Excel Upload</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        Add many customers, items and prices from one Excel file. Names already in the MIS are not changed.
+        Add many customers, items, prices, orders and enquiries from one Excel file. Names already in the MIS are not changed.
       </Typography>
 
       <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
@@ -131,6 +132,8 @@ export default function ExcelUpload() {
         </Stack>
       </Paper>
 
+      <OldCustomers />
+
       {busy && (
         <Box sx={{ mb: 2 }}>
           <Typography variant="body2" sx={{ mb: 0.5 }}>{busy} Keep this page open.</Typography>
@@ -146,6 +149,9 @@ export default function ExcelUpload() {
               {count(all, 'saved')} rows saved.{wrong ? ` ${wrong} rows were not saved: fix them in the file and upload it again.` : ''}
             </Alert>
           )}
+          {!done && result.testing && result.orders?.length > 0 && (
+            <Alert severity="warning">This MIS is still in test mode. Orders saved now are deleted when you press “Go live”. Go live first (Admin &gt; Test and go live), then upload this file.</Alert>
+          )}
           {newGroups.length > 0 && (
             <Alert severity="info">New groups will be made: {newGroups.join(', ')}. If one is a spelling mistake, fix the file first.</Alert>
           )}
@@ -157,7 +163,7 @@ export default function ExcelUpload() {
               {wrong > 0 && <Typography variant="body2" color="error" sx={{ mt: 1 }}>{wrong} rows need fixing and will not be saved now.</Typography>}
             </Box>
           )}
-          {KEYS.map((key) => <SheetResult key={key} title={SHEETS[key].title} rows={result[key]} />)}
+          {KEYS.map((key) => <SheetResult key={key} title={SHEETS[key].title} rows={result[key] || []} />)}
         </Stack>
       )}
     </Box>

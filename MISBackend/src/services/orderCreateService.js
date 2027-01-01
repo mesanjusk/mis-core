@@ -29,9 +29,10 @@ const fail = (status, message) => ({ status, data: { success: false, message } }
  * @param {{ admin?: boolean, user?: string, website?: object }} ctx
  *   admin: may keep a rate that differs from the price list.
  *   website: set only by the server, for an order placed on sanjusk.in.
+ *   number: set only by the server, for an uploaded order that has its number already.
  * @returns {Promise<{ status: number, data: object }>}
  */
-async function createOrder(body = {}, { admin = false, user = "", website = null } = {}) {
+async function createOrder(body = {}, { admin = false, user = "", website = null, number = 0 } = {}) {
   const {
     Customer_uuid,
     Status = [{}],
@@ -155,7 +156,7 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
   } else {
     newOrder = new Orders({
       Order_uuid: uuid(),
-      ...(isEnquiryOnly ? { Enquiry_Number: await nextEnquiryNumber(), enquiryDate: now } : { Order_Number: await nextOrderNumber() }),
+      ...(isEnquiryOnly ? { Enquiry_Number: await nextEnquiryNumber(number), enquiryDate: now } : { Order_Number: await nextOrderNumber(number) }),
       ...fields,
       createdBy,
       Status: updatedStatus,
