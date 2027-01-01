@@ -121,7 +121,7 @@ const HOME_TABS = [
   { id: 'teamFollowup', label: 'Team Follow-up', icon: PeopleAltRoundedIcon, Component: TeamFollowup },
   { id: 'inbox', label: 'Inbox', icon: ChatRoundedIcon, Component: HomeInbox, appOnly: true },
   { id: 'dayBook', label: 'Day Book', icon: MenuBookRoundedIcon, Component: DayBookHome, requiresAccounts: true },
-  { id: 'attendance', label: 'Attendance', icon: EventAvailableRoundedIcon, Component: AttendanceHome },
+  { id: 'attendance', label: 'Attendance', icon: EventAvailableRoundedIcon, Component: AttendanceHome, requiresAdmin: true },
   { id: 'orders', label: 'Orders', icon: ListAltRoundedIcon, Component: AllOrders },
   { id: 'outstanding', label: 'Outstanding', icon: AccountBalanceWalletRoundedIcon, Component: OutstandingReport },
   { id: 'payableAccount', label: 'Payable', icon: RequestQuoteRoundedIcon, Component: PayableAccount, requiresAccounts: true },
@@ -147,10 +147,10 @@ export function mayUseHomeTab(permissions, id) {
 const ON_WORKFLOW = ['dashboard', 'teamFollowup'];
 const ALWAYS = ['dashboard', 'paymentFollowup', 'pendingBills'];
 
-/** `app`: the tabs of the Workflow app, which also has the inbox. On Home, the inbox is in WhatsApp Cloud. */
-export function getVisibleHomeTabs(permissions, { app = false } = {}) {
+/** `admin`: an admin or owner; only they see attendance. `app`: the tabs of the Workflow app, which also has the inbox. On Home, the inbox is in WhatsApp Cloud. */
+export function getVisibleHomeTabs(permissions, { app = false, admin = false } = {}) {
   const available = HOME_TABS.filter((tab) =>
-    (app || !(tab.appOnly || ON_WORKFLOW.includes(tab.id))) && (!tab.requiresAccounts || permissions?.canViewAccounts !== false));
+    (app || !(tab.appOnly || ON_WORKFLOW.includes(tab.id))) && (!tab.requiresAccounts || permissions?.canViewAccounts !== false) && (!tab.requiresAdmin || admin));
   // Workflow is the home screen, so everyone has it; without the right to the board it shows the cards.
   return available.filter(({ id }) => ALWAYS.includes(id) || (!app && id === 'workflow') || mayUseHomeTab(permissions, id));
 }

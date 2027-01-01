@@ -1,4 +1,4 @@
-import { normalizeRoleKey } from '../constants/roles';
+import { ADMIN_ROLES, isRoleAllowed, normalizeRoleKey } from '../constants/roles';
 import { useAuth } from '../context/AuthContext';
 import { getStoredToken } from '../utils/authStorage';
 
@@ -15,6 +15,9 @@ export function useRoleKey() {
   const { userGroup } = useAuth();
   return userGroup ? normalizeRoleKey(userGroup) : '';
 }
+
+/** True for an admin or owner. */
+export const useIsAdmin = () => isRoleAllowed(ADMIN_ROLES, useRoleKey());
 
 /**
  * True when a usable session exists.

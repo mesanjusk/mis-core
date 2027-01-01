@@ -2,8 +2,9 @@ const jwt = require('jsonwebtoken');
 const { accessName } = require('./listMeanings');
 
 /**
- * The scope of a login made by a one-time link: it may only mark its own
- * attendance (requireAuth enforces it). A password login has no scope.
+ * The scope of a login made by a one-time link or from the scanned QR: it may
+ * only mark its own attendance (requireAuth enforces it). A password login on
+ * the normal login page has no scope.
  */
 const ATTENDANCE_ONLY = 'attendance';
 

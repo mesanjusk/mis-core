@@ -24,12 +24,6 @@ const hubCards = [
     actionPath: ROUTES.HOME,
   },
   {
-    title: 'Attendance',
-    description: 'Mark and review staff check-in / check-out.',
-    icon: <EventAvailableRoundedIcon color="primary" />,
-    actionPath: homeTabPath('attendance'),
-  },
-  {
     title: 'Attendance Report',
     description: 'Attendance history and summaries by staff member.',
     icon: <EventAvailableRoundedIcon color="primary" />,

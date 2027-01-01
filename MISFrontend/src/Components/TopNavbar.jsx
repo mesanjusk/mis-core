@@ -41,7 +41,6 @@ import { findCurrentItem, pathMatches, useNavMenu } from '../hooks/useNavMenu';
 import { homeTabPath } from '../Pages/homeTabPath';
 import { useDashboardCustomize } from '../Pages/Layout';
 import { NAVBAR_HEIGHT, SECTION_ICONS, kbdSx } from './navStyles';
-import AttendanceStatus from './dashboard/AttendanceStatus';
 import HomeTabsBar from './HomeTabsBar';
 import PeopleBar from './PeopleBar';
 import { clearApiCache } from '../apiClient.js';
@@ -300,11 +299,6 @@ export default function TopNavbar({ onOpenMenu, searchOpen, onSearchChange }) {
             <SearchRoundedIcon fontSize="small" />
           </IconButton>
         </Tooltip>
-
-        {/* Attendance — start/end day, next to the user's name */}
-        <Box sx={{ display: { xs: 'none', sm: 'flex' }, mx: 0.5 }}>
-          <AttendanceStatus />
-        </Box>
 
         {/* User menu */}
         <ButtonBase

@@ -25,14 +25,12 @@ import { useAuth } from '../context/AuthContext';
 const MessagesPanel = lazy(() => import('../Components/whatsappCloud/MessagesPanel'));
 const SanjuskInbox = lazy(() => import('./HomeInbox'));
 const SendMessagePanel = lazy(() => import('../Components/whatsappCloud/SendMessagePanel'));
-const WhatsAppAttendanceSettings = lazy(() => import('../Components/whatsappCloud/WhatsAppAttendanceSettings'));
 const WhatsAppMessageTemplates = lazy(() => import('../Components/whatsappCloud/WhatsAppMessageTemplates'));
 
 const navItems = [
   { key: 'inbox',            label: 'Chats' },
   { key: 'templates',        label: 'Templates' },
   { key: 'messageTemplates', label: 'Message Text' },
-  { key: 'settings',         label: 'Settings' },
 ];
 
 // The chats of the SanjuSK account (Advance → WhatsApp API); Chats are the direct Meta account's.
@@ -64,7 +62,7 @@ export default function WhatsAppCloudDashboard() {
   // ?tab=templates lets the retired standalone send page redirect
   // straight to the Templates tab here.
   const [searchParams] = useSearchParams();
-  const initialTab = ['inbox', ...(canOpenInbox ? ['sanjusk'] : []), 'templates', 'messageTemplates', 'settings'].includes(searchParams.get('tab'))
+  const initialTab = ['inbox', ...(canOpenInbox ? ['sanjusk'] : []), 'templates', 'messageTemplates'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'inbox';
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -128,7 +126,7 @@ export default function WhatsAppCloudDashboard() {
     if (tabKey === 'templates') return <SendMessagePanel />;
     if (tabKey === 'messageTemplates') return <WhatsAppMessageTemplates />;
     if (tabKey === 'projectHub' && isSuperAdmin) return <WhatsAppProjectHub />;
-    return <WhatsAppAttendanceSettings />;
+    return null;
   };
 
   const connectionChipColor =

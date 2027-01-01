@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 
 import { ROUTES } from '../constants/routes';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
 import { fetchQrToday, markByQr } from '../services/attendanceService';
-import { isAttendanceOnly, setStoredToken } from '../utils/authStorage';
+import { setStoredToken } from '../utils/authStorage';
 import { forgetScan, rememberScan } from '../utils/attendanceScan';
 
 const LABELS = { In: 'Start day', 'Lunch Out': 'Go for lunch', 'Lunch In': 'Back from lunch', Out: 'End day' };
@@ -100,8 +100,6 @@ export default function AttendanceScan() {
             </Button>
           ))}
           {day && !day.next.length && <Typography textAlign="center" color="text.secondary">Your day is complete.</Typography>}
-
-          {!isAttendanceOnly() && <Button component={Link} to={ROUTES.HOME} size="small">Open MIS</Button>}
         </Stack>
       </Paper>
     </Box>

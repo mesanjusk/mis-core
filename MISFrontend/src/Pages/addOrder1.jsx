@@ -1042,7 +1042,7 @@ export default function AddOrder1({ closeModal }) {
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
             <Typography variant="body2" color="text.secondary">
-              Assign this order now so it appears in that user&apos;s pending design queue and attendance popup.
+              Assign this order now so it appears in that user&apos;s pending design queue.
             </Typography>
             <TextField
               select

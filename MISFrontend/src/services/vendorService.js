@@ -26,8 +26,6 @@ export const fetchStockMovements = async () => unwrap(await axios.get('/api/vend
 export const fetchVendorSummary = async () => unwrap(await axios.get('/api/vendors/reports/summary'));
 export const fetchOrderListForAllocation = async () => unwrap(await axios.get('/api/vendors/orders/list'));
 
-export const fetchWhatsAppAttendanceSettings = async () => unwrap(await axios.get('/api/vendors/settings/whatsapp-attendance'));
-export const saveWhatsAppAttendanceSettings = async (payload) => unwrap(await axios.put('/api/vendors/settings/whatsapp-attendance', payload));
 
 export const fetchWhatsAppMessageTemplates = async () => unwrap(await axios.get('/api/vendors/settings/whatsapp-templates'));
 export const saveWhatsAppMessageTemplates = async (templates) => unwrap(await axios.put('/api/vendors/settings/whatsapp-templates', { templates }));

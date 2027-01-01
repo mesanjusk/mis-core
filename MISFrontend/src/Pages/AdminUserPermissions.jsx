@@ -35,7 +35,6 @@ const DEFAULT_PERMISSIONS = {
   canManageDesignFiles: true,
   canViewWhatsapp: true,
   canSendWhatsapp: false,
-  canMarkAttendanceWhatsapp: true,
   dashboardCards: [],
   allowedWidgets: [],
   topNavHidden: [],
@@ -50,7 +49,7 @@ const HOME_WIDGETS = [
   { id: 'transaction4D', label: 'Cash & Bank' },
   { id: 'delivery',       label: 'Delivery' },
   { id: 'bills',          label: 'Bills' },
-  { id: 'attendance',     label: 'Attendance' },
+  { id: 'attendance',     label: 'Attendance (admins only)' },
   { id: 'rateCalculator', label: 'Rate Calculator' },
   { id: 'dayBook',        label: 'Day Book' },
 ];
@@ -74,7 +73,6 @@ const PERMISSION_LABELS = [
   { key: 'canManageDesignFiles',  label: 'Manage Design Files', desc: 'Can change Drive files and send proofs' },
   { key: 'canViewWhatsapp',       label: 'View WhatsApp',       desc: 'Can see WhatsApp chats and live messages' },
   { key: 'canSendWhatsapp',       label: 'Send WhatsApp Messages', desc: 'Allow sending text, media, and templates. Disabled for staff by default.' },
-  { key: 'canMarkAttendanceWhatsapp', label: 'WhatsApp Attendance', desc: 'Can mark attendance from the registered WhatsApp number' },
 ];
 
 const ALL_SIDEBAR_GROUPS = SIDEBAR_GROUPS.map((g) => g.label);
@@ -496,8 +494,7 @@ export default function AdminUserPermissions() {
                       user.permissions?.sidebarGroups?.length > 0 ||
                       user.permissions?.allowedWidgets?.length > 0 ||
                       user.permissions?.topNavHidden?.length > 0 ||
-                      user.permissions?.menuHidden?.length > 0 ||
-                      user.permissions?.canMarkAttendanceWhatsapp === false
+                      user.permissions?.menuHidden?.length > 0
                     ) && (
                       <Chip size="small" label="Custom" color="primary" variant="outlined" sx={{ height: 18, fontSize: '0.65rem' }} />
                     )}

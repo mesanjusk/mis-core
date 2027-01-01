@@ -36,6 +36,8 @@ it('a signed-out person signs in, returns to the scan and starts the day', async
   fireEvent.submit(container.querySelector('form'));
 
   fireEvent.click(await screen.findByText('Start day'));
+  expect(axios.post).toHaveBeenCalledWith('/api/users/login', { User_name: 'Ramesh', Password: 'secret-1', attendanceOnly: true });
+  expect(screen.queryByText('Open MIS')).toBeNull();
   expect(await screen.findByText('9:35 AM')).toBeTruthy();
   expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'In' });
   expect(axios.get).not.toHaveBeenCalled(); // no Google Drive check on the way

@@ -48,7 +48,7 @@ test('jobs that message people or change Drive start only when that service is o
   const part = (from, to) => index.slice(index.indexOf(from), index.indexOf(to, index.indexOf(from)));
   const jobs = {
     [part('once("drive", live || drive', '\n  });')]: ['initDesignIntake()', 'initDesignCoverage()', 'initEarlyPrintFolders()', 'initClientFolderSync()'],
-    [part('once("whatsapp", live || whatsapp', '\n  });')]: ['initTaskDigestScheduler()', 'initProofFollowupScheduler()', 'initAttendanceReminderScheduler(', 'initSanjuskAttendancePoller()', 'initInboundWebhookRetry()'],
+    [part('once("whatsapp", live || whatsapp', '\n  });')]: ['initTaskDigestScheduler()', 'initProofFollowupScheduler()', 'initInboundWebhookRetry()'],
     [part('once("live", live,', '\n  });')]: ['initPrintSentSync()', 'initPrintSentWhatsAppSync()'],
   };
   for (const [block, names] of Object.entries(jobs)) for (const name of names) expect(block).toContain(name);

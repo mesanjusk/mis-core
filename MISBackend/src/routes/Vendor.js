@@ -13,7 +13,6 @@ const PublicInvoice = require('../repositories/publicInvoice');
 const StockMovement = require('../repositories/stockMovement');
 const Orders = require('../repositories/order');
 const Customers = require('../repositories/customer');
-const { getAttendanceConfig, saveAttendanceConfig } = require('../services/whatsappAttendanceService');
 const { getTemplates, saveTemplates } = require('../services/whatsappTemplateService');
 const { upsertVendorJob } = require('../services/vendorJobService');
 const { customerGroupsFor, customerGroupName } = require('../utils/listMeanings');
@@ -771,24 +770,6 @@ router.get('/orders/list', async (_req, res) => {
       .limit(200)
       .lean();
     res.json({ success: true, result: orders });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-router.get('/settings/whatsapp-attendance', async (_req, res) => {
-  try {
-    const config = await getAttendanceConfig();
-    res.json({ success: true, result: config });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-router.put('/settings/whatsapp-attendance', async (req, res) => {
-  try {
-    const config = await saveAttendanceConfig(req.body || {});
-    res.json({ success: true, result: config });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

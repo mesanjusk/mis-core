@@ -70,12 +70,12 @@ export default function PeopleBar() {
   const isAdmin = isRoleAllowed(ADMIN_ROLES, normalizeRoleKey(userGroup || ''));
   const [people, setPeople] = useState(null);
   const [failed, setFailed] = useState(false);
-  // Who marked attendance today; null while it is not known.
+  // Who marked attendance today, for admins only; null while it is not known.
   const [attended, setAttended] = useState(null);
   const [shown, setShown] = useState('');
 
   const load = useCallback(async () => {
-    fetchAttendanceForDay(indiaToday())
+    if (isAdmin) fetchAttendanceForDay(indiaToday())
       .then((res) => setAttended(new Set((res.data?.result || []).filter((r) => r.User?.length).map((r) => r.Employee_uuid))))
       .catch(() => setAttended(null));
     try {

@@ -23,7 +23,6 @@ import {
 import { groupNames } from '../Components/itemDesigns/optionModel';
 import { useListNames } from '../utils/masterLists';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
-import WhatsAppAttendanceSettings from '../Components/whatsappCloud/WhatsAppAttendanceSettings';
 import {
   createProductionJob,
   createVendorLedgerEntry,
@@ -279,7 +278,6 @@ export default function VendorPage() {
           <Tab value="ledger" label="Vendor Ledger" />
           <Tab value="jobs" label="Production Jobs" />
           <Tab value="stock" label="Stock Movements" />
-          <Tab value="whatsapp" label="WhatsApp Attendance" />
         </Tabs>
 
         <Box sx={{ p: 2.5 }}>
@@ -448,8 +446,6 @@ export default function VendorPage() {
               </Box>
             </Paper>
           ) : null}
-
-          {tab === 'whatsapp' ? <WhatsAppAttendanceSettings /> : null}
         </Box>
       </Paper>
 

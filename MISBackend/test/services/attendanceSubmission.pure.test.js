@@ -1,13 +1,11 @@
-// Attendance submission — the state machine both channels obey.
+// Attendance submission — the state machine every mark obeys.
 //
 // Attendance is the source of truth the whole Operations fallback reads: an
 // absent primary is what hands a responsibility to a backup. So a mark that
 // should have been refused, or one that was refused when it should have been
 // allowed, does not stay a small problem — it silently moves who owns work.
 //
-// The dashboard (routes/Attendance.js) and the WhatsApp bot
-// (services/whatsappAttendanceService.js) both call these helpers, which is
-// what stops the two channels drifting into different rules.
+// The QR (services/attendanceQrService.js) marks by these rules.
 
 const {
   TRANSITION_MAP,
