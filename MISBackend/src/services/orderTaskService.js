@@ -140,13 +140,13 @@ async function getPendingOrdersForUser(userOrName) {
   };
 }
 
-/** Every open order that is with this person now, whatever its stage. */
-async function getOpenOrdersOf(userName) {
-  const rows = (await Orders.find({ stage: { $nin: Array.from(CLOSED_STAGES) }, 'Status.Assigned': userName })
-    .select('Order_Number Enquiry_Number enquiryDate Customer_uuid orderNote stage dueDate Status isTemporary createdAt').sort({ dueDate: 1, createdAt: 1 }).lean())
-    .filter((row) => getLatestStatusTask(row)?.Assigned === userName && isPendingOrder(row));
-  const names = await buildCustomerNameMap(rows);
-  return rows.map((row) => ({ ...decorateOrder(row), customerName: names.get(row.Customer_uuid) || '' }));
+/** Every open order that is with this person now, whatever its stage. `names`: all names they are assigned under. */
+async function getOpenOrdersOf(names) {
+  const rows = (await Orders.find({ stage: { $nin: Array.from(CLOSED_STAGES) }, 'Status.Assigned': { $in: names } })
+    .select('Order_uuid Order_Number Enquiry_Number enquiryDate Customer_uuid orderNote stage dueDate Status isTemporary createdAt').sort({ dueDate: 1, createdAt: 1 }).lean())
+    .filter((row) => names.includes(getLatestStatusTask(row)?.Assigned) && isPendingOrder(row));
+  const customers = await buildCustomerNameMap(rows);
+  return rows.map((row) => ({ ...decorateOrder(row), customerName: customers.get(row.Customer_uuid) || '' }));
 }
 
 function normalizeMobile(value) {
@@ -471,6 +471,7 @@ module.exports = {
   getTomorrowDueDate,
   getPendingOrdersForUser,
   getOpenOrdersOf,
+  normalizeAssignedLabel,
   getPendingTasksOverview,
   assignOrderToUser,
   rolloverPendingOrders,

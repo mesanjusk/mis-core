@@ -17,6 +17,7 @@ export const ROUTES = {
   ATTENDANCE_QR: '/admin/attendance-qr',
   OFFICE_PCS: '/admin/office-pcs',
   DAILY_TASKS: '/admin/daily-tasks',
+  PENDING_REASONS: listPath('pending-reasons'),
   // Printed inside the office QR: changing it breaks the printed copy.
   ATTENDANCE_SCAN: '/scan-attendance',
 

@@ -211,8 +211,8 @@ async function applyAssignments(enriched) {
   if (!ids.length) return enriched;
 
   const links = await DesignFileLink.find(
-    { driveFileId: { $in: ids }, assignedTo: { $ne: null } },
-    { driveFileId: 1, assignedTo: 1, assignedToType: 1, assignedToName: 1, assignedBy: 1, assignedAt: 1 }
+    { driveFileId: { $in: ids }, $or: [{ assignedTo: { $ne: null } }, { doneAt: { $ne: null } }] },
+    { driveFileId: 1, assignedTo: 1, assignedToType: 1, assignedToName: 1, assignedBy: 1, assignedAt: 1, doneAt: 1, doneBy: 1 }
   ).lean();
   if (!links.length) return enriched;
 
@@ -224,11 +224,12 @@ async function applyAssignments(enriched) {
     if (!link) return file;
     return {
       ...file,
-      assignedTo: String(link.assignedTo),
+      assignedTo: link.assignedTo ? String(link.assignedTo) : undefined,
       assignedToType: link.assignedToType || 'user',
       assignedToName: link.assignedToName,
       assignedBy: link.assignedBy,
       assignedAt: link.assignedAt,
+      doneBy: link.doneAt ? link.doneBy : undefined,
     };
   });
 }

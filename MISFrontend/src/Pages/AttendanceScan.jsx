@@ -47,6 +47,14 @@ export default function AttendanceScan() {
     return () => { active = false; };
   }, [code, signedIn, attempt]);
 
+  // The page often stays open: when it is looked at again, show the day as it is
+  // now. On a new day that is a new start with the fixed tasks open again.
+  useEffect(() => {
+    const again = () => { if (!document.hidden && !task && !busy) { setSaved(''); setAttempt((n) => n + 1); } };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, [task, busy]);
+
   if (!signedIn) {
     return (
       <Notice title="Attendance">
@@ -56,7 +64,9 @@ export default function AttendanceScan() {
   }
 
   const work = day?.work || [];
-  const left = work.filter((item) => !item.answer).length;
+  // A design nobody has is shown too, but it does not hold up the day.
+  const needed = work.filter((item) => !item.optional || item.answer);
+  const left = needed.filter((item) => !item.answer).length;
 
   const failed = (err, text) => {
     const now = err?.response?.data;
@@ -82,7 +92,6 @@ export default function AttendanceScan() {
   };
 
   const mark = async (type) => {
-    if (type === 'Out' && left) { setSaved(''); setError(`Before you end the day, tap each task and mark it. ${left} left.`); return; }
     if (type === 'Out' && !window.confirm('End your day now?')) return;
     setBusy(true);
     setError('');
@@ -125,16 +134,19 @@ export default function AttendanceScan() {
           ))}
 
           {day?.next.map((type) => (
-            <Button key={type} size="large" fullWidth disabled={busy} onClick={() => mark(type)}
+            <Button key={type} size="large" fullWidth disabled={busy || (type === 'Out' && left > 0)} onClick={() => mark(type)}
               variant={type === 'Out' ? 'outlined' : 'contained'} sx={{ py: 1.75, fontSize: '1.05rem', fontWeight: 700 }}>
               {LABELS[type]}
             </Button>
           ))}
+          {left > 0 && day.next.includes('Out') && (
+            <Typography variant="body2" textAlign="center" color="text.secondary">“End day” opens when every task is complete, pending or given to someone. {left} left.</Typography>
+          )}
           {day?.work && (work.length
             ? (
               <>
                 <Box>
-                  <Typography fontWeight={800}>Your tasks today: {work.length - left} of {work.length} marked</Typography>
+                  <Typography fontWeight={800}>Your tasks today: {needed.length - left} of {needed.length} marked</Typography>
                   <Typography variant="body2" color="text.secondary">Tap a task to mark it.</Typography>
                 </Box>
                 <DayWork work={work} busy={busy} onOpen={(item) => { setError(''); setTask(item); }} />

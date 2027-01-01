@@ -87,7 +87,7 @@ function MiniBadge({ icon: Icon, label, sx }) {
 function StatusBadges({ file, sx }) {
   const createdLabel = formatCreatedDate(file.createdTime);
   const hasAny = createdLabel || file.isTemporaryOrder || file.printJobNumber != null
-    || (file.matched && !file.isDraft) || file.customerName || file.assignedToName;
+    || (file.matched && !file.isDraft) || file.customerName || file.assignedToName || file.doneBy;
   if (!hasAny) return null;
   return (
     <Stack direction="row" spacing={0.75} flexWrap="wrap" alignItems="center" sx={{ rowGap: 0.25, ...sx }}>
@@ -103,6 +103,7 @@ function StatusBadges({ file, sx }) {
       {file.assignedToName && (
         <MiniBadge icon={PersonAddAltRoundedIcon} label={file.assignedToName} sx={{ color: 'secondary.800' }} />
       )}
+      {file.doneBy && <MiniBadge label={`${file.doneBy} finished`} sx={{ color: 'success.800' }} />}
     </Stack>
   );
 }

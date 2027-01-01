@@ -1,5 +1,5 @@
-// The work of a person for the day: their orders, the tasks given to them and
-// their fixed daily tasks. They see it on their phone after starting the day, and
+// The work of a person for the day: their orders, the tasks given to them, their
+// designs on the Design Board and their fixed daily tasks. They see it on their phone after starting the day, and
 // must answer each one, done or pending with a reason, before ending it. An office
 // PC shows the work of the people who sit at it.
 const Users = require('../repositories/users');
@@ -7,7 +7,13 @@ const Orders = require('../repositories/order');
 const Usertasks = require('../repositories/usertask');
 const Attendance = require('../repositories/attendance');
 const ListEntry = require('../repositories/listEntry');
-const { getOpenOrdersOf } = require('./orderTaskService');
+const Customers = require('../repositories/customer');
+const DesignFileLink = require('../repositories/DesignFileLink');
+const { getOpenOrdersOf, normalizeAssignedLabel } = require('./orderTaskService');
+const { boardFiles } = require('./designFiles/board');
+const { STAGE_CAPABILITY } = require('../constants/orderStages');
+const { customerGroupsFor } = require('../utils/listMeanings');
+const { roleOf, tierFor } = require('../utils/roleHierarchy');
 const { orderLabel } = require('../utils/orderNumbers');
 const { businessDayKey } = require('../utils/businessDay');
 const { PENDING_REASONS } = require('../constants/masterLists');
@@ -21,12 +27,51 @@ const namesOf = (user) => {
   return [user.User_name, ...(mobile.length >= 10 ? [mobile] : [])];
 };
 
+const PERSON = 'User_uuid User_name User_group Mobile_number AccountID Fixed_tasks';
+
+/**
+ * Designs and orders are assigned to people from the accounts list (the group of
+ * those we pay), not to users. The same person is found there by the linked
+ * account, the mobile number or the name.
+ */
+async function partiesOf(user) {
+  const digits = String(user.Mobile_number || '').replace(/\D/g, '').slice(-10);
+  const name = String(user.User_name || '').trim();
+  const same = [
+    ...(name ? [{ Customer_name: new RegExp(`^\\s*${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`, 'i') }] : []),
+    ...(user.AccountID ? [{ Customer_uuid: user.AccountID }] : []),
+    ...(/^[6-9]\d{9}$/.test(digits) ? [{ Mobile_number: new RegExp(`${digits}$`) }] : []),
+  ];
+  return same.length ? Customers.find({ Customer_group: customerGroupsFor('payable'), $or: same }).select('Customer_name Capabilities').lean() : [];
+}
+
+/** The designs of this person on the Design Board, and for who does design work also those nobody has yet. */
+async function designsOf(user, parties, orders) {
+  const files = (await boardFiles()).filter((f) => !f.doneBy && (!f.orderStage || STAGE_CAPABILITY[f.orderStage] === 'design'));
+  if (!files.length) return [];
+  const mine = new Set([String(user._id), ...parties.map((p) => String(p._id))]);
+  const listed = new Set(orders.map((o) => o.Order_uuid)); // shown as an order already
+  const item = (f, more) => ({
+    id: `design:${f.fileId}`, kind: 'design', title: f.fileName.replace(/\.[^.]+$/, ''), detail: [f.stageLabel, f.customerName].filter(Boolean).join(' · '), due: null, late: false, ...more,
+  });
+  const own = files.filter((f) => f.assignedTo && mine.has(f.assignedTo) && !listed.has(f.orderUuid)).map((f) => item(f));
+  const designs = tierFor(user.User_group) >= 4 || roleOf(user.User_group) === 'designer' || parties.some((p) => p.Capabilities?.includes('design'));
+  if (!designs) return own;
+  const free = files.filter((f) => !f.assignedTo);
+  const taken = new Set((await Orders.find({ Order_uuid: { $in: free.map((f) => f.orderUuid).filter(Boolean) } }).select('Order_uuid Status').lean())
+    .filter((o) => normalizeAssignedLabel(o.Status?.at(-1)?.Assigned) !== 'Unassigned').map((o) => o.Order_uuid));
+  // `optional`: seen and can be taken, but the day can end without it.
+  return [...own, ...free.filter((f) => !taken.has(f.orderUuid)).map((f) => item(f, { optional: true }))];
+}
+
 /** Everything still open for this person. */
 async function openWork(user) {
+  const parties = await partiesOf(user);
   const [orders, tasks] = await Promise.all([
-    getOpenOrdersOf(user.User_name),
+    getOpenOrdersOf([user.User_name, ...parties.map((p) => p.Customer_name)]),
     Usertasks.find({ User: { $in: namesOf(user) }, Status: { $not: FINISHED } }).sort({ Deadline: 1 }).lean(),
   ]);
+  const designs = await designsOf(user, parties, orders);
   const now = Date.now();
   return [
     ...(user.Fixed_tasks || []).map((name) => ({ id: `fixed:${name}`, kind: 'fixed', title: name, detail: '', due: null, late: false })),
@@ -39,6 +84,7 @@ async function openWork(user) {
       id: `order:${o._id}`, kind: 'order', title: [orderLabel(o), o.customerName].filter(Boolean).join(' · ') || 'Order',
       detail: [o.latestStatusTask.Task, o.orderNote].filter(Boolean).join(' · '), due: o.dueDate || null, late: o.overdue,
     })),
+    ...designs,
   ];
 }
 
@@ -54,7 +100,7 @@ async function pendingReasons() {
 // owner tomorrow. Its id on the colleague's side names the owner: "task:1@<owner>".
 const today = (filter) => Attendance.find({ Date: businessDayKey(), ...filter }).select('Employee_uuid User Work').lean();
 const hasEnded = (day) => Boolean(day?.User.some((mark) => mark.Type === 'Out'));
-const mongoId = (row) => row.Ref.slice(row.Kind.length + 1).split('@')[0];
+const targetId = (row) => row.Ref.slice(row.Kind.length + 1).split('@')[0];
 
 /** The person's whole day: open work, what colleagues gave them, and what they finished, each with its answer. */
 async function dayWork(user) {
@@ -62,10 +108,10 @@ async function dayWork(user) {
   const [[mine], givers, open] = await Promise.all([today({ Employee_uuid: me }), today({ 'Work.Given_to': me }), openWork(user)]);
   const rows = mine?.Work || [];
 
-  const owners = await Users.find({ User_uuid: { $in: givers.map((g) => g.Employee_uuid) } }).select('User_uuid User_name Mobile_number Fixed_tasks').lean();
+  const owners = await Users.find({ User_uuid: { $in: givers.map((g) => g.Employee_uuid) } }).select(PERSON).lean();
   const received = (await Promise.all(owners.map(async (owner) => {
     const given = new Set(givers.find((g) => g.Employee_uuid === owner.User_uuid).Work.filter((r) => r.Given_to === me).map((r) => r.Ref));
-    return (await openWork(owner)).filter((item) => given.has(item.id)).map((item) => ({ ...item, id: `${item.id}@${owner.User_uuid}`, from: owner.User_name }));
+    return (await openWork(owner)).filter((item) => given.has(item.id)).map(({ optional: _optional, ...item }) => ({ ...item, id: `${item.id}@${owner.User_uuid}`, from: owner.User_name }));
   }))).flat();
 
   const helpers = await today({ Employee_uuid: { $in: rows.map((r) => r.Given_to).filter(Boolean) } });
@@ -87,7 +133,7 @@ async function dayWork(user) {
 }
 
 /** What is still to be done by this person. */
-const toDo = (items) => items.filter((item) => !item.answer?.done && !item.answer?.givenTo);
+const toDo = (items) => items.filter((item) => !item.optional && !item.answer?.done && !item.answer?.givenTo);
 
 /** The colleagues work can be given to today. */
 async function colleagues(user) {
@@ -102,11 +148,16 @@ async function colleagues(user) {
 /** Carries "done", or taking it back, over to the task or order itself. */
 async function carryOver(user, row, now = new Date()) {
   if (row.Kind === 'task') {
-    await Usertasks.updateOne({ _id: mongoId(row), Status: row.Done ? { $not: FINISHED } : 'Completed' }, { $set: { Status: row.Done ? 'Completed' : 'Pending' } });
+    await Usertasks.updateOne({ _id: targetId(row), Status: row.Done ? { $not: FINISHED } : 'Completed' }, { $set: { Status: row.Done ? 'Completed' : 'Pending' } });
+  }
+  if (row.Kind === 'design') {
+    const file = { driveFileId: targetId(row) };
+    if (row.Done) await DesignFileLink.updateOne(file, { $set: { doneAt: now, doneBy: user.User_name }, $setOnInsert: { linkStatus: 'draft', fileName: row.Title } }, { upsert: true });
+    else await DesignFileLink.updateOne({ ...file, doneBy: user.User_name }, { $unset: { doneAt: 1, doneBy: 1 } });
   }
   if (row.Kind !== 'order') return;
   // Only this part is finished. The stage stays: the office decides what comes next.
-  const order = await Orders.findById(mongoId(row)).select('Status').lean();
+  const order = await Orders.findById(targetId(row)).select('Status').lean();
   const last = (order?.Status?.length || 0) - 1;
   if (last < 0) return;
   const at = `Status.${last}`;
@@ -143,18 +194,18 @@ async function answerWork(user, { id, done, reason, to } = {}) {
 /** The answers to keep with the end of the day. Refuses until every item has one. */
 async function checkWork(user) {
   const items = await dayWork(user);
-  if (items.some((item) => !item.answer)) {
+  if (items.some((item) => !item.answer && !item.optional)) {
     throw refuse(409, 'Mark each task first: complete, pending, or given to someone.', { work: items, reasons: await pendingReasons() });
   }
   const [day] = await today({ Employee_uuid: user.User_uuid });
-  return items.map((item) => day.Work.find((row) => row.Ref === item.id));
+  return items.filter((item) => item.answer).map((item) => day.Work.find((row) => row.Ref === item.id));
 }
 
 /** The people of an office PC with their open work, and how their day stands. */
 async function workOfPc(pcId) {
   const pc = await Users.findById(pcId).select('Pc_users').lean();
   const people = await Users.find({ User_uuid: { $in: pc?.Pc_users || [] }, Office_pc: { $ne: true } })
-    .select('User_uuid User_name Mobile_number Fixed_tasks').sort({ User_name: 1 }).lean();
+    .select(PERSON).sort({ User_name: 1 }).lean();
   const days = await Attendance.find({ Employee_uuid: { $in: people.map((p) => p.User_uuid) }, Date: businessDayKey() }).select('Employee_uuid User').lean();
   const marks = new Map(days.map((d) => [d.Employee_uuid, d.User]));
   return Promise.all(people.map(async (person) => ({
