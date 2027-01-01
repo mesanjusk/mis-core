@@ -75,9 +75,6 @@ test('a day ends only when every task is answered, and the answers are carried o
   expect((await Usertasks.findById(call._id)).Status).toBe('Completed');
   await answer(ids[1], { done: false, reason: 'Waiting for customer' });
   expect((await Usertasks.findById(call._id)).Status).toBe('Pending');
-  await answer(ids[3], { done: true });
-  await answer(ids[3], { done: false, reason: 'Waiting for customer' });
-  expect((await Orders.findById(mine._id).lean()).Status[1].Done_by).toBeUndefined();
 
   await answer(ids[1], { done: true });
   await answer(ids[0], { done: true });
@@ -85,6 +82,10 @@ test('a day ends only when every task is answered, and the answers are carried o
   const early = await end();
   expect(early.status).toBe(409);
   expect(early.body.work).toHaveLength(4);
+  expect(early.body.work.filter((w) => !w.answer).map((w) => w.id)).toEqual([ids[3]]);
+  await answer(ids[3], { done: true });
+  await answer(ids[3], { done: false, reason: 'Waiting for customer' });
+  expect((await Orders.findById(mine._id).lean()).Status[1].Done_by).toBeUndefined();
   await answer(ids[3], { done: true });
   const ended = await end();
   expect(ended.status).toBe(200);
