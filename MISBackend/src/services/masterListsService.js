@@ -110,22 +110,43 @@ function locks(kind, doc) {
   return { name: "MIS posts to this account by itself, so its name and type stay.", delete: "MIS posts to this account by itself, so it cannot be deleted." };
 }
 
+/** Gives the entry to exactly these people. */
+async function setPeople(field, name, userUuids) {
+  await m("users").updateMany({ User_uuid: { $in: userUuids } }, { $addToSet: { [field.path]: name } });
+  await m("users").updateMany({ User_uuid: { $nin: userUuids }, [field.path]: name }, { $pull: { [field.path]: name } });
+}
+
+/** The chosen people, checked; undefined when none were sent. */
+async function peopleToSave(field, input) {
+  const sent = field && input[field.key];
+  if (sent === undefined) return undefined;
+  if (!Array.isArray(sent) || sent.some((v) => typeof v !== "string")) throw refuse(400, `${field.label}: choose from the list.`);
+  const chosen = [...new Set(sent)];
+  if (await m("users").countDocuments({ User_uuid: { $in: chosen }, Office_pc: { $ne: true } }) !== chosen.length) throw refuse(400, "One of these users was not found. Please open the page again.");
+  return chosen;
+}
+const peopleField = (def) => def.fields.find((f) => f.type === "people");
+
 async function read(kind) {
   const def = defOf(kind);
   await meanings.reload();
   const [docs, used] = await Promise.all([rowsOf(kind, def), usage(def)]);
   const groups = def.fields.some((f) => f.type === "ledgerGroup") ? await loadHierarchy(await knownCompany()) : null;
+  const withPeople = peopleField(def);
+  const staff = withPeople ? await m("users").find({ Office_pc: { $ne: true } }).select(`User_uuid User_name ${withPeople.path}`).sort({ User_name: 1 }).lean() : [];
+  const value = (f, doc) => (f.type === "people" ? staff.filter((u) => (u[f.path] || []).includes(doc[def.nameField])).map((u) => u.User_uuid) : current(kind, f, doc));
   const children = (doc) => (kind === "item-groups" ? docs.filter((d) => d.parentGroup_uuid && d.parentGroup_uuid === doc.Item_group_uuid).length : 0);
   const rows = docs.map((doc) => {
     const u = used.get(key(refValue(def, doc))) || { total: 0, blocking: 0, parts: [] };
     const subs = children(doc);
     return {
       id: idOf(def, doc), name: doc[def.nameField],
-      values: Object.fromEntries(def.fields.map((f) => [f.key, current(kind, f, doc)])),
+      values: Object.fromEntries(def.fields.map((f) => [f.key, value(f, doc)])),
       used: u.blocking, usedText: [...u.parts, ...(subs ? [`${subs} sub groups`] : [])].join(", "), subs, locked: locks(kind, doc),
     };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const fields = def.fields.map(({ on: _on, off: _off, ...f }) => {
+    if (f.type === "people") return { key: f.key, label: f.label, type: f.type, options: staff.map((u) => [u.User_uuid, u.User_name]) };
     // Each choice: id, full path, and the type a ledger of that group has. One that is
     // switched off is offered only while an entry still has it.
     if (f.type === "ledgerGroup") return { ...f, type: "select", options: [...(f.empty ? [["", f.empty]] : []), ...groups.inOrder().map(({ row }) => row)
@@ -147,6 +168,7 @@ async function overview() {
 async function fieldsToSave(kind, def, input, doc) {
   const out = {};
   for (const f of def.fields) {
+    if (f.type === "people") continue; // kept on the users (setPeople)
     if (input[f.key] === undefined) {
       if (!doc && f.required) throw refuse(400, `Choose: ${f.label}.`);
       continue;
@@ -238,6 +260,7 @@ async function add(kind, input = {}, actor) {
   const name = clean(input.name);
   await checkName(kind, def, name);
   const doc = { [def.nameField]: name, ...await fieldsToSave(kind, def, input) };
+  const people = await peopleToSave(peopleField(def), input);
   if (def.idField !== "_id") doc[def.idField] = uuid();
   if (def.entryList) doc.list = kind;
   if (kind === "task-groups") doc.Id ??= 1;
@@ -251,6 +274,7 @@ async function add(kind, input = {}, actor) {
       if (kind === "ledger-accounts") Object.assign(doc, followGroup(tree, doc.Ledger_group_uuid, name, input));
       else if (tree) ledgerGroups.usableGroup(tree, doc.Ledger_group_uuid);
       const [row] = await m(def.model).create([doc]);
+      if (people) await setPeople(peopleField(def), name, people);
       if (kind === "ledger-accounts") await ledgerGroups.recordLedgerMove(tree.companyUuid, { ledger: doc.Account_uuid, from: "", to: doc.Ledger_group_uuid }, actor);
       return row;
     });
@@ -270,6 +294,7 @@ async function change(kind, id, input = {}, actor) {
   const name = input.name === undefined ? old : clean(input.name);
   const renamed = name !== old;
   const set = await fieldsToSave(kind, def, input, doc);
+  const people = await peopleToSave(peopleField(def), input);
   const locked = locks(kind, doc);
   if (locked.name && (renamed || (set.Account_type && set.Account_type !== doc.Account_type))) throw refuse(409, locked.name);
   if (renamed) await checkName(kind, def, name, doc);
@@ -310,6 +335,7 @@ async function change(kind, id, input = {}, actor) {
     }
     // The records first and the entry last, so a stop in between can be repeated.
     if (renamed && !def.byId) await repoint(def, old, name);
+    if (people) await setPeople(peopleField(def), name, people);
     if (renamed) await repointVisibility(kind, old, name);
     if (renamed && kind === "item-groups") await m("itemgroup").updateMany({ parentGroup_uuid: idOf(def, doc) }, { $set: { parentGroup: name } });
     if (renamed && kind === "ledger-accounts") {

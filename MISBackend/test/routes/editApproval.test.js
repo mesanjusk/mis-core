@@ -98,3 +98,12 @@ test("a password never waits in the list", async () => {
   expect(await call(admin, "PUT", `/users/updateUser/${staff.id}`, { Password: "secret" })).toMatchObject({ status: 403 });
   expect(await ChangeRequest.countDocuments()).toBe(0);
 });
+
+test("the super admin reads the names of the people given a fixed task", async () => {
+  const task = await require("../../src/repositories/listEntry").create({ list: "fixed-tasks", name: "Clean" });
+  const ravi = await Users.findOneAndUpdate({ User_name: "Ravi" }, { Fixed_tasks: ["Clean"] });
+  const asha = await Users.findOne({ User_name: "Asha" });
+  await call(boss, "POST", "/approvals/settings", { superAdmins: [boss.id] });
+  expect((await call(admin, "PUT", `/masters/fixed-tasks/${task._id}`, { people: [ravi.User_uuid, asha.User_uuid] })).status).toBe(202);
+  expect((await call(boss, "GET", "/approvals")).result[0].changes).toEqual([expect.objectContaining({ field: "Who is responsible", from: "Ravi", to: "Asha, Ravi" })]);
+});

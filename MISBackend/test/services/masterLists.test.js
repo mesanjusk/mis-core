@@ -152,3 +152,20 @@ test("a vendor with work is kept, an unused one can go, the own workshop stays",
   expect(await lists.vendorUses({ Vendor_uuid: "v3", In_house: true })).toMatch(/own workshop/);
   expect(mongoose.connection.readyState).toBe(1);
 });
+
+test("the people responsible for a fixed task are chosen with the task", async () => {
+  const [ravi, asha, pc] = [await user("Ravi", "Office User", 1, { User_uuid: "u-ravi" }), await user("Asha", "Office User", 2, { User_uuid: "u-asha" }), await user("PC 1", "Office User", 3, { User_uuid: "u-pc", Office_pc: true })];
+  const has = async (u) => (await m("users").findById(u._id).lean()).Fixed_tasks || [];
+  const { id } = await lists.add("fixed-tasks", { name: "Clean the machine", people: ["u-ravi"] });
+  const shown = await lists.read("fixed-tasks");
+  expect(shown.fields[0].options.map(([, name]) => name)).toEqual(["Asha", "Ravi"]);
+  expect(shown.rows[0].values.people).toEqual(["u-ravi"]);
+  await lists.change("fixed-tasks", id, { name: "Clean all machines", people: ["u-asha"] });
+  expect([await has(ravi), await has(asha)]).toEqual([[], ["Clean all machines"]]);
+  await lists.change("fixed-tasks", id, { name: "Clean machines" }); // the people stay
+  expect(await has(asha)).toEqual(["Clean machines"]);
+  for (const people of [["u-pc"], ["nobody"], "u-asha"]) await expect(lists.change("fixed-tasks", id, { people })).rejects.toMatchObject({ statusCode: 400 });
+  expect(await has(pc)).toEqual([]);
+  await lists.change("fixed-tasks", id, { people: [] });
+  expect(await has(asha)).toEqual([]);
+});

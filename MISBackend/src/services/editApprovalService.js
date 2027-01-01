@@ -141,7 +141,18 @@ async function groupChanges(doc, body) {
   for (const f of fields) rows.push({ field: "Under group", from: plain(await name(String(doc?.[GROUP_FIELDS[f]] || ""))), to: plain(await name(body[f])), known: true });
   return rows.filter((c) => c.from !== c.to);
 }
-const withoutGroups = (body) => Object.fromEntries(Object.entries(body || {}).filter(([f]) => !(f in GROUP_FIELDS)));
+const withoutNamed = (rule, body) => Object.fromEntries(Object.entries(body || {}).filter(([f]) => !(f in GROUP_FIELDS) && !(f in (rule.people || {}))));
+
+/** People are sent as ids; the super admin reads their names. */
+async function peopleChanges(rule, doc, body) {
+  const rows = [];
+  for (const [field, { label, path }] of Object.entries(rule.people || {})) {
+    if (!Array.isArray(body?.[field])) continue;
+    const names = async (filter) => (await Users.find(filter).select("User_name").sort({ User_name: 1 }).lean()).map((u) => u.User_name).join(", ") || "Nobody";
+    rows.push({ field: label, from: await names({ [path]: rule.name(doc || {}) || null }), to: await names({ User_uuid: { $in: body[field].map(String) } }), known: true });
+  }
+  return rows.filter((c) => c.from !== c.to);
+}
 
 /** Decides one request: null = go on; otherwise what to answer. */
 async function checkEdit({ method, path, url, body, isJson = true, user, group = "" }) {
@@ -159,7 +170,7 @@ async function checkEdit({ method, path, url, body, isJson = true, user, group =
   if (!isJson) return { status: 400, message: "An edit with a file cannot wait for approval. Send it without the file, or ask the super admin." };
   const request = await ChangeRequest.create({
     method, url, body: body && Object.keys(body).length ? body : null, group: String(group || "").slice(0, 60),
-    what: rule.what, name: String((doc && rule.name?.(doc)) || "").trim().slice(0, 200), changes: [...await groupChanges(doc, body), ...changesOf(rule, doc, withoutGroups(body))], askedBy: user.userName, askedById: user.id,
+    what: rule.what, name: String((doc && rule.name?.(doc)) || "").trim().slice(0, 200), changes: [...await groupChanges(doc, body), ...await peopleChanges(rule, doc, body), ...changesOf(rule, doc, withoutNamed(rule, body))], askedBy: user.userName, askedById: user.id,
   });
   return { status: 202, pendingApproval: true, requestId: String(request._id), message: "Sent to the super admin. It changes after they approve it." };
 }
