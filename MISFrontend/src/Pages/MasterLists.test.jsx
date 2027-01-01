@@ -79,3 +79,21 @@ it('lets an older entry without a group be renamed', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(api.put).toHaveBeenCalledWith('/api/masters/customer-groups/a', { name: 'Colleges' }));
 });
+
+it('chooses who is responsible for a fixed task', async () => {
+  api.post.mockResolvedValue({ data: { success: true } });
+  api.get.mockResolvedValue({ data: { result: {
+    kind: 'fixed-tasks', title: 'Fixed Daily Tasks', one: 'fixed task', help: '',
+    fields: [{ key: 'people', label: 'Who is responsible', type: 'people', options: [['u1', 'Asha'], ['u2', 'Ravi']] }],
+    rows: [{ id: 'a', name: 'Count the cash', values: { people: ['u1'] }, used: 1, usedText: '1 users', subs: 0, locked: {} }],
+  } } });
+  open('fixed-tasks');
+  expect((await screen.findAllByText(/Asha/)).length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('textbox', { name: /Name/ }), { target: { value: 'Clean the machine' } });
+  fireEvent.mouseDown(dialog.getByRole('combobox'));
+  fireEvent.click(await screen.findByRole('option', { name: 'Ravi' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/masters/fixed-tasks', { name: 'Clean the machine', people: ['u2'] }));
+});

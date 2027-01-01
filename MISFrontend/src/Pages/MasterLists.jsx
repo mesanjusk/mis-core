@@ -3,7 +3,7 @@ import PropTypes from 'prop-types';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
-  Alert, Box, Button, Card, CardActionArea, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Paper,
+  Alert, Autocomplete, Box, Button, Card, CardActionArea, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, IconButton, LinearProgress, MenuItem, Paper,
   Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
@@ -56,6 +56,7 @@ function AllLists() {
 
 const shown = (field, value) => {
   if (field.type === 'check') return value ? 'Yes' : 'No';
+  if (field.type === 'people') return field.options.filter(([v]) => value.includes(v)).map(([, name]) => name).join(', ') || 'Nobody yet';
   if (field.type !== 'select') return value === '' ? '' : String(value);
   if (field.key === 'parentGroup_uuid' && !value) return '';
   return field.options.find(([v]) => v === value)?.[1] || value;
@@ -146,6 +147,7 @@ OneList.propTypes = { kind: PropTypes.string.isRequired };
 /** What a new entry starts with. A required choice starts empty unless there is a harmless one. */
 function firstValue(kind, field) {
   if (field.type === 'check') return kind === 'task-groups';
+  if (field.type === 'people') return [];
   if (field.type !== 'select') return '';
   if (field.required) return field.options.some(([v]) => v === 'none') ? 'none' : '';
   return field.options[0]?.[0] ?? '';
@@ -189,6 +191,11 @@ function EntryForm({ kind, list, row, onClose, onDone }) {
               helperText={row?.locked.name || (row?.used ? `${row.usedText} will show the new name.` : undefined)} />
             {list.fields.map((f) => {
               if (f.type === 'check') return <FormControlLabel key={f.key} label={f.label} control={<Checkbox checked={Boolean(values[f.key])} onChange={(e) => set(f.key, e.target.checked)} />} />;
+              if (f.type === 'people') return (
+                <Autocomplete key={f.key} multiple size="small" disableCloseOnSelect options={f.options} getOptionLabel={([, name]) => name} isOptionEqualToValue={([a], [b]) => a === b}
+                  value={f.options.filter(([v]) => values[f.key].includes(v))} onChange={(_, chosen) => set(f.key, chosen.map(([v]) => v))}
+                  renderInput={(props) => <TextField {...props} label={f.label} helperText="Choose one or more people." />} />
+              );
               if (f.derivedFrom && (!row || decided(f))) return <TextField key={f.key} size="small" disabled label={f.label} value={decided(f)} helperText="Comes from the group." />;
               if (f.type !== 'select') return <TextField key={f.key} size="small" type={f.type} label={f.label} helperText={row ? undefined : f.help} value={values[f.key]} onChange={(e) => set(f.key, e.target.value)} />;
               const known = f.options.filter(([v]) => !(f.key === 'parentGroup_uuid' && v === row?.id));

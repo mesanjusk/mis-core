@@ -94,7 +94,9 @@ const LISTS = {
   }),
   "item-work": entry("Work Steps", "work step", { help: "Offered as buttons when you set the work of an item. Items keep the steps they already have.", free: true }),
   "fixed-tasks": entry("Fixed Daily Tasks", "fixed task", {
-    help: "Work that is done every day. Give them to people in Admin > Daily Tasks.",
+    help: "Work that is done every day. Each person responsible sees it on their phone and marks it before ending the day.",
+    // Kept on the users themselves, under this path.
+    fields: [{ key: "people", label: "Who is responsible", type: "people", path: "Fixed_tasks" }],
     refs: [{ model: "users", path: "Fixed_tasks", array: true, what: "users" }],
   }),
   "pending-reasons": entry("Pending Reasons", "reason", { help: "Staff choose one of these for each task they did not finish when they end the day.", free: true }),
@@ -118,6 +120,7 @@ const approvalRules = (byId) => Object.entries(LISTS).flatMap(([kind, def]) => {
   const rule = {
     model: def.model, filter: def.idField === "_id" ? byId() : byId(def.idField), name: (d) => d[def.nameField],
     from: { name: def.nameField, ...Object.fromEntries(def.fields.map((f) => [f.key, f.key])) },
+    people: Object.fromEntries(def.fields.filter((f) => f.type === "people").map((f) => [f.key, f])),
     labels: { name: "Name", ...Object.fromEntries(def.fields.map((f) => [f.key, f.label])) },
   };
   const what = def.one[0].toUpperCase() + def.one.slice(1);
