@@ -21,6 +21,17 @@ describe('the upload file', () => {
     expect(file.items).toEqual([]);
   });
 
+  it('reads customers by ledger group, and older files by customer group', () => {
+    const read = (label, value) => {
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([['Name', 'Mobile', label, 'Type', 'Email', 'Opening Balance', 'Dr or Cr'], ['Asha', '', value]]), 'Customers');
+      return readWorkbook(bytes(book));
+    };
+    expect(read('Ledger Group', 'Sundry Debtors').customers[0]).toMatchObject({ ledger: 'Sundry Debtors', group: '' });
+    expect(read('Customer Group', 'Customer').customers[0]).toMatchObject({ ledger: '', group: 'Customer' });
+    expect(read('Group', 'x').problems[0]).toMatch('"Ledger Group"');
+  });
+
   it('refuses another file and a changed first row', () => {
     const other = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(other, XLSX.utils.aoa_to_sheet([['a'], ['b']]), 'Sheet1');

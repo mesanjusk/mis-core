@@ -6,9 +6,12 @@ export const SHEETS = {
   customers: {
     title: 'Customers',
     columns: [
-      ['name', 'Name'], ['mobile', 'Mobile'], ['group', 'Customer Group'], ['type', 'Type'], ['email', 'Email'],
+      ['name', 'Name'], ['mobile', 'Mobile'], ['ledger', 'Ledger Group'], ['type', 'Type'], ['email', 'Email'],
       ['balance', 'Opening Balance'], ['side', 'Dr or Cr'],
     ],
+    // Files made before ledger groups have this column in place of Ledger Group.
+    extra: [['group', 'Customer Group']],
+    either: ['Ledger Group', 'Customer Group'],
   },
   items: {
     title: 'Items',
@@ -32,13 +35,13 @@ const HELP = [
   ['Fill the Customers, Items, Orders and Prices sheets. Do not change the first row of a sheet. A sheet may stay empty.'],
   ['Names already in the MIS are skipped, so you can upload the same file again.'],
   [],
-  ['Customers', 'Name', 'Mobile', 'Customer Group', 'Type', 'Email', 'Opening Balance', 'Dr or Cr'],
-  ['Example', 'Asha Traders', '9800000001', 'Customer', 'Customer', '', 1500, 'Dr'],
-  ['Example', 'City Paper House', '9800000002', 'Office & Vendor', 'Vendor', '', 700, 'Cr'],
-  ['Example', 'Cash', '', 'Bank and Account', '', '', 5000, 'Dr'],
+  ['Customers', 'Name', 'Mobile', 'Ledger Group', 'Type', 'Email', 'Opening Balance', 'Dr or Cr'],
+  ['Example', 'Asha Traders', '9800000001', 'Sundry Debtors', 'Customer', '', 1500, 'Dr'],
+  ['Example', 'City Paper House', '9800000002', 'Sundry Creditors', 'Vendor', '', 700, 'Cr'],
+  ['Example', 'City Bank', '', 'Bank Accounts', '', '', 5000, 'Dr'],
   ['', 'Dr = they owe you, or your own cash and bank money. Cr = you owe them, or they paid in advance.'],
-  ['', 'Cash, bank and UPI accounts must be in the group for our own accounts (first set as: Bank and Account)'],
-  ['', 'Type: Customer, Vendor or Both. Empty means Customer.'],
+  ['', 'Ledger Group: Sundry Debtors for customers, Sundry Creditors for vendors, or any other balance sheet group of Ledger Groups.'],
+  ['', 'Type: Customer, Vendor or Both. Empty means Customer, or Vendor under Sundry Creditors.'],
   [],
   ['Items', 'Item Name', 'Item Group', 'Unit', 'Type', 'Description'],
   ['Example', 'Visiting Card', 'Cards', 'Nos', 'Finished', ''],
@@ -82,7 +85,7 @@ export function readWorkbook(bytes) {
   const book = XLSX.read(bytes, { type: 'array' });
   const out = { problems: [] };
   let found = 0;
-  for (const [key, { title, columns }] of Object.entries(SHEETS)) {
+  for (const [key, { title, columns, extra = [], either = [] }] of Object.entries(SHEETS)) {
     out[key] = [];
     const sheetName = book.SheetNames.find((name) => plain(name) === plain(title));
     if (!sheetName) continue;
@@ -93,13 +96,14 @@ export function readWorkbook(bytes) {
     const head = (grid[0] || []).map(plain);
     const rows = grid.slice(1).map((cells, i) => [i + firstRow + 1, cells]).filter(([, cells]) => cells.some((cell) => String(cell).trim()));
     if (!rows.length) continue;
-    const missing = columns.filter(([, label]) => !head.includes(plain(label))).map(([, label]) => label);
+    const has = (label) => head.includes(plain(label));
+    const missing = columns.map(([, label]) => label).filter((label) => !has(label) && !(either.includes(label) && either.some(has)));
     if (missing.length) {
       out.problems.push(`${title} sheet: the first row has no "${missing.join('", "')}". Use the first row of the sample file.`);
       continue;
     }
     out[key] = rows.map(([row, cells]) => Object.fromEntries([
-      ['row', row], ...columns.map(([field, label]) => [field, cells[head.indexOf(plain(label))] ?? '']),
+      ['row', row], ...[...columns, ...extra].map(([field, label]) => [field, cells[head.indexOf(plain(label))] ?? '']),
     ]));
   }
   if (!found) out.problems.push('This file has no Customers, Items, Orders or Prices sheet. Use the sample file.');

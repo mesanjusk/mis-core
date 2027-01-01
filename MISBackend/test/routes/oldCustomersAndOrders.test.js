@@ -120,3 +120,19 @@ test("orders and enquiries keep their numbers, and a second upload adds nothing"
   // A number of someone else is refused.
   expect((await upload([{ row: 2, number: 7, name: "Someone" }], true)).body.result.orders[0]).toMatchObject({ status: "error", message: expect.stringMatching(/already used/) });
 });
+
+test("the customers sheet puts each ledger under the group it names", async () => {
+  const send = (customers, save) => request(app).post("/api/excel-upload").send({ openingDate: "2027-01-01", customers, save });
+  const sheet = [
+    { row: 2, name: "Asha", ledger: "sundry debtors", type: "Customer" }, { row: 3, name: "Ravi", ledger: "Sundry Creditors" },
+    { row: 4, name: "Typed There", group: "Sundry Creditors" }, { row: 5, name: "Loan To A", ledger: "Loans & Advances (Asset)" },
+    { row: 6, name: "Old File", group: "Customer" }, { row: 7, name: "Spelling", ledger: "Sundry Detors" }, { row: 8, name: "Nothing" }, { row: 9, name: "Rent", ledger: "Indirect Expenses" },
+  ];
+  const look = (await send(sheet)).body.result;
+  expect(look.customers.map((r) => r.status)).toEqual(["new", "new", "new", "new", "new", "error", "error", "error"]);
+  expect(look.customers[0].message).toBe("Under Sundry Debtors");
+  expect(look.newGroups.customers).toEqual([]);
+  await send(sheet.slice(0, 5), true);
+  expect(await ledgers()).toEqual({ Asha: "Sundry Debtors", Ravi: "Sundry Creditors", "Typed There": "Sundry Creditors", "Loan To A": "Loans & Advances (Asset)", "Old File": "Sundry Debtors" });
+  expect(await Customers.findOne({ Customer_name: "Ravi" }).lean()).toMatchObject({ Customer_group: "Account Payable", PartyRoles: ["vendor"], Ledger_group_uuid: "" });
+});
