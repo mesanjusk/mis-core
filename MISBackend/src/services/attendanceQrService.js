@@ -87,7 +87,7 @@ async function mark({ code, employeeUuid, type, checkWork, now = new Date() }) {
     { new: true }
   );
   if (!saved) throw refuse(409, 'Your attendance was just marked. Please scan again to see it.');
-  return { ...view(saved), ...(work ? { answered: work } : {}) };
+  return view(saved);
 }
 
-module.exports = { readCode, newCode, today, mark };
+module.exports = { readCode, newCode, checkCode, today, mark };

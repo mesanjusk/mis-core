@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, expect, it, vi } from 'vitest';
 import axios from '../apiClient';
@@ -81,34 +81,44 @@ it('without a login there is no sign-in form; an office PC goes straight in', ()
   expect(screen.getByText('Home page')).toBeTruthy();
 });
 
-it('the day ends only after each task is complete or pending with a reason', async () => {
+it('each task is tapped and marked; the day ends only after all are', async () => {
   signIn('attendance');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  const work = [{ id: 'fixed:Clean', kind: 'fixed', title: 'Clean' }, { id: 'task:1', kind: 'task', title: 'Call the vendor' }];
-  const day = { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }], next: ['Lunch Out', 'Out'], work, reasons: ['Waiting for customer'] };
-  const added = { id: 'task:2', kind: 'task', title: 'New work' };
-  let tries = 0;
-  axios.post.mockImplementation(async (url) => {
-    if (url.endsWith('/today')) return { data: day };
-    tries += 1;
-    if (tries === 1) throw { response: { status: 409, data: { message: 'Mark each task', work: [...work, added], reasons: day.reasons } } };
-    return { data: { name: 'Ramesh', marks: day.marks, next: [] } };
+  const work = [{ id: 'fixed:Clean', kind: 'fixed', title: 'Clean' }, { id: 'task:1', kind: 'task', title: 'Call the vendor' }, { id: 'task:2', kind: 'task', title: 'Make the bill' }];
+  const day = { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }], next: ['Lunch Out', 'Out'], work, reasons: ['Waiting for customer'], people: [{ uuid: 'u2', name: 'Suresh', started: true }] };
+  axios.post.mockImplementation(async (url, body) => {
+    if (url.endsWith('/mark')) return { data: { ...day, work: undefined, next: [] } };
+    if (url.endsWith('/work')) {
+      const answer = body.to ? { done: false, givenTo: 'Suresh' } : { done: body.done, reason: body.reason };
+      day.work = day.work.map((w) => (w.id === body.id ? { ...w, answer } : w));
+    }
+    return { data: { ...day } };
   });
+  const sent = () => axios.post.mock.calls.at(-1)[1];
   open('/scan-attendance?code=abc');
-  expect(await screen.findByText('Call the vendor')).toBeTruthy(); // seen after starting the day
-  expect(screen.queryByText('Complete')).toBeNull();
+  fireEvent.click(await screen.findByText('Clean'));
+  fireEvent.click(screen.getByText('Complete'));
+  expect(await screen.findByText('Your tasks today: 1 of 3 marked')).toBeTruthy();
+  expect(sent()).toEqual({ code: 'abc', id: 'fixed:Clean', done: true });
+
   fireEvent.click(screen.getByText('End day'));
-  const row = (name) => within(screen.getByRole('group', { name }));
-  expect(screen.getByText('2 left to mark')).toBeDisabled();
-  fireEvent.click(row('Clean').getByText('Complete'));
-  fireEvent.click(row('Call the vendor').getByText('Pending'));
-  expect(screen.getByText('1 left to mark')).toBeDisabled();
-  fireEvent.click(row('Call the vendor').getByText('Waiting for customer'));
-  fireEvent.click(screen.getByText('End day'));
-  fireEvent.click(await screen.findByText('New work').then(() => row('New work').getByText('Complete')));
+  expect(screen.getByText(/2 left/)).toBeTruthy();
+
+  fireEvent.click(screen.getByText('Call the vendor'));
+  fireEvent.click(screen.getByText('Pending'));
+  fireEvent.click(screen.getByText('Waiting for customer'));
+  expect(await screen.findByText('Your tasks today: 2 of 3 marked')).toBeTruthy();
+  expect(sent()).toEqual({ code: 'abc', id: 'task:1', done: false, reason: 'Waiting for customer' });
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  fireEvent.click(screen.getByText('Make the bill'));
+  fireEvent.click(screen.getByText('Give to someone for today'));
+  fireEvent.click(screen.getByText('Suresh'));
+  expect(await screen.findByText('Given to Suresh')).toBeTruthy();
+  expect(sent()).toEqual({ code: 'abc', id: 'task:2', to: 'u2' });
+
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   fireEvent.click(screen.getByText('End day'));
   expect(await screen.findByText('Your day is complete.')).toBeTruthy();
-  expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'Out', work: [
-    { id: 'fixed:Clean', done: true }, { id: 'task:1', done: false, reason: 'Waiting for customer' }, { id: 'task:2', done: true },
-  ] });
+  expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'Out' });
 });

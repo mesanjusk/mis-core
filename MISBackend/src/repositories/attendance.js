@@ -21,9 +21,9 @@ const AttendanceSchema = new mongoose.Schema({
     Status: { type: String, required: true },
     source: { type: String, enum: ['dashboard', 'whatsapp', 'qr'], default: 'dashboard' },
     User: [userSchema],
-    // What the person answered for each task when they ended the day.
+    // What the person answered for each task of the day (services/dayWorkService.js).
     Work: {
-        type: [new mongoose.Schema({ Ref: String, Kind: String, Title: String, Done: Boolean, Reason: String }, { _id: false })],
+        type: [new mongoose.Schema({ Ref: String, Kind: String, Title: String, Done: Boolean, Reason: String, Given_to: String, Given_name: String }, { _id: false })],
         default: undefined,
     },
 });

@@ -63,29 +63,85 @@ test('a day ends only when every task is answered, and the answers are carried o
   expect(started.work.map((w) => w.id).sort()).toEqual([...ids].sort());
   expect(started.reasons).toEqual(['Waiting for customer']);
 
-  const end = (work) => ramesh.call('post', 'attendance/qr/mark', { code, type: 'Out', work });
-  const answers = [
-    { id: ids[0], done: true }, { id: ids[1], done: true },
-    { id: ids[2], done: false, reason: 'Waiting for customer' }, { id: ids[3], done: true },
-  ];
-  for (const bad of [undefined, answers.slice(1), answers.map((a) => (a.done ? a : { ...a, reason: 'my own words' })), answers.map((a) => (a.done ? a : { id: a.id, done: false }))]) {
-    const res = await end(bad);
-    expect(res.status).toBe(409);
-    expect(res.body.work).toHaveLength(4);
-  }
-  expect((await Usertasks.findById(call._id)).Status).toBe('Pending');
+  const end = () => ramesh.call('post', 'attendance/qr/mark', { code, type: 'Out' });
+  const answer = (id, body) => ramesh.call('post', 'attendance/qr/work', { code, id, ...body });
+  expect((await ramesh.call('post', 'attendance/qr/work', { code: 'wrong', id: ids[1], done: true })).status).toBe(400);
+  for (const bad of [{ done: false }, { done: false, reason: 'my own words' }, {}]) expect((await answer(ids[1], bad)).status).toBe(400);
+  expect((await answer('task:unknown', { done: true })).status).toBe(409);
 
-  const ended = await end(answers);
+  // Done counts at once, and can be taken back the same day.
+  const doneNow = (await answer(ids[1], { done: true })).body.work.find((w) => w.id === ids[1]);
+  expect(doneNow).toMatchObject({ title: 'Call the vendor', answer: { done: true } });
+  expect((await Usertasks.findById(call._id)).Status).toBe('Completed');
+  await answer(ids[1], { done: false, reason: 'Waiting for customer' });
+  expect((await Usertasks.findById(call._id)).Status).toBe('Pending');
+  await answer(ids[3], { done: true });
+  await answer(ids[3], { done: false, reason: 'Waiting for customer' });
+  expect((await Orders.findById(mine._id).lean()).Status[1].Done_by).toBeUndefined();
+
+  await answer(ids[1], { done: true });
+  await answer(ids[0], { done: true });
+  await answer(ids[2], { done: false, reason: 'Waiting for customer' });
+  const early = await end();
+  expect(early.status).toBe(409);
+  expect(early.body.work).toHaveLength(4);
+  await answer(ids[3], { done: true });
+  const ended = await end();
   expect(ended.status).toBe(200);
   expect(ended.body.next).toEqual([]);
-  expect((await Usertasks.findById(call._id)).Status).toBe('Completed');
+  expect((await answer(ids[2], { done: true })).status).toBe(409);
   expect((await Usertasks.findById(bill._id)).Status).toBe('Pending');
   const saved = await Orders.findById(mine._id).lean();
   expect(saved.stage).toBe('print');
   expect(saved.Status[0].Done_by).toBeUndefined();
   expect(saved.Status[1].Done_by).toBe('Ramesh');
   const { Work } = await Attendance.findOne({ Employee_uuid: ramesh.user.User_uuid }).lean();
-  expect(Work.map((w) => [w.Title.includes('bill'), w.Done, w.Reason]).filter((w) => !w[1])).toEqual([[true, false, 'Waiting for customer']]);
+  expect(Work).toHaveLength(4);
+  expect(Work.filter((w) => !w.Done).map((w) => [w.Title, w.Reason])).toEqual([['Make the bill', 'Waiting for customer']]);
+});
+
+test('work is given to a colleague for today, who finishes it; unfinished work is back tomorrow', async () => {
+  const ramesh = await person('Ramesh', { scope: 'attendance', Fixed_tasks: ['Clean'] });
+  const suresh = await person('Suresh', { scope: 'attendance', Fixed_tasks: ['Clean'] });
+  const gone = await person('Gone', { scope: 'attendance' });
+  const pc = await person('PC 1', { Office_pc: true, scope: 'office_pc', Pc_users: [suresh.user.User_uuid, ramesh.user.User_uuid] });
+  await lists.add('pending-reasons', { name: 'Waiting for customer' });
+  const [call, bill, mine] = [await task('Ramesh', 'Call the vendor'), await task('Ramesh', 'Make the bill'), await order('Ramesh')];
+  const code = await newCode();
+  const post = (who, path, body) => who.call('post', `attendance/qr/${path}`, { code, ...body });
+  for (const type of ['In', 'Out']) await post(gone, 'mark', { type });
+  const { people } = (await post(ramesh, 'mark', { type: 'In' })).body;
+  expect(people).toEqual([{ uuid: suresh.user.User_uuid, name: 'Suresh', started: false }]);
+
+  const ids = ['fixed:Clean', `task:${call._id}`, `task:${bill._id}`, `order:${mine._id}`];
+  for (const to of [gone, ramesh, pc]) expect((await post(ramesh, 'work', { id: ids[1], to: to.user.User_uuid })).status).toBe(409);
+  for (const id of ids) expect((await post(ramesh, 'work', { id, to: suresh.user.User_uuid })).status).toBe(200);
+
+  const got = (await post(suresh, 'mark', { type: 'In' })).body.work;
+  const theirs = ids.map((id) => `${id}@${ramesh.user.User_uuid}`);
+  expect(got.map((w) => w.id).sort()).toEqual(['fixed:Clean', ...theirs].sort());
+  expect(got.filter((w) => w.from === 'Ramesh')).toHaveLength(4);
+  expect((await pc.call('get', 'attendance/pc-work')).body.result.map((p) => [p.name, p.work.length])).toEqual([['Ramesh', 0], ['Suresh', 5]]);
+  expect((await post(suresh, 'work', { id: theirs[1], to: ramesh.user.User_uuid })).status).toBe(400);
+
+  for (const i of [0, 1, 3]) await post(suresh, 'work', { id: theirs[i], done: true });
+  await post(suresh, 'work', { id: theirs[2], done: false, reason: 'Waiting for customer' });
+  expect((await Usertasks.findById(call._id)).Status).toBe('Completed');
+  expect((await Orders.findById(mine._id).lean()).Status[0].Done_by).toBe('Suresh');
+
+  const seen = (await post(ramesh, 'today')).body.work;
+  expect(seen.find((w) => w.id === ids[1]).answer).toEqual({ done: true, reason: '', givenTo: 'Suresh' });
+  expect(seen.find((w) => w.id === ids[2]).answer).toEqual({ done: false, reason: 'Waiting for customer', givenTo: 'Suresh' });
+  expect((await post(ramesh, 'work', { id: ids[0], done: true })).status).toBe(409); // Suresh did it
+  expect((await post(ramesh, 'mark', { type: 'Out' })).status).toBe(200);
+  expect((await post(suresh, 'mark', { type: 'Out' })).status).toBe(409); // own task is open
+  await post(suresh, 'work', { id: 'fixed:Clean', done: true });
+  expect((await post(suresh, 'mark', { type: 'Out' })).status).toBe(200);
+
+  await Attendance.updateMany({}, { $set: { Date: new Date(Date.now() - 3 * 86400000), Business_day: '2000-01-01' } });
+  const { dayWork } = require('../../src/services/dayWorkService');
+  expect((await dayWork(ramesh.user)).map((w) => w.id).sort()).toEqual(['fixed:Clean', ids[2]].sort());
+  expect((await dayWork(suresh.user)).map((w) => w.id)).toEqual(['fixed:Clean']);
 });
 
 test('a person without work ends the day as before, and a finished order given again is open again', async () => {

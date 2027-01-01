@@ -891,8 +891,8 @@ export default function AllAttandance() {
                             <SourceBadge source={row.Source} />
                             {row.Work && (
                               <Chip size="small" variant="outlined" onClick={() => setWorkOf(row)}
-                                color={row.Work.every((w) => w.Done) ? "success" : "warning"}
-                                label={`${row.Work.filter((w) => w.Done).length} of ${row.Work.length} tasks done`}
+                                color={row.Work.every((w) => w.Done || w.Given_to) ? "success" : "warning"}
+                                label={row.Out === "N/A" ? `${row.Work.filter((w) => w.Done).length} tasks done so far` : `${row.Work.filter((w) => w.Done).length} of ${row.Work.filter((w) => !w.Given_to).length} tasks done`}
                                 sx={{ height: 20, fontSize: 10.5 }} />
                             )}
                           </Stack>
@@ -1057,7 +1057,7 @@ export default function AllAttandance() {
         {[...(workOf?.Work || [])].sort((a, b) => Number(a.Done) - Number(b.Done)).map((w) => (
           <Stack key={w.Ref} direction="row" justifyContent="space-between" alignItems="center" gap={1} sx={{ p: 1, borderBottom: "1px solid", borderColor: "divider" }}>
             <Typography variant="body2" fontWeight={700}>{w.Title}</Typography>
-            <Chip size="small" color={w.Done ? "success" : "warning"} label={w.Done ? "Complete" : w.Reason} />
+            <Chip size="small" color={w.Done ? "success" : w.Given_to ? "info" : "warning"} label={w.Done ? "Complete" : w.Given_to ? `Given to ${w.Given_name}` : w.Reason} />
           </Stack>
         ))}
       </Popup>
