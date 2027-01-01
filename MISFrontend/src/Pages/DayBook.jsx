@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
@@ -14,6 +15,7 @@ import {
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   IconButton,
   InputLabel,
   MenuItem,
@@ -34,6 +36,7 @@ import CheckCircleRoundedIcon from '@mui/icons-material/CheckCircleRounded';
 import CancelRoundedIcon from '@mui/icons-material/CancelRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import SwapHorizRoundedIcon from '@mui/icons-material/SwapHorizRounded';
 import AutoFixHighRoundedIcon from '@mui/icons-material/AutoFixHighRounded';
 import axios from '../apiClient';
 import { getVoucherInfo } from '../utils/voucher';
@@ -41,6 +44,9 @@ import { ROUTES } from '../constants/routes';
 import DeliveryDateSidebar from '../Components/reports/DeliveryDateSidebar';
 import AddCustomer from './addCustomer';
 import { accountsAsParties } from '../services/ledgerService';
+import { pageCheck } from '../utils/diaryRows';
+
+const LAST_BANK = 'day-book-bank';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -69,9 +75,9 @@ function EntryRow({ entry, diaryStatus, onUpdate, ledgerAccounts = [], onCustome
     const finalAcct = overrideAcct ?? acct;
     if (!finalAcct) return;
     setSaving(true);
-    await onUpdate(entry.entry_uuid, { account_assigned: finalAcct });
+    const saved = await onUpdate(entry.entry_uuid, { account_assigned: finalAcct });
     setSaving(false);
-    setEditing(false);
+    if (saved !== false) setEditing(false);
   };
 
   const acceptSuggestion = () => save(entry.account_assigned);
@@ -295,6 +301,13 @@ function EntryRow({ entry, diaryStatus, onUpdate, ledgerAccounts = [], onCustome
       <TableCell align="center" sx={{ width: 90 }}>
         <Stack direction="row" spacing={0.5} justifyContent="center" alignItems="center">
           {statusChip(entry.entry_status)}
+          {isDraft && entry.entry_status !== 'rejected' && (
+            <Tooltip title={entry.direction === 'in' ? 'Move to paid' : 'Move to received'}>
+              <IconButton size="small" aria-label={entry.direction === 'in' ? 'Move to paid' : 'Move to received'} onClick={() => onUpdate(entry.entry_uuid, { direction: entry.direction === 'in' ? 'out' : 'in' })}>
+                <SwapHorizRoundedIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
           {isDraft && (
             <Tooltip title={entry.entry_status === 'rejected' ? 'Restore entry' : 'Reject entry'}>
               <IconButton size="small" color="error" onClick={reject}>
@@ -480,7 +493,7 @@ function LedgerDayView({ txns, date, cashAccounts = [], cashNames = [], bankAcco
       {(bankIn.length > 0 || bankOut.length > 0) && (
         <Paper variant="outlined" sx={{ p: 1.25, borderRadius: 2.5, borderColor: 'info.main' }}>
           <Typography variant="subtitle2" fontWeight={700} color="info.dark" sx={{ mb: 1 }}>
-            Bank Entries — UPI Sanju SK
+            Bank Entries
           </Typography>
           <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2}>
             {bankIn.length > 0 && (
@@ -740,6 +753,9 @@ export default function DayBook() {
   const [listLoading, setListLoading]     = useState(true);
   const [confirming, setConfirming]       = useState(false);
   const [confirmDialog, setConfirmDialog] = useState(false);
+  const [acceptDifference, setAcceptDifference] = useState(false);
+  const [banks, setBanks]                 = useState([]);
+  const [bankUuid, setBankUuid]           = useState('');
   const [error, setError]                 = useState('');
   const [successMsg, setSuccessMsg]       = useState('');
   const [ledgerAccounts, setLedgerAccounts] = useState([]);
@@ -853,6 +869,17 @@ export default function DayBook() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    axios.get('/api/bank-statement/ledger-accounts')
+      .then((res) => {
+        const list = Array.isArray(res.data?.result) ? res.data.result : [];
+        setBanks(list);
+        const last = localStorage.getItem(LAST_BANK);
+        setBankUuid(list.length === 1 ? list[0].uuid : list.some((bank) => bank.uuid === last) ? last : '');
+      })
+      .catch(() => {});
+  }, []);
+
   const handleCustomerAdded = useCallback(async (customerName) => {
     try {
       const [custRes, acctRes] = await Promise.all([
@@ -894,8 +921,11 @@ export default function DayBook() {
     try {
       const res = await axios.put(`/api/diary/${diary.diary_uuid}/entry/${entryUuid}`, fields);
       setDiary(res.data?.result || diary);
-    } catch {
-      setError('Failed to update entry.');
+      setError('');
+      return true;
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to update entry.');
+      return false;
     }
   }, [diary]);
 
@@ -910,7 +940,12 @@ export default function DayBook() {
   }, [diary, handleUpdateEntry]);
 
   const handleBsAssign = useCallback(async (stmtUuid, entryUuid, account) => {
-    await axios.put(`/api/bank-statement/${stmtUuid}/entry/${entryUuid}`, { account_assigned: account });
+    try {
+      await axios.put(`/api/bank-statement/${stmtUuid}/entry/${entryUuid}`, { account_assigned: account });
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not assign account.');
+      return;
+    }
     setBankStmtEntries((prev) =>
       prev.map((e) => (e.entry_uuid === entryUuid ? { ...e, account_assigned: account } : e))
     );
@@ -946,7 +981,10 @@ export default function DayBook() {
     try {
       const res = await axios.post(`/api/diary/${diary.diary_uuid}/confirm`, {
         confirmed_by: loggedInUser,
+        accept_difference: acceptDifference,
+        ...(bankEntries.length && bankUuid ? { bank_account_uuid: bankUuid } : {}),
       });
+      if (bankEntries.length && bankUuid) localStorage.setItem(LAST_BANK, bankUuid);
       setDiary(res.data?.result || diary);
       setSuccessMsg(res.data?.message || 'Confirmed successfully');
       loadList();
@@ -1037,6 +1075,11 @@ export default function DayBook() {
   const suggestedCount = entries.filter((e) => e.auto_suggested && e.account_assigned && e.entry_status !== 'rejected').length;
   const unassigned     = entries.filter((e) => e.entry_status !== 'rejected' && !e.account_assigned).length;
   const isDraft        = diary?.status !== 'confirmed';
+  const openEntries    = entries.filter((e) => e.entry_status !== 'rejected');
+  // Drafts made before the balances were asked for have 0 in both.
+  const balancesKnown  = diary && diary.opening_balance_known !== false && diary.closing_balance_known !== false && Boolean(diary.opening_balance || diary.closing_balance);
+  const cash           = balancesKnown ? pageCheck({ rows: openEntries, opening: diary.opening_balance, closing: diary.closing_balance }) : null;
+  const needsBank      = openEntries.some((e) => e.book === 'bank') && banks.length > 1 && !bankUuid;
 
   const toDateKey = (value) => {
     if (!value) return '';
@@ -1176,8 +1219,8 @@ export default function DayBook() {
                   variant="contained"
                   color="success"
                   size="small"
-                  onClick={() => setConfirmDialog(true)}
-                  disabled={confirming}
+                  onClick={() => { setAcceptDifference(false); setConfirmDialog(true); }}
+                  disabled={confirming || unassigned > 0 || !openEntries.length}
                 >
                   {confirming ? 'Confirming…' : 'Confirm All'}
                 </Button>
@@ -1276,6 +1319,14 @@ export default function DayBook() {
               </Alert>
             )}
 
+            {cash && (
+              <Alert severity={cash.difference ? 'error' : 'success'} sx={{ mb: 1, borderRadius: 2.5 }}>
+                {cash.difference
+                  ? <><strong>The cash does not agree by {money(Math.abs(cash.difference))}.</strong> By the entries the closing balance is {money(cash.expected)}, but {money(diary.closing_balance)} is written. Check the amounts and the sides against the page.</>
+                  : 'The cash agrees with the closing balance.'}
+              </Alert>
+            )}
+
             {/* Summary cards */}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
               {summaryCards.map(({ label, value, color }) => (
@@ -1323,7 +1374,7 @@ export default function DayBook() {
                       Bank Entries — UPI Sanju SK
                     </Typography>
                     <Typography variant="caption" color="text.secondary">
-                      Assign account as UPI Sanju SK or relevant customer account. These will post to Bank ledger.
+                      Assign the customer or expense account. These post to the bank you choose when confirming.
                     </Typography>
                   </Box>
                   <Stack direction="row" alignItems="center" spacing={1}>
@@ -1385,18 +1436,27 @@ export default function DayBook() {
             This will create <strong>{entries.filter((e) => e.account_assigned && e.entry_status !== 'rejected').length}</strong> transactions
             in the ledger{diary?.diary_date ? ` for ${fmtDate(diary.diary_date)}` : ''}.
           </Typography>
-          {unassigned > 0 && (
-            <Alert severity="warning" sx={{ mt: 1 }}>
-              {unassigned} {unassigned === 1 ? 'entry has' : 'entries have'} no account assigned and will be skipped.
-            </Alert>
+          {openEntries.some((e) => e.book === 'bank') && banks.length > 1 && (
+            <FormControl size="small" fullWidth sx={{ mt: 2 }}>
+              <InputLabel id="day-book-bank">Bank of the bank entries</InputLabel>
+              <Select labelId="day-book-bank" label="Bank of the bank entries" value={bankUuid} onChange={(e) => setBankUuid(e.target.value)}>
+                {banks.map((bank) => <MenuItem key={bank.uuid} value={bank.uuid}>{bank.name}</MenuItem>)}
+              </Select>
+            </FormControl>
           )}
+          {cash?.difference ? (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              The cash does not agree by {money(Math.abs(cash.difference))}.
+              <FormControlLabel sx={{ display: 'flex', mt: 0.5 }} control={<Checkbox size="small" checked={acceptDifference} onChange={(e) => setAcceptDifference(e.target.checked)} />} label="I have checked the page. Post it with this difference." />
+            </Alert>
+          ) : null}
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            This cannot be undone. Make sure all accounts are correctly assigned.
+            Make sure all accounts are correct. A confirmed day can be reopened for corrections.
           </Typography>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setConfirmDialog(false)}>Cancel</Button>
-          <Button variant="contained" color="success" onClick={handleConfirm}>
+          <Button variant="contained" color="success" onClick={handleConfirm} disabled={needsBank || Boolean(cash?.difference && !acceptDifference)}>
             Confirm &amp; Post
           </Button>
         </DialogActions>

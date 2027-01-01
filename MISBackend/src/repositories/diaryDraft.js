@@ -39,6 +39,8 @@ const DiaryDraftSchema = new mongoose.Schema({
   closing_balance_known: { type: Boolean, default: true },
   opening_balance:  { type: Number, default: 0 },
   closing_balance:  { type: Number, default: 0 },
+  // The cash difference that a person accepted when confirming, if there was one.
+  accepted_difference: { type: Number, default: null },
   entries:          [diaryEntrySchema],
 }, { timestamps: true });
 

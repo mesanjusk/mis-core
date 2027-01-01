@@ -174,7 +174,7 @@ const OTHER_PAGES = [
   { path: ROUTES.ADD_CUSTOMER, label: 'Create Ledger' },
   { path: ROUTES.ADD_ITEM, label: 'Add Item' },
   { path: ROUTES.ADD_USER, label: 'Add User' },
-  { path: ROUTES.DIARY_UPLOAD, label: 'Diary Upload' },
+  { path: ROUTES.DIARY_UPLOAD, label: 'Day Book Entry' },
   { path: '/orderUpdate', label: 'Order' },
   { path: '/updateDelivery', label: 'Delivery' },
   { path: '/customers', label: 'Customer' },

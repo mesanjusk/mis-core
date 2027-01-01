@@ -1,53 +1,49 @@
-const { generateGemini } = require('./geminiGatewayService');
+const { z } = require('zod');
+const { generateGemini, generateGeminiJson } = require('./geminiGatewayService');
 
-const DIARY_PROMPT = `You are a bookkeeping assistant. Extract all diary entries from this handwritten or printed diary page.
+// Values stay as they were written (amounts as text), so a reading that is unsure
+// reaches the person checking it instead of being turned into a number here.
+const text = z.union([z.string(), z.number(), z.null()]).optional().transform((value) => (value === null || value === undefined ? '' : String(value).trim()));
+const diarySchema = z.object({
+  date: text,
+  opening_balance: text,
+  closing_balance: text,
+  entries: z.array(z.object({
+    time: text, party: text, amount: text, direction: text, book: text, mode: text, notes: text,
+    checked: z.boolean().nullish().transform(Boolean),
+    unsure: z.boolean().nullish().transform(Boolean),
+  })),
+});
 
-Return ONLY a CSV with these exact columns (header row first):
-date,time,party,amount,direction,book,mode,checked,notes
+const diaryPrompt = (pages, today) => `You are a careful bookkeeping assistant. Read the day book of an Indian office from the attached ${pages > 1 ? `${pages} pictures. They are pages of the SAME day, in order` : 'picture'}.
 
-Column rules:
-- date: YYYY-MM-DD format. If year not visible use current year.
-- time: hour number (e.g. 8, 10, 14) OR "OB" for opening balance OR "CB" for closing balance
-- party: name of person or entity
-- amount: numeric only, no currency symbol or commas
-- direction: "in" for money received/income, "out" for money paid/expense
-- book: "cash" for cash transactions, "bank" for cheque/UPI/NEFT/bank transfer
-- mode: cash / cheque / upi / neft / bank
-- checked: "yes" if tick mark is visible next to the entry, otherwise "no"
-- notes: any extra note visible (cheque number, remark), leave empty if none
+Return ONLY one JSON object:
+{"date":"YYYY-MM-DD","opening_balance":"","closing_balance":"","entries":[{"time":"","party":"","amount":"","direction":"","book":"","mode":"","notes":"","checked":false,"unsure":false}]}
 
-Important:
-- Include OB (opening balance) and CB (closing balance) rows if visible
-- Do NOT include any explanation, markdown formatting, or code blocks
-- Return ONLY the CSV rows starting with the header line`;
+Rules:
+- date: the date written on the page. Dates are written day first (1/2/27 is 1 February 2027). Today is ${today}. If the year is not written, use the year that makes the date today or the nearest day before today. Empty text if no date is written.
+- opening_balance and closing_balance: the cash balance written at the start and at the end (OB, opening, b/f; CB, closing, c/f, balance). Empty text if not written. They are not entries.
+- entries: every line with an amount, one entry for each line, from top to bottom. Never skip a line, never join two lines, never repeat one. Totals and balances are not entries.
+- party: the name or purpose exactly as written. Do not translate, correct or complete it.
+- amount: the digits exactly as written, without the currency sign. Read each digit; do not change an amount to make the totals agree.
+- direction: "in" for money received, "out" for money paid. Use the column, heading or sign on the page.
+- book: "bank" for cheque, UPI, GPay, PhonePe, NEFT or a bank transfer, otherwise "cash".
+- mode: cash, cheque, upi, neft or bank.
+- notes: anything else written on the line (cheque number, remark).
+- checked: true only when the line has a tick mark.
+- unsure: true when a name, a digit or the direction is hard to read, overwritten or struck out. It is better to say unsure than to guess.`;
 
-async function extractCsvFromFile(fileBuffer, mimeType) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error('GEMINI_API_KEY is not configured');
-  }
-
-  const filePart = {
-    inlineData: {
-      data: fileBuffer.toString('base64'),
-      mimeType,
-    },
-  };
-
-  let result;
-  try {
-    result = await generateGemini({
-      prompt: DIARY_PROMPT,
-      parts: [filePart],
-      model: process.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
-      task: 'diary_ocr',
-    });
-  } catch (apiErr) {
-    const detail = apiErr?.message || String(apiErr);
-    throw new Error(`Gemini API error: ${detail}`);
-  }
-
-  const text = result.text.trim();
-  return text.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/i, '').trim();
+/** files: [{ buffer, mimetype }] in the order of the pages. */
+async function readDiaryPages(files, { today }) {
+  if (!process.env.GEMINI_API_KEY) throw new Error('GEMINI_API_KEY is not configured');
+  const { value } = await generateGeminiJson({
+    prompt: diaryPrompt(files.length, today),
+    parts: files.map((file) => ({ inlineData: { data: file.buffer.toString('base64'), mimeType: file.mimetype } })),
+    model: process.env.GEMINI_TEXT_MODEL || 'gemini-3.8-flash',
+    task: 'diary_ocr',
+    schema: diarySchema,
+  });
+  return value;
 }
 
 const PAYMENT_PROMPT = `You are a payments assistant. The attached image may be a screenshot of a
@@ -113,4 +109,4 @@ async function extractPaymentFromImage(fileBuffer, mimeType) {
   return text.replace(/^```[a-z]*\n?/i, '').replace(/\n?```$/i, '').trim();
 }
 
-module.exports = { extractCsvFromFile, extractPaymentFromImage };
+module.exports = { readDiaryPages, diarySchema, extractPaymentFromImage };
