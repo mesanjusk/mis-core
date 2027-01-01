@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, CircularProgress, Paper, Stack, Typography } from '@mui/material';
 
+import DayTask from '../Components/DayTask';
 import DayWork from '../Components/DayWork';
 import Notice from '../Components/Notice';
 import { useIsAuthenticated } from '../hooks/useRouteAccess';
-import { fetchQrToday, markByQr } from '../services/attendanceService';
+import { answerWork, fetchQrToday, markByQr } from '../services/attendanceService';
 import { setStoredToken } from '../utils/authStorage';
 
 const LABELS = { In: 'Start day', 'Lunch Out': 'Go for lunch', 'Lunch In': 'Back from lunch', Out: 'End day' };
@@ -21,9 +22,6 @@ const clock = (time) => {
 // takes away any fuller login this browser had.
 const keepSignedIn = (data) => { if (data.token) setStoredToken(data.token); };
 
-/** Complete, or pending with a reason. */
-const isAnswered = (answer) => Boolean(answer && (answer.done || answer.reason));
-
 /** Opened on a phone by scanning the QR printed in the office. */
 export default function AttendanceScan() {
   const [params] = useSearchParams();
@@ -34,9 +32,7 @@ export default function AttendanceScan() {
   const [saved, setSaved] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  // Ending the day: each task is answered first.
-  const [ending, setEnding] = useState(false);
-  const [answers, setAnswers] = useState({});
+  const [task, setTask] = useState(null);
 
   useEffect(() => {
     if (!signedIn || !code) return undefined;
@@ -60,25 +56,44 @@ export default function AttendanceScan() {
   }
 
   const work = day?.work || [];
-  const left = work.filter((item) => !isAnswered(answers[item.id])).length;
+  const left = work.filter((item) => !item.answer).length;
+
+  const failed = (err, text) => {
+    const now = err?.response?.data;
+    // The list changed in the meantime: show it as it is now.
+    if (now?.work) setDay((old) => ({ ...old, work: now.work, reasons: now.reasons }));
+    setError(now?.message || text);
+  };
+
+  const answer = async (given) => {
+    setBusy(true);
+    setError('');
+    setSaved('');
+    try {
+      const { data } = await answerWork(code, { id: task.id, ...given });
+      keepSignedIn(data);
+      setDay(data);
+      setTask(null);
+    } catch (err) {
+      failed(err, 'No connection to the MIS. This was not saved. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const mark = async (type) => {
-    if (type === 'Out' && work.length && !ending) { setSaved(''); setEnding(true); return; }
+    if (type === 'Out' && left) { setSaved(''); setError(`Before you end the day, tap each task and mark it. ${left} left.`); return; }
     if (type === 'Out' && !window.confirm('End your day now?')) return;
     setBusy(true);
     setError('');
     try {
-      const { data } = await markByQr(code, type, type === 'Out' ? work.map(({ id }) => ({ id, ...answers[id] })) : undefined);
+      const { data } = await markByQr(code, type);
       keepSignedIn(data);
       setDay(data);
       setSaved(DONE[type]);
-      setEnding(false);
     } catch (err) {
       setSaved('');
-      // Work given in the meantime: show it, to be answered too.
-      const now = err?.response?.data;
-      if (now?.work) { setDay((old) => ({ ...old, work: now.work, reasons: now.reasons })); setEnding(true); }
-      setError(err?.response?.data?.message || 'No connection to the MIS. Your attendance may not be saved. Please check again.');
+      failed(err, 'No connection to the MIS. Your attendance may not be saved. Please check again.');
     } finally {
       setBusy(false);
     }
@@ -109,29 +124,27 @@ export default function AttendanceScan() {
             </Stack>
           ))}
 
-          {ending && (
-            <>
-              <Typography fontWeight={800}>Before you end the day, mark each task.</Typography>
-              <DayWork work={work} reasons={day.reasons} answers={answers} busy={busy} onAnswer={(id, answer) => setAnswers((old) => ({ ...old, [id]: answer }))} />
-              <Button size="large" fullWidth variant="contained" disabled={busy || left > 0} onClick={() => mark('Out')} sx={{ py: 1.75, fontSize: '1.05rem', fontWeight: 700 }}>
-                {left ? `${left} left to mark` : LABELS.Out}
-              </Button>
-              <Button disabled={busy} onClick={() => setEnding(false)}>Back</Button>
-            </>
-          )}
-
-          {!ending && day?.next.map((type) => (
+          {day?.next.map((type) => (
             <Button key={type} size="large" fullWidth disabled={busy} onClick={() => mark(type)}
               variant={type === 'Out' ? 'outlined' : 'contained'} sx={{ py: 1.75, fontSize: '1.05rem', fontWeight: 700 }}>
               {LABELS[type]}
             </Button>
           ))}
-          {!ending && day?.work && (work.length
-            ? <><Typography fontWeight={800}>Your work ({work.length})</Typography><DayWork work={work} /></>
+          {day?.work && (work.length
+            ? (
+              <>
+                <Box>
+                  <Typography fontWeight={800}>Your tasks today: {work.length - left} of {work.length} marked</Typography>
+                  <Typography variant="body2" color="text.secondary">Tap a task to mark it.</Typography>
+                </Box>
+                <DayWork work={work} busy={busy} onOpen={(item) => { setError(''); setTask(item); }} />
+              </>
+            )
             : <Typography textAlign="center" color="text.secondary">No pending work.</Typography>)}
           {day && !day.next.length && <Typography textAlign="center" color="text.secondary">Your day is complete.</Typography>}
         </Stack>
       </Paper>
+      {task && <DayTask item={task} reasons={day.reasons || []} people={day.people || []} busy={busy} error={error} onAnswer={answer} onClose={() => { setError(''); setTask(null); }} />}
     </Box>
   );
 }

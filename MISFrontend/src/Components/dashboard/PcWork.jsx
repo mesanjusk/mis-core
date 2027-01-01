@@ -9,7 +9,7 @@ import { completeUsertask } from '../../services/taskService';
 import { useReloadOnChange } from '../../hooks/useReloadOnChange';
 
 const DAY = { '': ['Not started', 'default'], In: ['Day started', 'success'], 'Lunch In': ['Day started', 'success'], 'Lunch Out': ['At lunch', 'warning'], Out: ['Day ended', 'default'] };
-const idOf = (item) => item.id.slice(item.kind.length + 1);
+const idOf = (item) => item.id.slice(item.kind.length + 1).split('@')[0];
 
 /** On an office PC: the work of the people who sit at it. */
 export default function PcWork() {

@@ -35,7 +35,7 @@ const afterMark = async (user, type) => {
     try {
       await sendWhatsAppText({
         to: normalizeWhatsAppNumber(user.Mobile_number),
-        body: dayWork.workMessage(user, await dayWork.openWork(user)),
+        body: dayWork.workMessage(user, dayWork.toDo(await dayWork.dayWork(user))),
         source: 'ATTENDANCE',
         activity: 'ATTENDANCE',
         contactName: user.User_name || '',
@@ -69,14 +69,14 @@ router.post('/qr/code', requireAdminOrOwner, async (_req, res) => {
   } catch (error) { qrFailed(res, error); }
 });
 
-// Both act only for the signed-in person; no name is taken from the request.
-router.use(['/qr/today', '/qr/mark'], (req, res, next) => (req.user.scope === OFFICE_PC
+// These act only for the signed-in person; no name is taken from the request.
+router.use(['/qr/today', '/qr/mark', '/qr/work'], (req, res, next) => (req.user.scope === OFFICE_PC
   ? res.status(403).json({ success: false, message: 'This is an office PC. Scan the QR with your own phone.' }) : next()));
 // The person's work, from the start of the day until its end.
 const workNow = async (user, { marks, next }) => {
   if (!marks.length || !next.length) return {};
-  const [work, reasons] = await Promise.all([dayWork.openWork(user), dayWork.pendingReasons()]);
-  return { work, reasons };
+  const [work, reasons, people] = await Promise.all([dayWork.dayWork(user), dayWork.pendingReasons(), dayWork.colleagues(user)]);
+  return { work, reasons, people };
 };
 
 router.post('/qr/today', async (req, res) => {
@@ -91,15 +91,26 @@ router.post('/qr/mark', async (req, res) => {
   try {
     const user = await User.findById(req.user.id).lean();
     const { code, type } = req.body || {};
-    const { answered, ...result } = await attendanceQr.mark({
-      code, type, employeeUuid: user.User_uuid, checkWork: () => dayWork.checkWork(user, req.body?.work),
+    const result = await attendanceQr.mark({
+      code, type, employeeUuid: user.User_uuid, checkWork: () => dayWork.checkWork(user),
     });
-    if (answered) await dayWork.saveWork(user, answered);
     // The mark is saved by now: failing to read the work must not say otherwise.
     const work = await workNow(user, result).catch(() => ({}));
     res.json({ success: true, name: user.User_name, ...result, ...work, ...tokenAfterScan(user, req.user) });
     // The mark is saved and answered; the WhatsApp message must not hold up the phone.
     afterMark(user, type).catch(logAttendanceWhatsAppFailure);
+  } catch (error) { qrFailed(res, error); }
+});
+
+// One task of the day: done, pending with a reason, or given to a colleague for today.
+router.post('/qr/work', async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).lean();
+    const { code, ...answer } = req.body || {};
+    await attendanceQr.checkCode(code);
+    await dayWork.answerWork(user, answer);
+    const result = await attendanceQr.today({ code, employeeUuid: user.User_uuid });
+    res.json({ success: true, name: user.User_name, ...result, ...await workNow(user, result), ...tokenAfterScan(user, req.user) });
   } catch (error) { qrFailed(res, error); }
 });
 
