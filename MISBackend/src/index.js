@@ -74,8 +74,6 @@ const OrderWorkflowSteps = require("./routes/OrderWorkflowSteps");
 const PurchaseOrder = require("./routes/PurchaseOrder");
 const Scheduler = require("./routes/Scheduler");
 const { initTaskDigestScheduler, initProofFollowupScheduler } = require("./services/messageScheduler");
-const { initAttendanceReminderScheduler } = require("./services/attendanceReminderScheduler");
-const { dispatchTextMessage, dispatchInteractiveButtons } = require("./controllers/whatsappController");
 const { initSocket } = require("./socket");
 const DiaryDraft = require("./routes/DiaryDraft");
 const BankStatement = require("./routes/BankStatement");
@@ -271,8 +269,6 @@ function startAutomation() {
   once("whatsapp", live || whatsapp, () => {
     initTaskDigestScheduler();
     initProofFollowupScheduler();
-    initAttendanceReminderScheduler({ sendText: dispatchTextMessage, sendButtons: dispatchInteractiveButtons });
-    require('./services/sanjuskAttendancePoller').initSanjuskAttendancePoller();
     initInboundWebhookRetry();
   });
   once("live", live, () => {

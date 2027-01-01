@@ -89,9 +89,9 @@ describe('ordinary staff keep their own work', () => {
   // Consolidating the menu must not take away the screens P1-P4 staff use.
   const staff = ctx({ roleKey: 'OfficeStaff' });
 
-  test('their attendance, tasks, orders and rates are home tabs', () => {
+  test('their tasks, orders and rates are home tabs', () => {
     const tabs = getVisibleHomeTabs({}).map((tab) => tab.id);
-    expect(tabs).toEqual(expect.arrayContaining(['workflow', 'attendance', 'orders', 'rateCalculator']));
+    expect(tabs).toEqual(expect.arrayContaining(['workflow', 'orders', 'rateCalculator']));
   });
 
   test('orders pages stay open to them, under Reports', () => {

@@ -28,7 +28,7 @@ import {
   DESIGN_BOARD_COLUMNS, STAGE_LABELS, STAGE_TO_CAPABILITY, WORKFLOW_MOVABLE_STAGES, WORKFLOW_SECTIONS,
 } from '../../constants/orderStages';
 import { usePermission } from '../../hooks/usePermission';
-import { useRoleKey } from '../../hooks/useRouteAccess';
+import { useIsAdmin, useRoleKey } from '../../hooks/useRouteAccess';
 import { useAuth } from '../../context/AuthContext';
 import { ACCOUNT_ROLES, canViewPrintSent, isRoleAllowed } from '../../constants/roles';
 import { getVisibleHomeTabs } from '../../Pages/homeTabs';
@@ -197,7 +197,8 @@ export default function WorkflowApp({
   const canManageDesign = usePermission('canManageDesignFiles');
   const { permissions } = useAuth();
   const roleKey = useRoleKey();
-  const homeTabs = useMemo(() => getVisibleHomeTabs(permissions, { app: true }), [permissions]);
+  const admin = useIsAdmin();
+  const homeTabs = useMemo(() => getVisibleHomeTabs(permissions, { app: true, admin }), [permissions, admin]);
   const shortcuts = [
     homeTabs.some(({ id }) => id === 'workflow') && {
       id: 'designArchive', label: 'My Computer', icon: ComputerOutlined, Component: DesignArchive, props: { archiveOnly: true },

@@ -2,6 +2,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Box, Paper, LinearProgress } from '@mui/material';
 import { useAuth } from '../context/AuthContext';
+import { useIsAdmin } from '../hooks/useRouteAccess';
 import WorkflowHome from './WorkflowHome';
 import { getVisibleHomeTabs, HOME_TAB_PRELOADERS, mayUseHomeTab, resolveHomeTab } from './homeTabs';
 
@@ -10,9 +11,10 @@ export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
   const { userName, permissions } = useAuth();
+  const admin = useIsAdmin();
   const [loggedInUser, setLoggedInUser] = useState(null);
 
-  const visibleTabs = useMemo(() => getVisibleHomeTabs(permissions), [permissions]);
+  const visibleTabs = useMemo(() => getVisibleHomeTabs(permissions, { admin }), [permissions, admin]);
   const resolvedActiveTab = resolveHomeTab(location, visibleTabs);
   const [mountedTabs, setMountedTabs] = useState(() => new Set([resolvedActiveTab]));
 

@@ -5,7 +5,7 @@ const Users = require('../repositories/users');
 const { ensureFresh } = require('../utils/listMeanings');
 const { ATTENDANCE_ONLY } = require('../utils/sessionToken');
 
-// All that a login made by a one-time link may do.
+// All that a login made by a one-time link or from the scanned QR may do.
 const ATTENDANCE_PATHS = ['/api/attendance/qr/today', '/api/attendance/qr/mark'];
 
 /** The bare JWT from an `Authorization: Bearer <token>` header. */

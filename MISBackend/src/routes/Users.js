@@ -55,8 +55,8 @@ async function validateUserAccountLink(accountId, excludeUserId = null) {
 
 
 // LOGIN
-router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.string().min(1), Password: z.string().min(1) }) }), async (req, res) => {
-  const { User_name, Password } = req.body;
+router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.string().min(1), Password: z.string().min(1), attendanceOnly: z.boolean().optional() }) }), async (req, res) => {
+  const { User_name, Password, attendanceOnly } = req.body;
 
   try {
     // Guard: ACCESS_TOKEN_SECRET must be set
@@ -87,7 +87,8 @@ router.post("/login", authLimiter, validate({ body: z.object({ User_name: z.stri
       req.auditLogin = "success";
       res.json({
         status: "exist",
-        ...sessionAnswer(user),
+        // Signing in from the scanned QR opens attendance, not the MIS.
+        ...sessionAnswer(user, attendanceOnly ? ATTENDANCE_ONLY : undefined),
       });
 
     } else {

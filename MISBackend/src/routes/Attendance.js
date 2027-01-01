@@ -3,15 +3,12 @@ const router = express.Router();
 const Attendance = require("../repositories/attendance");
 const User = require("../repositories/users");
 const Usertasks = require("../repositories/usertask");
-const { markAttendance, isTransitionAllowed, getCurrentAttendanceType } = require("../services/attendanceService");
 const { getPendingOrdersForUser } = require("../services/orderTaskService");
 const { formatIST } = require("../utils/dateTime");
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const normalizeWhatsAppNumber = require("../utils/normalizeNumber");
 const logger = require('../utils/logger');
-const { tierFor } = require('../utils/roleHierarchy');
-const { businessDateString } = require('../utils/businessDay');
-const { requireAuth, requireInternalKey } = require('../middleware/auth');
+const { requireAuth } = require('../middleware/auth');
 const { requireAdminOrOwner } = require('../middleware/authorize');
 const attendanceQr = require('../services/attendanceQrService');
 const { renewedToken } = require('../utils/sessionToken');
@@ -110,7 +107,7 @@ const buildPendingTaskMessage = ({ user, assignments }) => {
 
 /** After "In": the person's pending work, also sent to them on WhatsApp. */
 const afterMark = async (user, type) => {
-  if (type !== 'In') return { orders: [], usertasks: [], combined: [] };
+  if (type !== 'In') return;
   const assignments = await buildCombinedAssignments(user);
   if (user?.Mobile_number) {
     try {
@@ -125,131 +122,9 @@ const afterMark = async (user, type) => {
       logAttendanceWhatsAppFailure(err);
     }
   }
-  return assignments;
 };
 
-// Add attendance — accepts both a JWT (dashboard) and an internal key
-// (hardware clock-in device / kiosk).
-//
-// Both credentials are *verified*. The previous version checked only that an
-// `Authorization: Bearer` header was present and then called next(), so any
-// request carrying the literal header `Bearer x` was let through unverified —
-// which meant anyone able to reach the API could mark attendance for any
-// employee. Attendance is what the Operations fallback reads to decide whether
-// a primary is available, so a forged mark does not stop at a wrong timesheet:
-// it silently changes who owns work for the rest of the day.
-/**
- * Whether the caller may act on `targetUserName`'s attendance.
- *
- * A JWT-authenticated request took User_name from the body with nothing tying
- * it to the caller, so any member of staff could mark, or change the state of,
- * anyone else's attendance. Attendance decides who the Operations fallback
- * considers available, so a wrong mark reassigns work as well as a timesheet.
- *
- * The shared-device flow is deliberately different: it authenticates with
- * INTERNAL_API_KEY rather than a session precisely so one device can mark for
- * everybody, and is left alone here.
- */
-function mayActOnAttendanceFor(req, targetUserName) {
-  // Shared device key — no session to compare against.
-  if (req.headers['x-internal-key']) return true;
-
-  const caller = String(req.user?.userName || req.user?.User_name || '').trim().toLowerCase();
-  const target = String(targetUserName || '').trim().toLowerCase();
-
-  if (caller && caller === target) return true;
-
-  // Managers and above mark on behalf of their staff.
-  return tierFor(req.user?.userGroup || req.user?.User_group) >= 3;
-}
-
-router.post('/addAttendance', (req, res, next) => {
-  // The device key is checked first and validated against INTERNAL_API_KEY;
-  // requireInternalKey refuses when the variable is unset rather than opening
-  // the endpoint up.
-  if (req.headers['x-internal-key']) {
-    return requireInternalKey(req, res, next);
-  }
-  return requireAuth(req, res, next);
-}, async (req, res) => {
-  const { User_name, Type, Status, Time } = req.body;
-
-  if (!User_name || !Type || !Status || !Time) {
-    return res.status(400).json({ success: false, message: 'All fields are required' });
-  }
-
-  if (!mayActOnAttendanceFor(req, User_name)) {
-    return res.status(403).json({
-      success: false,
-      message: 'You can only mark your own attendance.',
-    });
-  }
-
-  const currentDate = businessDateString();
-
-  try {
-    const user = await User.findOne({ User_name });
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found." });
-    }
-
-    let todayAttendance = await Attendance.findOne({
-      Employee_uuid: user.User_uuid,
-      Date: currentDate
-    });
-
-    if (todayAttendance) {
-      // Same transition/duplicate rules as the WhatsApp bot, applied to the
-      // same Attendance schema, so a mark is validated identically no matter
-      // which channel it comes from.
-      const currentType = getCurrentAttendanceType(todayAttendance);
-      const isAllowed = isTransitionAllowed({ hasAttendance: true, currentType, attendanceType: Type });
-      if (!isAllowed) {
-        return res.status(409).json({ success: false, message: 'This attendance type is not allowed right now.' });
-      }
-      const isDuplicate = todayAttendance.User.some((entry) => entry.Type === Type);
-      if (isDuplicate) {
-        return res.status(409).json({ success: false, message: 'Attendance for this action is already marked today.' });
-      }
-
-      todayAttendance.User.push({ Type, Time, CreatedAt: new Date().toISOString() });
-      todayAttendance.Status = Type === 'Out' ? 'Completed' : todayAttendance.Status;
-      await todayAttendance.save();
-
-      const assignmentSnapshot = await afterMark(user, Type);
-
-      return res.json({
-        success: true,
-        message: "New entry added to today's attendance.",
-        pendingAssignments: assignmentSnapshot.combined || [],
-      });
-    }
-
-    await markAttendance({
-      employeeUuid: user.User_uuid,
-      type: Type,
-      status: Status,
-      time: Time,
-      source: 'dashboard',
-      createdAt: new Date(),
-    });
-
-    const assignmentSnapshot = await afterMark(user, Type);
-
-    res.json({
-      success: true,
-      message: "New attendance recorded successfully.",
-      pendingAssignments: assignmentSnapshot.combined || [],
-    });
-
-  } catch (error) {
-    logger.error("Error saving attendance:", error);
-    res.status(500).json({ success: false, message: "Error saving attendance: " + error.message });
-  }
-});
-
-// All remaining attendance routes require JWT
+// Attendance is marked only by scanning the QR in the office (/qr/mark).
 router.use(requireAuth);
 
 // ---------- The QR printed in the office ----------
@@ -291,7 +166,7 @@ router.post('/qr/mark', async (req, res) => {
   } catch (error) { qrFailed(res, error); }
 });
 
-router.get("/GetAttendanceList", async (req, res) => {
+router.get("/GetAttendanceList", requireAdminOrOwner, async (req, res) => {
   try {
     const filter = {};
     if (req.query.from || req.query.to) {
@@ -325,126 +200,6 @@ router.get("/GetAttendanceList", async (req, res) => {
   } catch (err) {
     logger.error("Error fetching attendance:", err);
     res.status(500).json({ success: false, message: err.message });
-  }
-});
-
-router.get('/getLastIn/:userName', async (req, res) => {
-  try {
-    const { userName } = req.params;
-    const user = await User.findOne({ User_name: userName });
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found." });
-    }
-
-    const lastInRecord = await Attendance.findOne({
-      Employee_uuid: user.User_uuid,
-      "User.Type": "In"
-    })
-      .sort({ "User.Time": -1 })
-      .select("User");
-
-    if (!lastInRecord || lastInRecord.User.length === 0) {
-      return res.status(404).json({ success: false, message: "No 'In' record found" });
-    }
-
-    const lastIn = lastInRecord.User.filter(entry => entry.Type === "In").pop();
-
-    res.json({
-      success: true,
-      lastIn: {
-        ...lastIn,
-        ist: formatIST(lastIn?.CreatedAt),
-      },
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-router.get('/getTodayAttendance/:userName', async (req, res) => {
-  try {
-    const { userName } = req.params;
-    const user = await User.findOne({ User_name: userName });
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found." });
-    }
-
-    const currentDate = businessDateString();
-
-    const todayAttendance = await Attendance.findOne({
-      Employee_uuid: user.User_uuid,
-      Date: currentDate
-    });
-
-    const assignmentSnapshot = await buildCombinedAssignments(user);
-
-    if (!todayAttendance || !Array.isArray(todayAttendance.User)) {
-      return res.json({ success: true, flow: [], pendingAssignments: assignmentSnapshot.combined || [] });
-    }
-
-    const sortedEntries = todayAttendance.User.sort((a, b) => new Date(a.CreatedAt) - new Date(b.CreatedAt));
-    const flow = sortedEntries.map(entry => entry.Type);
-
-    res.json({
-      success: true,
-      flow,
-      pendingAssignments: assignmentSnapshot.combined || [],
-    });
-
-  } catch (error) {
-    logger.error("Error fetching today's attendance:", error);
-    res.status(500).json({ success: false, message: "Internal Server Error" });
-  }
-});
-
-router.post('/setAttendanceState', requireAuth, async (req, res) => {
-  const { User_name, State } = req.body;
-
-  if (!User_name || !State) {
-    return res.status(400).json({ success: false, message: 'All fields are required' });
-  }
-
-  if (!mayActOnAttendanceFor(req, User_name)) {
-    return res.status(403).json({
-      success: false,
-      message: 'You can only change your own attendance state.',
-    });
-  }
-
-  try {
-    const user = await User.findOne({ User_name });
-
-    if (!user) {
-      return res.status(404).json({ success: false, message: "User not found." });
-    }
-
-    const currentDate = businessDateString();
-    let todayAttendance = await Attendance.findOne({
-      Employee_uuid: user.User_uuid,
-      Date: currentDate
-    });
-
-    if (!todayAttendance) {
-      const attendanceResult = await markAttendance({
-        employeeUuid: user.User_uuid,
-        status: "Active",
-        source: 'dashboard',
-        createdAt: new Date(),
-        addInitialEntry: false,
-      });
-      todayAttendance = attendanceResult.attendance;
-    }
-
-    todayAttendance.Status = State;
-    await todayAttendance.save();
-
-    res.json({ success: true, message: `Attendance marked as ${State}` });
-
-  } catch (error) {
-    logger.error("Error setting attendance state:", error);
-    res.status(500).json({ success: false, message: error.message });
   }
 });
 

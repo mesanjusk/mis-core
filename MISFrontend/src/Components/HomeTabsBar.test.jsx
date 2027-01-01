@@ -50,9 +50,13 @@ describe('resolveHomeTab', () => {
     const noAccounts = getVisibleHomeTabs({ canViewAccounts: false });
     expect(resolveHomeTab({ search: '?tab=dayBook' }, noAccounts)).toBe('workflow');
   });
+  test('only an admin has Attendance', () => {
+    expect(getVisibleHomeTabs({}).map((tab) => tab.id)).not.toContain('attendance');
+    expect(getVisibleHomeTabs({}, { admin: true }).map((tab) => tab.id)).toContain('attendance');
+  });
   test('someone without the board still has the home screen', () => {
-    const permissions = { allowedWidgets: ['attendance'] };
-    expect(getVisibleHomeTabs(permissions).map((tab) => tab.id)).toEqual(['workflow', 'attendance', 'paymentFollowup', 'pendingBills']);
+    const permissions = { allowedWidgets: ['orders'] };
+    expect(getVisibleHomeTabs(permissions).map((tab) => tab.id)).toEqual(['workflow', 'orders', 'paymentFollowup', 'pendingBills']);
     expect(mayUseHomeTab(permissions, 'workflow')).toBe(false);
   });
 });

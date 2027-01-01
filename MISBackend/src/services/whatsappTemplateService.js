@@ -99,22 +99,7 @@ const DEFAULT_TEMPLATES = [
   tpl('customer.detail_footer_paid', 'Customers', 'Order detail: fully paid footer', 'Fully paid — thank you!'),
 
   // ── Attendance ───────────────────────────────────────────────────────────
-  tpl('attendance.checkin_prompt', 'Attendance', 'Daily check-in prompt', 'Good morning {{name}}! Are you coming in today?', {
-    buttons: [
-      { id: 'attn:mark:start', label: 'Start' },
-      { id: 'attn:today:absent', label: 'Not Coming Today' },
-    ],
-  }),
-  tpl('attendance.menu_active', 'Attendance', 'Menu: actions available', 'Hi {{name}}, what would you like to do?'),
-  tpl('attendance.menu_complete', 'Attendance', 'Menu: day complete', 'Hi {{name}}, your attendance for today is complete.'),
-  tpl('attendance.update_button', 'Attendance', 'Menu: Update button', 'Update'),
-  tpl('attendance.today_summary', 'Attendance', "Today's attendance summary", "Today's attendance:\n{{statusLines}}"),
-  tpl('attendance.no_marks_yet', 'Attendance', 'No attendance marked yet', 'No attendance marked yet today.'),
-  tpl('attendance.disabled_reply', 'Attendance', 'WhatsApp attendance disabled', 'Attendance via WhatsApp is currently unavailable.'),
-  tpl('attendance.absence_reason_prompt', 'Attendance', 'Ask absence reason', "Please share a short reason you won't be in today."),
-  tpl('attendance.absence_empty_reason', 'Attendance', 'Absence reason empty', 'Please send a short text reason.'),
-  tpl('attendance.absence_ack', 'Attendance', 'Absence acknowledged', "Thanks — noted that you won't be in today. The team has been informed."),
-  tpl('attendance.office_absence_notify', 'Attendance', 'Notify office of absence', "{{employeeName}} won't be in today ({{date}}).\nReason: {{reason}}"),
+  tpl('attendance.qr_only', 'Attendance', 'Attendance word sent on WhatsApp', 'Attendance is marked only by scanning the QR in the office.'),
 
   // ── Order lifecycle & tasks ──────────────────────────────────────────────
   tpl('lifecycle.delivered_notify', 'Order Lifecycle', 'Order delivered notice', 'Dear {{customerName}}, your order #{{orderNumber}} is ready for delivery.\n\nAmount due: Rs {{amount}}.\n\nPlease arrange payment. Thank you! - {{businessName}}'),

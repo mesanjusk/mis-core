@@ -121,10 +121,6 @@ test('Home shortcuts respect the configured dashboard tabs', async () => {
 
 test('mobile navigation and Team views include reports, attendance, assignment and pending tasks', async () => {
   signIn('Sanju', 'Owner');
-  axios.get.mockImplementationOnce(async (path) => {
-    if (path.includes('/attendance/')) return { data: { flow: ['In'] } };
-    return { data: {} };
-  });
   renderApp();
   const nav = await screen.findByRole('navigation', { name: 'Mobile workflow navigation' });
   expect(within(nav).getAllByRole('button').map((button) => button.textContent)).toEqual(['Home', 'Jobs', 'Team', 'Bills']);
@@ -133,7 +129,7 @@ test('mobile navigation and Team views include reports, attendance, assignment a
 
   fireEvent.click(screen.getByRole('tab', { name: 'Attendance' }));
   expect(await screen.findByText('In 09:30')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'My attendance today' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /(Start|End) day/ })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('tab', { name: 'Assign Task' }));
   fireEvent.change(await screen.findByRole('textbox', { name: 'Task name' }), { target: { value: 'Check proof' } });

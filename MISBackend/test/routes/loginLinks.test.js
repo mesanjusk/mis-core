@@ -115,3 +115,11 @@ test('a scan renews a login older than a day, and only then', async () => {
   const limited = jwt.sign({ id: String(user._id), sv: 0, iat, scope: 'attendance' }, process.env.ACCESS_TOKEN_SECRET);
   expect(jwt.decode((await scan(limited)).body.token).scope).toBe('attendance');
 });
+
+test('a password given on the scan page opens attendance only', async () => {
+  const { user } = await person('Ramesh');
+  const signIn = (extra) => request(app).post('/api/users/login').send({ User_name: 'Ramesh', Password: 'x', ...extra });
+  const list = (token) => request(app).get(`/api/users/${user._id}`).set('Authorization', `Bearer ${token}`);
+  expect((await list((await signIn({ attendanceOnly: true })).body.token)).status).toBe(403);
+  expect((await list((await signIn({})).body.token)).status).toBe(200);
+});

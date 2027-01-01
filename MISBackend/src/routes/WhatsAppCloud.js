@@ -8,7 +8,7 @@ const asyncHandler = require('../utils/asyncHandler');
 const sanjusk = require('../services/sanjuskApiService');
 const sanjuskConversation = require('../services/sanjuskConversationService');
 const Message = require('../repositories/Message');
-const { processWhatsAppAttendanceCommand } = require('../services/whatsappAttendanceService');
+const { answerOldAttendanceCommand } = require('../services/whatsappAttendanceService');
 const logger = require('../utils/logger');
 
 const {
@@ -151,7 +151,7 @@ const processFreshPolledAttendance = async (rows = []) => {
       const existing = await Message.exists({ messageId });
       if (existing) continue;
 
-      const result = await processWhatsAppAttendanceCommand({
+      const result = await answerOldAttendanceCommand({
         payload: {
           from,
           message: text,

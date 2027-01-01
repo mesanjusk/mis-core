@@ -34,5 +34,5 @@ it("opens a person's orders and tasks", async () => {
 it("does not show staff other people's own tasks", async () => {
   auth.userGroup = 'Office User';
   open();
-  expect(await screen.findByRole('button', { name: 'Meena: 2 pending, 1 late, present today' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'Meena: 2 pending, 1 late' })).toBeInTheDocument();
 });

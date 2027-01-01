@@ -28,7 +28,8 @@ export default function Login() {
   const location = useLocation();
   const workflowRequested = location.state?.from === ROUTES.WORKFLOW_APP;
   const inWorkflowApp = workflowRequested && navigator.userAgent.endsWith(' SKWorkflow/2.0');
-  // Scanned the office QR while signed out: go straight back to it.
+  // Scanned the office QR while signed out: go straight back to it, with a login
+  // that opens attendance only.
   const [scanPath] = useState(pendingScan);
   const [User_name, setUser_Name] = useState('');
   const [Password, setPassword] = useState('');
@@ -108,7 +109,7 @@ export default function Login() {
     setLoading(true);
     setErrorText('');
     try {
-      const response = await axios.post('/api/users/login', { User_name, Password });
+      const response = await axios.post('/api/users/login', { User_name, Password, ...(scanPath ? { attendanceOnly: true } : {}) });
       const data = response.data;
       if (data.status === 'notexist') { setErrorText('User has not signed up.'); setLoading(false); return; }
       if (data.status === 'invalid') { setErrorText('Invalid credentials. Please check username and password.'); setLoading(false); return; }

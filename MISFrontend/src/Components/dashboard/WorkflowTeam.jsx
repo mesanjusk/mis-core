@@ -9,7 +9,6 @@ import { indiaToday } from '../../utils/indiaToday';
 import { addUsertask, fetchUsertasks, isOpenTask, isOverdueTask } from '../../services/taskService';
 import { fetchUsers } from '../../services/userService';
 import UserTask from '../../Pages/userTask';
-import AttendanceStatus from './AttendanceStatus';
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
 
@@ -25,10 +24,10 @@ async function fetchStaff() {
   return (data?.result || []).filter((user) => user.User_uuid);
 }
 
-/** One row per employee: attendance on `date`, and the tasks open right now. */
-async function fetchStaffDay(date) {
-  const [staff, tasks, attendance] = await Promise.all([fetchStaff(), fetchUsertasks(), fetchAttendanceForDay(date)]);
-  const byEmployee = new Map((attendance.data?.result || []).map((record) => [record.Employee_uuid, record.User || []]));
+/** One row per employee: the tasks open right now and, for admins only, attendance on `date`. */
+async function fetchStaffDay(date, withAttendance) {
+  const [staff, tasks, attendance] = await Promise.all([fetchStaff(), fetchUsertasks(), withAttendance ? fetchAttendanceForDay(date) : null]);
+  const byEmployee = new Map((attendance?.data?.result || []).map((record) => [record.Employee_uuid, record.User || []]));
   return staff.map((person) => {
     const marks = byEmployee.get(person.User_uuid) || [];
     const time = (type) => marks.find((mark) => mark.Type === type)?.Time;
@@ -36,7 +35,7 @@ async function fetchStaffDay(date) {
     const own = tasks.filter((task) => task.User === person.User_name && isOpenTask(task));
     return {
       ...person,
-      attendanceStatus: !last ? 'No record' : last === 'Out' ? 'Day closed' : last === 'Break' ? 'On break' : 'Present',
+      attendanceStatus: !withAttendance ? '' : !last ? 'No record' : last === 'Out' ? 'Day closed' : last === 'Break' ? 'On break' : 'Present',
       inTime: time('In'),
       outTime: time('Out'),
       pending: own.length,
@@ -53,7 +52,7 @@ function StaffRows({ rows, showAttendance }) {
         <Paper key={person.User_uuid || person.User_name} variant="outlined" sx={{ p: 1.5 }}>
           <Stack direction="row" justifyContent="space-between" gap={1} flexWrap="wrap">
             <Typography fontWeight={700}>{person.name || person.User_name}</Typography>
-            <Chip size="small" label={person.attendanceStatus} color={ATTENDANCE_COLORS[person.attendanceStatus] || 'default'} />
+            {person.attendanceStatus && <Chip size="small" label={person.attendanceStatus} color={ATTENDANCE_COLORS[person.attendanceStatus] || 'default'} />}
           </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {showAttendance
@@ -140,7 +139,7 @@ export default function WorkflowTeam({ userName }) {
   const [request, setRequest] = useState(null);
   const [revision, setRevision] = useState(0);
   const key = `${tab}:${date}:${revision}:${canManage}:${userName}`;
-  const reports = tab === 'report' || (tab === 'attendance' && canManage);
+  const reports = tab === 'report' || tab === 'attendance';
   const needsData = reports || (canManage && (tab === 'assign' || tab === 'pending'));
   const loading = needsData && request?.key !== key;
   const rows = request?.key === key ? request.rows : [];
@@ -155,7 +154,7 @@ export default function WorkflowTeam({ userName }) {
         if (tab === 'assign') result = await fetchStaff();
         else if (tab === 'pending') result = (await fetchUsertasks()).filter(isOpenTask);
         else {
-          result = await fetchStaffDay(date);
+          result = await fetchStaffDay(date, canManage);
           if (!canManage) result = result.filter((person) => person.User_name === userName);
         }
         if (current) setRequest({ key, rows: result });
@@ -172,15 +171,11 @@ export default function WorkflowTeam({ userName }) {
       <Tabs value={tab} onChange={(_, next) => setTab(next)} aria-label="Team views" variant="fullWidth"
         sx={{ borderBottom: '1px solid', borderColor: 'divider', '& .MuiTab-root': { minWidth: 0, px: 0.5, fontSize: '0.75rem', textTransform: 'none' } }}>
         <Tab value="report" label="User Report" />
-        <Tab value="attendance" label="Attendance" />
+        {canManage && <Tab value="attendance" label="Attendance" />}
         {canManage && <Tab value="assign" label="Assign Task" />}
         <Tab value="pending" label="Pending Tasks" />
       </Tabs>
       <Stack spacing={1.5} sx={{ p: 1.5 }}>
-        {tab === 'attendance' && <Paper variant="outlined" sx={{ p: 1.5 }}>
-          <Typography component="h2" fontWeight={700} sx={{ mb: 1 }}>My attendance today</Typography>
-          <AttendanceStatus showErrors />
-        </Paper>}
         {reports && (
           <Stack direction="row" gap={1} alignItems="center">
             <TextField size="small" type="date" label="Report date" value={date} fullWidth

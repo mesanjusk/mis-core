@@ -18,7 +18,7 @@ const {
   classifyWhatsAppApiError,
   validateWhatsAppConfig,
 } = require('../services/whatsappHealthService');
-const { processWhatsAppAttendanceCommand, processWhatsAppAttendanceButtonTap } = require('../services/whatsappAttendanceService');
+const { answerOldAttendanceCommand } = require('../services/whatsappAttendanceService');
 const { handleWhatsAppOrderCommand } = require('../services/whatsappOrderCommandService');
 const { handleWhatsAppCustomerOrderCommand } = require('../services/whatsappCustomerCommandService');
 const { handleIncomingScreenshotReceipt } = require('../services/whatsappReceiptService');
@@ -333,20 +333,7 @@ const upsertCustomerFromIncomingMessage = async (payload, { allowCreate = false 
 
 const handleWhatsAppAttendanceInteraction = async (payload) => {
   try {
-    if (String(payload?.replyId || '').startsWith('attn:')) {
-      return await processWhatsAppAttendanceButtonTap({
-        payload,
-        sendText: dispatchTextMessage,
-        sendButtons: dispatchInteractiveButtons,
-        sendList: dispatchInteractiveList,
-      });
-    }
-    return await processWhatsAppAttendanceCommand({
-      payload,
-      sendText: dispatchTextMessage,
-      sendButtons: dispatchInteractiveButtons,
-      sendList: dispatchInteractiveList,
-    });
+    return await answerOldAttendanceCommand({ payload, sendText: dispatchTextMessage });
   } catch (error) {
     logger.error('[whatsapp] Failed to process attendance command:', error);
     return { handled: false };
