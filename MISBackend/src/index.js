@@ -172,6 +172,7 @@ app.get("/ready", async (_req, res) => {
 // Test data is being removed: nothing may be saved for those seconds.
 app.use("/api", (_req, res, next) => (goLive.isClearing() ? res.status(503).json({ success: false, message: "MIS is getting ready. Try again in a minute." }) : next()));
 app.use("/api/go-live", require("./routes/GoLive"));
+app.use("/api/drive-sync", require("./routes/DriveSync"));
 // Edits: only admins, and only after the super admin approved them.
 app.use("/api", require("./middleware/editApproval"));
 app.use("/api/approvals", require("./routes/Approvals"));
@@ -272,6 +273,7 @@ function startAutomation() {
     initInboundWebhookRetry();
   });
   once("live", live, () => {
+    require('./services/driveSync').init();
     initPrintSentSync();
     initPrintSentWhatsAppSync();
   });

@@ -124,6 +124,7 @@ export const SIDEBAR_GROUPS = [
       { label: 'WhatsApp API', path: ROUTES.ADMIN_API, icon: <LinkRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Approvals', path: ROUTES.APPROVALS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Test and go live', path: ROUTES.GO_LIVE, icon: <StorefrontRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Google Drive sync', path: ROUTES.DRIVE_SYNC, icon: <FolderOpenRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'User Permissions', path: ROUTES.ADMIN_USER_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Group Permissions', path: ROUTES.ADMIN_GROUP_PERMISSIONS, icon: <AdminPanelSettingsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
     ],
@@ -169,7 +170,7 @@ export const PRIMARY_NAV = [
   {
     label: 'Admin',
     section: 'admin',
-    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.OFFICE_PCS, ROUTES.DAILY_TASKS, ROUTES.ATTENDANCE_QR, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
+    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.OFFICE_PCS, ROUTES.DAILY_TASKS, ROUTES.ATTENDANCE_QR, ROUTES.GO_LIVE, ROUTES.DRIVE_SYNC, ROUTES.ADMIN_GROUP_PERMISSIONS],
   },
 ];
 

@@ -29,10 +29,11 @@ const fail = (status, message) => ({ status, data: { success: false, message } }
  * @param {{ admin?: boolean, user?: string, website?: object }} ctx
  *   admin: may keep a rate that differs from the price list.
  *   website: set only by the server, for an order placed on sanjusk.in.
+ *   drive: set only by the server, for work that came with its file ({ driveFile, driveWork }).
  *   number: set only by the server, for an uploaded order that has its number already.
  * @returns {Promise<{ status: number, data: object }>}
  */
-async function createOrder(body = {}, { admin = false, user = "", website = null, number = 0 } = {}) {
+async function createOrder(body = {}, { admin = false, user = "", website = null, number = 0, drive = null } = {}) {
   const {
     Customer_uuid,
     Status = [{}],
@@ -161,7 +162,8 @@ async function createOrder(body = {}, { admin = false, user = "", website = null
       createdBy,
       Status: updatedStatus,
       stageHistory: [{ stage: startStage, timestamp: now }],
-      driveFile: { status: isEnquiryOnly ? "skipped" : "pending" },
+      driveFile: drive?.driveFile || { status: isEnquiryOnly ? "skipped" : "pending" },
+      ...(drive ? { driveWork: drive.driveWork } : {}),
       ...(website ? { source: "website", website } : {}),
     });
   }
