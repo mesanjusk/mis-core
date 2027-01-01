@@ -43,6 +43,7 @@ const MOVED_PAGES = [
 const Login = lazy(() => import('./Pages/login'));
 const Closed = lazy(() => import('./Pages/Closed'));
 const OfficePcs = lazy(() => import('./Pages/OfficePcs'));
+const DailyTasks = lazy(() => import('./Pages/DailyTasks'));
 const LoginLink = lazy(() => import('./Pages/LoginLink'));
 const Dashboard = lazy(() => import('./Pages/home'));
 const MobileWorkflow = lazy(() => import('./Components/dashboard/WorkflowWidget'));
@@ -157,6 +158,7 @@ export default function App() {
 
             <Route path={ROUTES.ATTENDANCE_REPORT} element={adminOnly(<AttendanceReport />)} />
             <Route path={ROUTES.OFFICE_PCS} element={adminOnly(<OfficePcs />)} />
+            <Route path={ROUTES.DAILY_TASKS} element={adminOnly(<DailyTasks />)} />
             <Route path={ROUTES.ATTENDANCE_QR} element={adminOnly(<AttendanceQr />)} />
             <Route path={ROUTES.TASKS_NEW} element={withSuspense(<AddUsertask />)} />
             <Route path={ROUTES.ADD_CUSTOMER} element={rolesOnly([...new Set([...OFFICE_ROLES, ...ACCOUNT_ROLES])], <AddCustomer />)} />

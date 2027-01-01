@@ -34,6 +34,10 @@ const UsersSchema = new mongoose.Schema({
   // password. Since when it is signed in; unset while it is not.
   Office_pc: { type: Boolean, default: undefined },
   Office_pc_since: { type: Date },
+  // On an office PC: the User_uuid of the people who sit at it.
+  Pc_users: { type: [String], default: undefined },
+  // On a person: names from the "fixed-tasks" master list, to do every day.
+  Fixed_tasks: { type: [String], default: undefined },
 
   // Short-lived, single-use OAuth state rows. Stored on the existing Users
   // collection so starting an OAuth flow never needs to create another Mongo

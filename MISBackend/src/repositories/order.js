@@ -16,6 +16,9 @@ const statusSchema = new mongoose.Schema(
     Delivery_Date: { type: Date, required: true },
     Status_number: { type: Number, required: true },
     CreatedAt: { type: Date, required: true },
+    // The assigned person said their part is finished (services/dayWorkService.js).
+    Done_at: { type: Date },
+    Done_by: { type: String },
   },
   { _id: false }
 );

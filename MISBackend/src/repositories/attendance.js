@@ -20,7 +20,12 @@ const AttendanceSchema = new mongoose.Schema({
     Business_day: { type: String, default: undefined },
     Status: { type: String, required: true },
     source: { type: String, enum: ['dashboard', 'whatsapp', 'qr'], default: 'dashboard' },
-    User: [userSchema]
+    User: [userSchema],
+    // What the person answered for each task when they ended the day.
+    Work: {
+        type: [new mongoose.Schema({ Ref: String, Kind: String, Title: String, Done: Boolean, Reason: String }, { _id: false })],
+        default: undefined,
+    },
 });
 
 AttendanceSchema.pre('validate', function (next) {

@@ -16,6 +16,7 @@ export const ROUTES = {
   ATTENDANCE_REPORT: '/attendance/report',
   ATTENDANCE_QR: '/admin/attendance-qr',
   OFFICE_PCS: '/admin/office-pcs',
+  DAILY_TASKS: '/admin/daily-tasks',
   // Printed inside the office QR: changing it breaks the printed copy.
   ATTENDANCE_SCAN: '/scan-attendance',
 

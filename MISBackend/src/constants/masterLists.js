@@ -93,8 +93,16 @@ const LISTS = {
     ],
   }),
   "item-work": entry("Work Steps", "work step", { help: "Offered as buttons when you set the work of an item. Items keep the steps they already have.", free: true }),
+  "fixed-tasks": entry("Fixed Daily Tasks", "fixed task", {
+    help: "Work that is done every day. Give them to people in Admin > Daily Tasks.",
+    refs: [{ model: "users", path: "Fixed_tasks", array: true, what: "users" }],
+  }),
+  "pending-reasons": entry("Pending Reasons", "reason", { help: "Staff choose one of these for each task they did not finish when they end the day.", free: true }),
   units: entry("Units", "unit", { refs: [{ model: "items", path: "unit", what: "items" }] }),
 };
+
+/** What the reasons start with. */
+const PENDING_REASONS = ["Waiting for customer", "Waiting for material", "Waiting for vendor", "Machine problem", "Other urgent work", "Not enough time"];
 
 // Lists with a full page of their own; shown on the same screen with their count.
 const PAGES = [
@@ -116,4 +124,4 @@ const approvalRules = (byId) => Object.entries(LISTS).flatMap(([kind, def]) => {
   return [["PUT", `/masters/${kind}/:id`, what, rule], ["DELETE", `/masters/${kind}/:id`, `Delete ${def.one}`, rule]];
 });
 
-module.exports = { ACCESS, LISTS, PAGES, approvalRules };
+module.exports = { ACCESS, LISTS, PAGES, PENDING_REASONS, approvalRules };

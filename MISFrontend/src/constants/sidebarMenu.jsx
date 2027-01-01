@@ -17,6 +17,7 @@ import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded
 import AdminPanelSettingsRoundedIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import FolderOpenRoundedIcon from '@mui/icons-material/FolderOpenRounded';
 import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded';
+import ChecklistRoundedIcon from '@mui/icons-material/ChecklistRounded';
 import ComputerRoundedIcon from '@mui/icons-material/ComputerRounded';
 import LinkRoundedIcon from '@mui/icons-material/LinkRounded';
 import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded';
@@ -49,6 +50,7 @@ export const SIDEBAR_GROUPS = [
     items: [
       { label: 'Attendance Report', path: ROUTES.ATTENDANCE_REPORT, icon: <EventAvailableRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Office PCs', path: ROUTES.OFFICE_PCS, icon: <ComputerRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
+      { label: 'Daily Tasks', path: ROUTES.DAILY_TASKS, icon: <ChecklistRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Attendance QR', path: ROUTES.ATTENDANCE_QR, icon: <QrCodeScannerRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Users Report', path: ROUTES.REPORTS_USERS, icon: <AnalyticsRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
       { label: 'Team & Partners Report', path: ROUTES.REPORTS_TEAM, icon: <GroupRoundedIcon fontSize="small" />, roles: ADMIN_ROLES },
@@ -167,7 +169,7 @@ export const PRIMARY_NAV = [
   {
     label: 'Admin',
     section: 'admin',
-    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.OFFICE_PCS, ROUTES.ATTENDANCE_QR, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
+    pages: [ROUTES.ADMIN_BUSINESS_PROFILE, ROUTES.OFFICE_PCS, ROUTES.DAILY_TASKS, ROUTES.ATTENDANCE_QR, ROUTES.GO_LIVE, ROUTES.ADMIN_GROUP_PERMISSIONS],
   },
 ];
 

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Autocomplete, Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import toast from 'react-hot-toast';
 
 import { ROUTES } from '../constants/routes';
-import { addOfficePc, fetchOfficePcs, makeLoginLinks, signOutOfficePc } from '../services/userService';
+import { addOfficePc, fetchOfficePcs, fetchUsers, makeLoginLinks, setOfficePcPeople, signOutOfficePc } from '../services/userService';
 
 const linkOf = (token) => `${window.location.origin}${ROUTES.PC_LINK}#${token}`;
 const when = (date) => new Date(date).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
@@ -15,7 +15,13 @@ export default function OfficePcs() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => setPcs((await fetchOfficePcs()).data.result), []);
+  const [staff, setStaff] = useState([]);
+
+  const load = useCallback(async () => {
+    const [list, users] = await Promise.all([fetchOfficePcs(), fetchUsers()]);
+    setStaff((users.data.result || []).filter((user) => !user.Office_pc));
+    setPcs(list.data.result);
+  }, []);
   const run = useCallback(async (work) => {
     setBusy(true);
     setError('');
@@ -78,6 +84,11 @@ export default function OfficePcs() {
             {pc.Office_pc_since && <Button size="small" color="error" disabled={busy} onClick={() => signOut(pc)}>Sign out</Button>}
             <Button size="small" variant="outlined" disabled={busy} onClick={() => makeLink(pc.User_uuid)}>{links[pc.User_uuid] ? 'Make a new link' : 'Make link'}</Button>
           </Stack>
+          <Autocomplete multiple size="small" sx={{ mt: 1.5 }} disabled={busy} options={staff} getOptionLabel={(user) => user.User_name}
+            isOptionEqualToValue={(a, b) => a.User_uuid === b.User_uuid} disableCloseOnSelect
+            value={staff.filter((user) => pc.Pc_users?.includes(user.User_uuid))}
+            onChange={(_, users) => run(async () => { await setOfficePcPeople(pc.User_uuid, users.map((user) => user.User_uuid)); })}
+            renderInput={(props) => <TextField {...props} label={`Who works on ${pc.User_name}`} helperText="Their pending work is shown on this PC." />} />
           {links[pc.User_uuid] && (
             <Stack direction="row" spacing={1} mt={1.5}>
               <TextField size="small" fullWidth value={links[pc.User_uuid]} inputProps={{ readOnly: true, 'aria-label': `Link of ${pc.User_name}` }} onFocus={(e) => e.target.select()} />

@@ -2,8 +2,7 @@ const express = require("express");
 const router = express.Router();
 const Attendance = require("../repositories/attendance");
 const User = require("../repositories/users");
-const Usertasks = require("../repositories/usertask");
-const { getPendingOrdersForUser } = require("../services/orderTaskService");
+const dayWork = require('../services/dayWorkService');
 const { formatIST } = require("../utils/dateTime");
 const { sendWhatsAppText } = require('../services/unifiedWhatsAppService');
 const normalizeWhatsAppNumber = require("../utils/normalizeNumber");
@@ -29,91 +28,14 @@ const logAttendanceWhatsAppFailure = (error) => {
   }, 'Failed to send pending task WhatsApp after attendance');
 };
 
-const toLower = (value = "") => String(value || "").trim().toLowerCase();
-
-const normalizeTaskStatus = (task) =>
-  toLower(task?.TaskStatus || task?.Status || task?.status || task?.Task_Status || "pending");
-
-const isPendingUsertask = (task) => !["completed", "done"].includes(normalizeTaskStatus(task));
-
-const matchUsertaskToUser = (task, user) => {
-  const taskUser = String(task?.User || task?.AssignedTo || task?.Assigned || "").trim();
-  const userName = String(user?.User_name || "").trim();
-  const mobile = String(user?.Mobile_number || "").replace(/\D/g, "");
-
-  if (!taskUser) return false;
-  if (taskUser === userName) return true;
-  if (taskUser.replace(/\D/g, "") && taskUser.replace(/\D/g, "") === mobile) return true;
-  return false;
-};
-
-const buildCombinedAssignments = async (user) => {
-  const orderSnapshot = await getPendingOrdersForUser(user.User_name).catch(() => ({ orders: [] }));
-  const orderAssignments = Array.isArray(orderSnapshot?.orders) ? orderSnapshot.orders : [];
-
-  const mobileDigits = String(user?.Mobile_number || '').replace(/\D/g, '');
-  const userFilter = mobileDigits
-    ? { $or: [{ User: user.User_name }, { User: mobileDigits }] }
-    : { User: user.User_name };
-  const allUsertasks = await Usertasks.find({
-    ...userFilter,
-    Status: { $nin: ['Completed', 'Done', 'completed', 'done'] },
-  }).lean();
-  const usertaskAssignments = allUsertasks.filter((task) => matchUsertaskToUser(task, user));
-
-  return {
-    orders: orderAssignments,
-    usertasks: usertaskAssignments,
-    combined: [
-      ...orderAssignments.map((item) => ({
-        id: String(item?._id || item?.Order_uuid || item?.Order_Number || ""),
-        source: "order",
-        title: `Order #${item?.Order_Number || "-"}`,
-        taskName: item?.latestStatusTask?.Task || item?.stage || "Design",
-        dueDate: item?.dueDate || null,
-        raw: item,
-      })),
-      ...usertaskAssignments.map((item) => ({
-        id: String(item?._id || item?.Usertask_uuid || item?.Usertask_Number || ""),
-        source: "usertask",
-        title: item?.Usertask_name || "Task",
-        taskName: item?.Usertask_name || "Task",
-        dueDate: item?.Deadline || null,
-        raw: item,
-      })),
-    ],
-  };
-};
-
-const buildPendingTaskMessage = ({ user, assignments }) => {
-  const orderLines = (assignments?.orders || []).map((item, index) => {
-    return `${index + 1}. Order #${item?.Order_Number || "-"} - ${item?.latestStatusTask?.Task || item?.stage || "Design"}`;
-  });
-
-  const offset = orderLines.length;
-  const usertaskLines = (assignments?.usertasks || []).map((item, index) => {
-    const deadline = item?.Deadline ? ` | Deadline: ${new Date(item.Deadline).toLocaleDateString("en-IN")}` : "";
-    return `${offset + index + 1}. ${item?.Usertask_name || "Task"}${deadline}`;
-  });
-
-  const allLines = [...orderLines, ...usertaskLines];
-
-  if (!allLines.length) {
-    return `Hello ${user?.User_name || "Team"}, you do not have any pending assigned tasks right now.`;
-  }
-
-  return `Hello ${user?.User_name || "Team"}, here are your pending assigned tasks:\n${allLines.join("\n")}`;
-};
-
 /** After "In": the person's pending work, also sent to them on WhatsApp. */
 const afterMark = async (user, type) => {
   if (type !== 'In') return;
-  const assignments = await buildCombinedAssignments(user);
   if (user?.Mobile_number) {
     try {
       await sendWhatsAppText({
         to: normalizeWhatsAppNumber(user.Mobile_number),
-        body: buildPendingTaskMessage({ user, assignments }),
+        body: dayWork.workMessage(user, await dayWork.openWork(user)),
         source: 'ATTENDANCE',
         activity: 'ATTENDANCE',
         contactName: user.User_name || '',
@@ -129,7 +51,8 @@ router.use(requireAuth);
 
 // ---------- The QR printed in the office ----------
 const qrFailed = (res, error) => {
-  if (error.status) return res.status(error.status).json({ success: false, message: error.message });
+  const { status, message, work, reasons } = error;
+  if (status) return res.status(status).json({ success: false, message, ...(work ? { work, reasons } : {}) });
   logger.error({ err: error.message }, 'QR attendance failed');
   return res.status(500).json({ success: false, message: 'Something went wrong. Please try again.' });
 };
@@ -149,11 +72,18 @@ router.post('/qr/code', requireAdminOrOwner, async (_req, res) => {
 // Both act only for the signed-in person; no name is taken from the request.
 router.use(['/qr/today', '/qr/mark'], (req, res, next) => (req.user.scope === OFFICE_PC
   ? res.status(403).json({ success: false, message: 'This is an office PC. Scan the QR with your own phone.' }) : next()));
+// The person's work, from the start of the day until its end.
+const workNow = async (user, { marks, next }) => {
+  if (!marks.length || !next.length) return {};
+  const [work, reasons] = await Promise.all([dayWork.openWork(user), dayWork.pendingReasons()]);
+  return { work, reasons };
+};
+
 router.post('/qr/today', async (req, res) => {
   try {
     const user = await User.findById(req.user.id).lean();
     const result = await attendanceQr.today({ code: req.body?.code, employeeUuid: user.User_uuid });
-    res.json({ success: true, name: user.User_name, ...result, ...tokenAfterScan(user, req.user) });
+    res.json({ success: true, name: user.User_name, ...result, ...await workNow(user, result), ...tokenAfterScan(user, req.user) });
   } catch (error) { qrFailed(res, error); }
 });
 
@@ -161,10 +91,22 @@ router.post('/qr/mark', async (req, res) => {
   try {
     const user = await User.findById(req.user.id).lean();
     const { code, type } = req.body || {};
-    const result = await attendanceQr.mark({ code, type, employeeUuid: user.User_uuid });
-    res.json({ success: true, name: user.User_name, ...result, ...tokenAfterScan(user, req.user) });
+    const { answered, ...result } = await attendanceQr.mark({
+      code, type, employeeUuid: user.User_uuid, checkWork: () => dayWork.checkWork(user, req.body?.work),
+    });
+    if (answered) await dayWork.saveWork(user, answered);
+    // The mark is saved by now: failing to read the work must not say otherwise.
+    const work = await workNow(user, result).catch(() => ({}));
+    res.json({ success: true, name: user.User_name, ...result, ...work, ...tokenAfterScan(user, req.user) });
     // The mark is saved and answered; the WhatsApp message must not hold up the phone.
     afterMark(user, type).catch(logAttendanceWhatsAppFailure);
+  } catch (error) { qrFailed(res, error); }
+});
+
+// The work of the people who sit at this office PC.
+router.get('/pc-work', async (req, res) => {
+  try {
+    res.json({ success: true, result: req.user.scope === OFFICE_PC ? await dayWork.workOfPc(req.user.id) : [] });
   } catch (error) { qrFailed(res, error); }
 });
 
