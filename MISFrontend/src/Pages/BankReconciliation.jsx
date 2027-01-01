@@ -38,6 +38,9 @@ import RefreshRoundedIcon from '@mui/icons-material/RefreshRounded';
 import AutoAwesomeRoundedIcon from '@mui/icons-material/AutoAwesomeRounded';
 import axios from '../apiClient';
 import { ROUTES } from '../constants/routes';
+import { fetchLedgers } from '../services/ledgerService';
+import PostReadyRows from '../Components/accounts/PostReadyRows';
+import StatementCheck from '../Components/accounts/StatementCheck';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) => d
@@ -242,7 +245,7 @@ function StmtRow({
               )}
             </Stack>
             {entry.auto_suggested && !isConfirmed && !isRejected && (
-              <Typography variant="caption" color="info.dark">AI suggestion · review before posting</Typography>
+              <Typography variant="caption" color="info.dark">{entry.suggestion_source || 'Suggestion'} · check before posting</Typography>
             )}
           </Stack>
         ) : (
@@ -333,6 +336,9 @@ export default function BankReconciliation() {
   const [pdfFile, setPdfFile]         = useState(null);
   const [uploading, setUploading]     = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [uploadDone, setUploadDone]   = useState('');
+  const [problem, setProblem]         = useState(null);
+  const [postOpen, setPostOpen]       = useState(false);
   const [stmtList, setStmtList]       = useState([]);
   const [reconciliationStatus, setReconciliationStatus] = useState([]);
   const [listLoading, setListLoading] = useState(true);
@@ -439,11 +445,10 @@ export default function BankReconciliation() {
 
   useEffect(() => {
     Promise.all([
-      axios.get('/api/customers/GetCustomersList'),
+      fetchLedgers(),
       axios.get('/api/bank-statement/ledger-accounts'),
     ])
-      .then(([customerRes, bankRes]) => {
-        const all = Array.isArray(customerRes.data?.result) ? customerRes.data.result : [];
+      .then(([all, bankRes]) => {
         setLedgerAccounts(all.map((row) => row.Customer_name).filter(Boolean).sort());
         setBankLedgerOptions(Array.isArray(bankRes.data?.result) ? bankRes.data.result : []);
       })
@@ -455,7 +460,10 @@ export default function BankReconciliation() {
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    setProblem(null);
+    setUploadError('');
     if (file.type === 'application/pdf') {
       setPdfFile(file);
       setCsvText('');
@@ -467,16 +475,18 @@ export default function BankReconciliation() {
     }
   };
 
-  const handleUpload = async () => {
+  const handleUpload = async (acceptProblems = false) => {
     if (!pdfFile && !csvText.trim()) return;
     setUploading(true);
     setUploadError('');
+    setProblem(null);
     try {
       let res;
       if (pdfFile) {
         const formData = new FormData();
         formData.append('pdf', pdfFile);
         formData.append('uploaded_by', loggedInUser);
+        if (acceptProblems) formData.append('accept_problems', 'true');
         res = await axios.post('/api/bank-statement/upload-pdf', formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
         });
@@ -484,15 +494,24 @@ export default function BankReconciliation() {
         res = await axios.post('/api/bank-statement/upload-csv', {
           csv_text: csvText,
           uploaded_by: loggedInUser,
+          ...(acceptProblems ? { accept_problems: true } : {}),
         });
       }
       const newUuid = res.data?.result?.statement_uuid;
       await loadList();
       setCsvText('');
       setPdfFile(null);
+      const { summary, nothing_new: nothingNew, message } = res.data || {};
+      setUploadDone(nothingNew ? message : [
+        `${summary.total} new ${summary.total === 1 ? 'row' : 'rows'} saved`,
+        summary.known && `${summary.known} uploaded before and left out`,
+        summary.already_entered && `${summary.already_entered} already in the books`,
+        summary.suggested && `${summary.suggested} with a suggested account`,
+      ].filter(Boolean).join(', ') + '.');
       if (newUuid) navigate(`${ROUTES.BANK_RECONCILIATION}/${newUuid}`);
     } catch (err) {
-      setUploadError(err?.response?.data?.message || 'Upload failed.');
+      if (err?.response?.data?.code === 'STATEMENT_CHECK') setProblem(err.response.data);
+      else setUploadError(err?.response?.data?.message || 'Upload failed.');
     } finally {
       setUploading(false);
     }
@@ -719,7 +738,26 @@ export default function BankReconciliation() {
     }
   }, [historicalAiLoading, selectedUuid, loadList, geminiConsent]);
 
+  // One after the other, so a row that is refused stops nothing else.
+  const handlePostMany = async (rows, onProgress) => {
+    const failed = [];
+    let latest = null;
+    for (const [index, row] of rows.entries()) {
+      try {
+        const res = await axios.post(`/api/bank-statement/${stmt.statement_uuid}/entry/${row.entry_uuid}/confirm`, { confirmed_by: loggedInUser });
+        latest = res.data?.result || latest;
+      } catch (err) {
+        failed.push({ row, message: err?.response?.data?.message || 'Could not be posted.' });
+      }
+      onProgress(index + 1);
+    }
+    if (latest) setStmt(latest);
+    await loadList();
+    return failed;
+  };
+
   const entries = stmt?.entries || [];
+  const ready = entries.filter((e) => e.entry_status === 'pending' && (e.account_assigned || (e.matched_diary_uuid && e.matched_diary_entry_uuid)));
   const pending = entries.filter(
     (entry) => entry.entry_status !== 'confirmed' && entry.entry_status !== 'rejected'
   );
@@ -806,7 +844,7 @@ export default function BankReconciliation() {
           <Box sx={{ flex: 1 }}>
             <Typography variant="h5" fontWeight={900}>Bank Reconciliation</Typography>
             <Typography variant="body2" color="text.secondary">
-              Upload SBI bank statement (PDF, CSV, or notepad TXT) — auto-matched against diary bank entries
+              Paste or upload the statement. Each balance is checked, and rows already in the books are matched.
             </Typography>
           </Box>
           <Stack alignItems={{ xs: 'flex-start', lg: 'flex-end' }} spacing={0.5}>
@@ -850,10 +888,10 @@ export default function BankReconciliation() {
                 startIcon={<UploadFileRoundedIcon />}
                 color={pdfFile ? 'success' : 'primary'}
               >
-                {pdfFile ? `${pdfFile.name}` : 'Choose PDF / CSV / TXT'}
+                {pdfFile ? `${pdfFile.name}` : 'Choose statement file'}
                 <input
                   type="file"
-                  accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain"
+                  accept=".pdf,.csv,.txt,.tsv,.xls,application/pdf,text/csv,text/plain"
                   hidden
                   onChange={handleFileChange}
                 />
@@ -867,7 +905,7 @@ export default function BankReconciliation() {
 
             {!pdfFile && (
               <>
-                <Typography variant="caption" color="text.secondary">— or paste CSV / text statement below —</Typography>
+                <Typography variant="caption" color="text.secondary">Or copy the statement from the bank and paste it here, with its balances. The same days can be pasted again: rows uploaded before are left out.</Typography>
                 <TextField
                   multiline
                   minRows={3}
@@ -875,7 +913,7 @@ export default function BankReconciliation() {
                   fullWidth
                   placeholder={`Txn Date,Value Date,Description,Ref No./Cheque No.,Branch Code,Debit,Credit,Balance\n09/04/2026,09/04/2026,UPI/CR/12345/MAHI CREATION,,0,0,3000.00,50000.00`}
                   value={csvText}
-                  onChange={(e) => setCsvText(e.target.value)}
+                  onChange={(e) => { setCsvText(e.target.value); setProblem(null); setUploadDone(''); }}
                   size="small"
                   inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
                 />
@@ -883,14 +921,16 @@ export default function BankReconciliation() {
             )}
 
             {uploadError && <Alert severity="error" sx={{ borderRadius: 2 }}>{uploadError}</Alert>}
+            {uploadDone && <Alert severity="success" sx={{ borderRadius: 2 }} onClose={() => setUploadDone('')}>{uploadDone}</Alert>}
+            {problem && <StatementCheck check={problem.check} message={problem.message} busy={uploading} onSave={() => handleUpload(true)} />}
             <Button
               variant="contained"
-              onClick={handleUpload}
+              onClick={() => handleUpload()}
               disabled={uploading || (!pdfFile && !csvText.trim())}
               startIcon={uploading ? <CircularProgress size={14} /> : <AddRoundedIcon />}
               sx={{ alignSelf: 'flex-start' }}
             >
-              {uploading ? 'Processing…' : 'Upload & Auto-Match'}
+              {uploading ? 'Reading…' : 'Read and match'}
             </Button>
           </Stack>
         </Paper>
@@ -921,6 +961,12 @@ export default function BankReconciliation() {
                   <Typography variant="body2" color="text.secondary">
                     {fmtDate(stmt.period_start)} – {fmtDate(stmt.period_end)}
                   </Typography>
+                  {stmt.balance_check && (
+                    <Chip size="small" variant="outlined" sx={{ mt: 0.5 }}
+                      color={stmt.balance_check.status === 'ok' ? 'success' : stmt.balance_check.status === 'problem' ? 'error' : 'default'}
+                      label={stmt.balance_check.status === 'ok' ? `Balances agree, closing ${money(stmt.balance_check.closing_balance)}`
+                        : stmt.balance_check.status === 'problem' ? 'Saved though it does not add up' : 'No balances to check'} />
+                  )}
                   <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
                     Last uploaded statement: {bankStatus?.latest_statement_date ? fmtDate(bankStatus.latest_statement_date) : '—'}
                   </Typography>
@@ -1048,6 +1094,17 @@ export default function BankReconciliation() {
                 </Typography>
               </Stack>
             </Paper>
+            {ready.length > 0 && (
+              <Paper variant="outlined" sx={{ mb: 2, p: 1.5, borderRadius: 2, borderColor: 'success.main' }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} justifyContent="space-between">
+                  <Typography variant="body2"><strong>{ready.length} {ready.length === 1 ? 'row has' : 'rows have'} an account or a day book match.</strong> Check them in one list and post them together.</Typography>
+                  <Button variant="contained" color="success" onClick={() => setPostOpen(true)} sx={{ whiteSpace: 'nowrap' }}>Check and post</Button>
+                </Stack>
+              </Paper>
+            )}
+            {postOpen && (
+              <PostReadyRows rows={ready} bankName={stmt.ledger_account_name} needsBank={!stmt.ledger_account_uuid && bankLedgerOptions.length > 1} onPost={handlePostMany} onClose={() => setPostOpen(false)} />
+            )}
             {unmatched.length > 0 && (
               <Alert severity="warning" sx={{ mb: 2, borderRadius: 3 }}>
                 <strong>{unmatched.length} entries need review in this period.</strong> These are not matched to an existing Day Book/ledger entry.

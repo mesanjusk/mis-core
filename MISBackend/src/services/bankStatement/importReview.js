@@ -11,6 +11,7 @@ const {
   resolveStatementBankLedgerEvidence,
   autoLinkExistingLedgerTransactions,
 } = require('./reconciliation');
+const { suggestAccountsFromPast } = require('./accountMemory');
 
 // --------------- routes ---------------
 
@@ -107,7 +108,52 @@ function summarizeImportedBankEntries(entries) {
   };
 }
 
-async function prepareUploadedBankStatement({ entries, accountName, uploaded_by }) {
+const dayOf = (value) => new Date(value).toISOString().slice(0, 10);
+const movementKey = (entry) => [
+  dayOf(entry.txn_date), entry.direction,
+  roundMoney(entry.credit > 0 ? entry.credit : entry.debit), roundMoney(entry.balance),
+].join('|');
+
+/**
+ * Leaves out rows that an earlier statement already holds, so the same days can be
+ * pasted again without doubling the work list. Same day, amount, direction AND
+ * running balance is the same movement; rows without a balance are never left out.
+ */
+async function leaveOutKnownRows(entries) {
+  const dated = entries.filter((entry) => entry.txn_date && roundMoney(entry.balance) !== 0);
+  if (!dated.length) return { fresh: entries, known: 0, earlier: null };
+  const times = dated.map((entry) => new Date(entry.txn_date).getTime());
+  const end = new Date(Math.max(...times));
+  end.setUTCDate(end.getUTCDate() + 1);
+  const range = { $gte: new Date(Math.min(...times)), $lt: end };
+  const statements = await BankStatement.find({ entries: { $elemMatch: { txn_date: range } } }).sort({ createdAt: -1 }).lean();
+  const held = new Map();
+  for (const statement of statements) {
+    for (const entry of statement.entries || []) {
+      if (!entry.txn_date || roundMoney(entry.balance) === 0) continue;
+      const key = movementKey(entry);
+      const found = held.get(key) || { count: 0, statement };
+      found.count += 1;
+      held.set(key, found);
+    }
+  }
+  let earlier = null;
+  const fresh = entries.filter((entry) => {
+    const found = entry.txn_date && roundMoney(entry.balance) !== 0 ? held.get(movementKey(entry)) : null;
+    if (!found?.count) return true;
+    found.count -= 1;
+    earlier = earlier || found.statement;
+    return false;
+  });
+  return { fresh, known: entries.length - fresh.length, earlier };
+}
+
+async function prepareUploadedBankStatement({ entries: allEntries, accountName, uploaded_by, check = null }) {
+  const { fresh: entries, known, earlier } = await leaveOutKnownRows(allEntries);
+  if (!entries.length) {
+    return { statement: earlier, known, nothingNew: true, overlap: { reused: 0, ambiguous: 0 }, ledgerMatch: { linked: 0, ambiguous: 0 },
+      aiReview: { suggestions: [], remainingCount: 0 }, summary: summarizeImportedBankEntries([]) };
+  }
   const enriched = await autoMatchEntries(entries);
   const dates = enriched.map((e) => e.txn_date).sort((a, b) => a - b);
   const statement = new BankStatement({
@@ -116,6 +162,7 @@ async function prepareUploadedBankStatement({ entries, accountName, uploaded_by 
     uploaded_by,
     period_start: dates[0],
     period_end: dates[dates.length - 1],
+    balance_check: check,
     entries: enriched,
   });
   const overlap = await reuseOverlappingConfirmedEntries(statement);
@@ -150,10 +197,11 @@ async function prepareUploadedBankStatement({ entries, accountName, uploaded_by 
     entry.entry_status === 'pending' && entry.match_status === 'unmatched'
   );
   const aiReview = await addUploadAiSuggestions(outstanding);
+  const suggested = await suggestAccountsFromPast(outstanding);
   await statement.save();
 
-  return { statement, overlap, ledgerMatch, aiReview,
-    summary: summarizeImportedBankEntries(statement.entries) };
+  return { statement, known, overlap, ledgerMatch, aiReview,
+    summary: { ...summarizeImportedBankEntries(statement.entries), suggested, known } };
 }
 
 // POST /api/bank-statement/:uuid/sync-ledger
@@ -165,6 +213,7 @@ async function prepareUploadedBankStatement({ entries, accountName, uploaded_by 
 // Only pending, unposted entries are mutable; confirmed ledger movements are
 // reported for manual review rather than silently rewriting accounting history.
 function repairImportedBankDirection(entry) {
+  if (entry.balance_checked) return null;
   const desc = String(entry.description || '').trim().toUpperCase();
   const debitEvidence = /^(TO |BY DEBIT|DEBIT)/.test(desc) || /\/UPI\/DR\//.test(desc);
   const creditEvidence = (/^(BY |INB |CREDIT|NEFT CR|IMPS CR)/.test(desc) || /\/UPI\/CR\//.test(desc)) && !debitEvidence;

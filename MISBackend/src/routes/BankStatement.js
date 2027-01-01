@@ -10,7 +10,9 @@ const logger = require('../utils/logger');
 const { BUSINESS_SOURCES, upsertBalancedTransaction, reverseAndDeleteTransaction } = require('../services/accountingPostingService');
 const { suggestBankEntryMatches } = require('../services/bankEntryAiService');
 const { customerGroupsFor } = require('../utils/listMeanings');
+const { missingLedgers, missingMessage } = require('../services/ledgerNames');
 const {
+  readStatementText,
   parseSbiPdfText,
   parseSbiTextFormat,
   parseSbiCsv,
@@ -64,6 +66,35 @@ const pdfUpload = multer({
   },
 });
 
+// Saves a statement that was read. One with a line that could not be read, or whose
+// balances do not add up, is first shown to the person and saved only on their word.
+async function saveStatement(res, { parsed, fallbackName, uploaded_by, acceptProblems }) {
+  const { entries, error, accountName, check } = parsed;
+  if (error) return res.status(400).json({ success: false, message: error });
+  if (check.status === 'problem' && !acceptProblems) {
+    return res.status(422).json({
+      success: false,
+      code: 'STATEMENT_CHECK',
+      message: 'This statement does not add up, so nothing was saved yet.',
+      check,
+    });
+  }
+
+  const { statement, known, nothingNew, overlap, ledgerMatch, aiReview, summary } =
+    await prepareUploadedBankStatement({ entries, accountName: accountName || fallbackName, uploaded_by, check });
+  return res.status(nothingNew ? 200 : 201).json({
+    success: true,
+    nothing_new: Boolean(nothingNew),
+    message: nothingNew ? `All ${known} rows were uploaded before. Nothing was added.` : 'Bank statement uploaded',
+    result: statement,
+    check,
+    overlap,
+    ledger_match: ledgerMatch,
+    summary,
+    ai_review: { status: aiReview.ai?.status || 'unavailable', suggested: aiReview.suggestions.length, remaining: aiReview.remainingCount },
+  });
+}
+
 // POST /api/bank-statement/upload-pdf
 router.post('/upload-pdf', pdfUpload.single('pdf'), async (req, res) => {
   try {
@@ -80,32 +111,11 @@ router.post('/upload-pdf', pdfUpload.single('pdf'), async (req, res) => {
       return res.status(422).json({ success: false, message: 'Could not read PDF. Make sure it is not password-protected.' });
     }
 
-    let parsed = parseSbiPdfText(pdfData.text);
-    // Fallback to fixed-width text format (works when PDF text looks like notepad export)
-    if (parsed.error || !parsed.entries.length) {
-      const fallback = parseSbiTextFormat(pdfData.text);
-      if (!fallback.error) parsed = fallback;
-    }
-    const { entries, error, accountName } = parsed;
-    if (error) {
-      return res.status(400).json({
-        success: false,
-        message: error,
-        debug_text_preview: pdfData.text.substring(0, 3000),
-      });
-    }
-
-    const { statement, overlap, ledgerMatch, aiReview, summary } =
-      await prepareUploadedBankStatement({ entries, accountName: accountName || 'SBI Bank Account', uploaded_by });
-
-    return res.status(201).json({
-      success: true,
-      message: 'PDF bank statement uploaded',
-      result: statement,
-      overlap,
-      ledger_match: ledgerMatch,
-      summary,
-      ai_review: { status: aiReview.ai?.status || 'unavailable', suggested: aiReview.suggestions.length, remaining: aiReview.remainingCount },
+    return await saveStatement(res, {
+      parsed: readStatementText(pdfData.text, [parseSbiPdfText, parseSbiTextFormat]),
+      fallbackName: 'SBI Bank Account',
+      uploaded_by,
+      acceptProblems: String(req.body.accept_problems) === 'true',
     });
   } catch (err) {
     logger.error({ err }, 'POST /bank-statement/upload-pdf');
@@ -121,26 +131,11 @@ router.post('/upload-csv', async (req, res) => {
       return res.status(400).json({ success: false, message: 'csv_text and uploaded_by are required' });
     }
 
-    let parsed = parseSbiCsv(csv_text);
-    // Fallback to fixed-width text/notepad format
-    if (parsed.error || !parsed.entries.length) {
-      parsed = parseSbiTextFormat(csv_text);
-    }
-    const { entries, error, accountName } = parsed;
-    if (error) return res.status(400).json({ success: false, message: error });
-    if (!entries.length) return res.status(400).json({ success: false, message: 'No valid entries found' });
-
-    const { statement, overlap, ledgerMatch, aiReview, summary } =
-      await prepareUploadedBankStatement({ entries, accountName, uploaded_by });
-
-    return res.status(201).json({
-      success: true,
-      message: 'Bank statement uploaded',
-      result: statement,
-      overlap,
-      ledger_match: ledgerMatch,
-      summary,
-      ai_review: { status: aiReview.ai?.status || 'unavailable', suggested: aiReview.suggestions.length, remaining: aiReview.remainingCount },
+    return await saveStatement(res, {
+      parsed: readStatementText(csv_text),
+      fallbackName: '',
+      uploaded_by,
+      acceptProblems: req.body.accept_problems === true,
     });
   } catch (err) {
     logger.error({ err }, 'POST /bank-statement/upload-csv');
@@ -237,7 +232,7 @@ router.put('/:uuid/ledger-account', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Select a valid non-cash Bank and Account ledger' });
     }
 
-    const stmt = await BankStatement.findOne({ statement_uuid: req.params.uuid }).lean();
+    const stmt = await BankStatement.findOne({ statement_uuid: req.params.uuid });
     if (!stmt) return res.status(404).json({ success: false, message: 'Statement not found' });
 
     stmt.ledger_account_uuid = bankDoc.Customer_uuid;
@@ -505,6 +500,11 @@ router.put('/:uuid/entry/:entryUuid', async (req, res) => {
       }
     }
 
+    if (account_assigned) {
+      const missing = await missingLedgers([account_assigned]);
+      if (missing.length) return res.status(400).json({ success: false, message: missingMessage(missing) });
+    }
+
     if (entry_status === 'confirmed' && entry.entry_status !== 'confirmed') {
       return res.status(400).json({
         success: false,
@@ -519,6 +519,10 @@ router.put('/:uuid/entry/:entryUuid', async (req, res) => {
     if (matched_party            !== undefined) setFields['entries.$[e].matched_party']            = matched_party;
     if (account_assigned         !== undefined) {
       setFields['entries.$[e].account_assigned'] = account_assigned;
+      // The id belongs to the name that was there before; it is filled again on save.
+      setFields['entries.$[e].account_assigned_uuid'] = '';
+      setFields['entries.$[e].account_assigned_name'] = '';
+      setFields['entries.$[e].account_assigned_type'] = '';
       setFields['entries.$[e].auto_suggested'] = false;
       setFields['entries.$[e].suggestion_source'] = '';
     }
@@ -650,7 +654,20 @@ router.post('/:uuid/entry/:entryUuid/confirm', async (req, res) => {
     }
 
     if (!entry.account_assigned) {
-      return res.status(400).json({ success: false, message: 'Assign an account before confirming' });
+      return res.status(400).json({ success: false, message: entry.matched_diary_entry_uuid
+        ? 'This row belongs to a day book that is not confirmed yet. Confirm that day book, or choose the account here.'
+        : 'Assign an account before confirming' });
+    }
+    const missing = await missingLedgers([entry.account_assigned]);
+    if (missing.length) return res.status(400).json({ success: false, message: missingMessage(missing) });
+
+    // With more than one bank, never guess which one this statement is of.
+    if (!stmt.ledger_account_uuid && !(await resolveStatementBankLedgerEvidence(stmt))) {
+      const banks = await Customer.find({ Customer_group: customerGroupsFor('bank') }, { Customer_name: 1 }).lean();
+      if (banks.filter((bank) => !/cash/i.test(bank.Customer_name || '')).length > 1) {
+        return res.status(409).json({ success: false, code: 'CHOOSE_BANK',
+          message: 'Choose "Statement posts to bank ledger" first, so the entries go to the right bank.' });
+      }
     }
 
     const ensured = await ensureBankEntryInLedger({
@@ -833,6 +850,7 @@ module.exports.toAmt = toAmt;
 module.exports.parseDateStr = parseDateStr;
 module.exports.normHeader = normHeader;
 module.exports.parseSbiCsv = parseSbiCsv;
+module.exports.readStatementText = readStatementText;
 module.exports.parseSbiPdfText = parseSbiPdfText;
 module.exports.parseSbiTextFormat = parseSbiTextFormat;
 module.exports.repairImportedBankDirection = repairImportedBankDirection;

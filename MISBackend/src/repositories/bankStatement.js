@@ -11,6 +11,8 @@ const bankStatementEntrySchema = new mongoose.Schema({
   credit:                    { type: Number, default: 0 },
   balance:                   { type: Number, default: 0 },
   direction:                 { type: String, enum: ['in', 'out'] },
+  // The running balance of the statement agrees with this row's direction and amount.
+  balance_checked:           { type: Boolean, default: false },
   match_status:              { type: String, enum: ['unmatched', 'matched', 'manual'], default: 'unmatched' },
   match_score:               { type: Number, default: 0 },
   matched_diary_uuid:        { type: String, default: null },
@@ -48,6 +50,8 @@ const BankStatementSchema = new mongoose.Schema({
   uploaded_by:    { type: String, default: '' },
   period_start:   { type: Date },
   period_end:     { type: Date },
+  // What the balances said when the statement was read (see statementChecks.js).
+  balance_check:  { type: mongoose.Schema.Types.Mixed, default: null },
   entries:        [bankStatementEntrySchema],
 }, { timestamps: true });
 

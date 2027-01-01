@@ -1,473 +1,305 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert,
-  Box,
-  Button,
-  Chip,
-  CircularProgress,
-  Paper,
-  Stack,
-  Tab,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tabs,
-  TextField,
-  Typography,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Stack,
+  TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material';
-import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
+import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
 import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
-import CheckCircleOutlineRoundedIcon from '@mui/icons-material/CheckCircleOutlineRounded';
+import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
+import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
+import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
+import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import axios from '../apiClient';
 import { ROUTES } from '../constants/routes';
+import { amountOf, isComplete, isEmpty, likelyRows, newRow, pageCheck, pageFromCsv, smallerPhoto } from '../utils/diaryRows';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
+const day = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const wait = { timeout: 180000 };
+const PAGES = 6;
+const SAMPLE = 'date,time,party,amount,direction,book,mode,checked,notes\n2027-01-01,OB,,305,in,cash,cash,no,\n2027-01-01,8,Asha Patil,"3,000",in,cash,cash,yes,\n2027-01-01,8,Tea,60,out,cash,cash,no,\n2027-01-01,CB,,3245,out,cash,cash,no,';
 
-function parseCsvText(text) {
-  const lines = text.trim().split('\n').map((l) => l.trim()).filter(Boolean);
-  if (lines.length < 2) return { rows: [], error: 'CSV must have at least a header row and one data row.' };
-  const headers = lines[0].split(',').map((h) => h.trim().toLowerCase());
-  const required = ['date', 'party', 'amount', 'direction', 'book'];
-  const missing = required.filter((r) => !headers.includes(r));
-  if (missing.length) return { rows: [], error: `Missing columns: ${missing.join(', ')}` };
-
-  const rows = [];
-  for (let i = 1; i < lines.length; i++) {
-    const vals = lines[i].split(',');
-    const row = {};
-    headers.forEach((h, idx) => { row[h] = (vals[idx] || '').trim(); });
-    rows.push(row);
-  }
-  return { rows, error: null };
-}
-
-function buildPreviewData(text) {
-  const { rows, error } = parseCsvText(text);
-  if (error) return { preview: null, parseError: error };
-
-  let openingBalance = 0;
-  let closingBalance = 0;
-  const entries = [];
-
-  for (const row of rows) {
-    const timeUpper = (row.time || '').toUpperCase();
-    const amount = Number(String(row.amount || '0').replace(/[₹,\s]/g, '')) || 0;
-    if (timeUpper === 'OB') { openingBalance = amount; continue; }
-    if (timeUpper === 'CB') { closingBalance = amount; continue; }
-    if (!row.party || !amount) continue;
-    entries.push(row);
-  }
-
-  const date = rows[0]?.date || '';
-  return { preview: { date, openingBalance, closingBalance, entries }, parseError: '' };
+function EntryRow({ row, number, marked, onChange, onRemove }) {
+  const set = (field) => (event) => onChange({ [field]: event.target.value });
+  const incomplete = !isEmpty(row) && !isComplete(row);
+  return (
+    <Box
+      role="group"
+      aria-label={`Entry ${number}`}
+      sx={{
+        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, p: 1, borderRadius: 2, border: '1px solid',
+        borderColor: incomplete ? 'error.main' : row.unsure || marked ? 'warning.main' : 'divider',
+        bgcolor: incomplete ? 'error.50' : row.unsure || marked ? 'warning.50' : 'background.paper',
+      }}
+    >
+      <TextField label="Name or purpose" size="small" value={row.party} onChange={set('party')} error={incomplete && !String(row.party).trim()} sx={{ flex: '2 1 170px' }} />
+      <TextField
+        label="Amount" size="small" value={row.amount} onChange={set('amount')} inputProps={{ inputMode: 'decimal' }}
+        error={Boolean(String(row.amount).trim()) && amountOf(row.amount) === null} sx={{ flex: '1 1 95px', maxWidth: 150 }}
+      />
+      <ToggleButtonGroup exclusive size="small" value={row.direction || null} onChange={(_, value) => value && onChange({ direction: value })} aria-label="Received or paid">
+        <ToggleButton value="in" color="success" sx={{ textTransform: 'none', px: 1.25 }}>Received</ToggleButton>
+        <ToggleButton value="out" color="error" sx={{ textTransform: 'none', px: 1.25 }}>Paid</ToggleButton>
+      </ToggleButtonGroup>
+      <ToggleButtonGroup
+        exclusive size="small" value={row.book} aria-label="Cash or bank"
+        onChange={(_, value) => value && onChange({ book: value, mode: value === 'cash' ? 'cash' : row.mode === 'cash' ? 'upi' : row.mode })}
+      >
+        <ToggleButton value="cash" sx={{ textTransform: 'none', px: 1.25 }}>Cash</ToggleButton>
+        <ToggleButton value="bank" color="info" sx={{ textTransform: 'none', px: 1.25 }}>Bank</ToggleButton>
+      </ToggleButtonGroup>
+      <TextField label="Note" size="small" value={row.notes} onChange={set('notes')} sx={{ flex: '1 1 110px' }} />
+      {row.unsure && !incomplete && (
+        <Button size="small" color="warning" onClick={() => onChange({ unsure: false })} sx={{ textTransform: 'none' }}>Hard to read. Correct?</Button>
+      )}
+      <Tooltip title="Remove this line">
+        <IconButton size="small" onClick={onRemove} aria-label={`Remove entry ${number}`}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>
+      </Tooltip>
+    </Box>
+  );
 }
 
 export default function DiaryUpload() {
   const navigate = useNavigate();
-  const imageInputRef = useRef(null);
-
-  const [tab, setTab] = useState(0); // 0 = CSV, 1 = Image/PDF
-
-  // CSV mode state
+  const [photos, setPhotos] = useState([]);
+  const [reading, setReading] = useState(false);
+  const [csvOpen, setCsvOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
-  const [preview, setPreview] = useState(null);
-  const [parseError, setParseError] = useState('');
+  const [page, setPage] = useState(null); // { date, opening, closing, rows }
+  const [saved, setSaved] = useState(null); // what the day already has
+  const [askDay, setAskDay] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const photosRef = useRef([]);
+  const user = localStorage.getItem('User_name') || 'user';
 
-  // Image/PDF mode state
-  const [imageFile, setImageFile] = useState(null);
-  const [imagePreviewUrl, setImagePreviewUrl] = useState('');
-  const [ocrLoading, setOcrLoading] = useState(false);
-  const [ocrError, setOcrError] = useState('');
-  const [ocrCsvText, setOcrCsvText] = useState('');
-  const [ocrPreview, setOcrPreview] = useState(null);
-  const [ocrParseError, setOcrParseError] = useState('');
+  photosRef.current = photos;
+  useEffect(() => () => photosRef.current.forEach((photo) => photo.url && URL.revokeObjectURL(photo.url)), []);
 
-  // Shared
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
+  const date = page?.date || '';
+  useEffect(() => {
+    setSaved(null);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+    let current = true;
+    axios.get(`/api/diary/day?date=${date}`, { cache: false })
+      .then((res) => { if (current) setSaved(res.data?.result || null); })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [date]);
 
-  const loggedInUser = localStorage.getItem('User_name') || 'user';
+  const openPage = (read) => {
+    setError('');
+    setPage({
+      date: read.date || '', opening: read.opening_balance ?? '', closing: read.closing_balance ?? '',
+      rows: (read.rows || []).map((row) => newRow(row)),
+    });
+  };
+  const changeRow = (id, fields) => setPage((p) => ({ ...p, rows: p.rows.map((row) => (row.id === id ? { ...row, ...fields } : row)) }));
+  const removeRow = (id) => setPage((p) => ({ ...p, rows: p.rows.filter((row) => row.id !== id) }));
+  const set = (field) => (event) => setPage((p) => ({ ...p, [field]: event.target.value }));
 
-  // ── CSV mode handlers ──────────────────────────────────────────────────────
+  const addPhotos = (event) => {
+    const files = [...(event.target.files || [])];
+    event.target.value = '';
+    setError('');
+    setPhotos((now) => [...now, ...files.map((file) => ({ file, url: file.type.startsWith('image/') ? URL.createObjectURL(file) : '' }))].slice(0, PAGES));
+  };
 
-  const handleCsvFileChange = (e) => {
-    const file = e.target.files?.[0];
+  const readPhotos = async () => {
+    setReading(true);
+    setError('');
+    try {
+      const form = new FormData();
+      for (const photo of photos) form.append('file', await smallerPhoto(photo.file));
+      const res = await axios.post('/api/diary/upload-image', form, { ...wait, headers: { 'Content-Type': 'multipart/form-data' } });
+      openPage(res.data.result);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'The photo could not be read. Please try again.');
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const readCsv = (text) => {
+    setCsvText(text);
+    const read = pageFromCsv(text);
+    if (read.error) setError(read.error);
+    else { openPage(read); setCsvOpen(false); }
+  };
+  const chooseCsv = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = ev.target.result;
-      setCsvText(text);
-      const { preview: p, parseError: pe } = buildPreviewData(text);
-      setPreview(p);
-      setParseError(pe);
-    };
+    reader.onload = (ev) => readCsv(ev.target.result);
     reader.readAsText(file);
   };
 
-  const handleTextChange = (e) => {
-    const text = e.target.value;
-    setCsvText(text);
-    const { preview: p, parseError: pe } = buildPreviewData(text);
-    setPreview(p);
-    setParseError(pe);
-  };
-
-  // ── Image/PDF mode handlers ────────────────────────────────────────────────
-
-  const handleImageFileChange = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setImageFile(file);
-    setOcrError('');
-    setOcrCsvText('');
-    setOcrPreview(null);
-    setOcrParseError('');
-    if (file.type.startsWith('image/')) {
-      setImagePreviewUrl(URL.createObjectURL(file));
-    } else {
-      setImagePreviewUrl('');
-    }
-  };
-
-  const handleOcr = async () => {
-    if (!imageFile) return;
-    setOcrLoading(true);
-    setOcrError('');
-    setOcrCsvText('');
-    setOcrPreview(null);
-    setOcrParseError('');
-    try {
-      const formData = new FormData();
-      formData.append('file', imageFile);
-      const res = await axios.post('/api/diary/upload-image', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      });
-      const csv = res.data?.csv_text || '';
-      setOcrCsvText(csv);
-      const { preview: p, parseError: pe } = buildPreviewData(csv);
-      setOcrPreview(p);
-      setOcrParseError(pe);
-    } catch (err) {
-      setOcrError(err?.response?.data?.message || 'OCR failed. Please try again.');
-    } finally {
-      setOcrLoading(false);
-    }
-  };
-
-  const handleOcrCsvEdit = (e) => {
-    const text = e.target.value;
-    setOcrCsvText(text);
-    const { preview: p, parseError: pe } = buildPreviewData(text);
-    setOcrPreview(p);
-    setOcrParseError(pe);
-  };
-
-  // ── Shared upload ──────────────────────────────────────────────────────────
-
-  const handleUpload = async () => {
-    const csvToUpload = tab === 0 ? csvText : ocrCsvText;
-    if (!csvToUpload.trim()) return;
-    setUploading(true);
-    setUploadError('');
+  const save = async (existing) => {
+    setSaving(true);
+    setAskDay(null);
+    setError('');
     try {
       const res = await axios.post('/api/diary/upload-csv', {
-        csv_text: csvToUpload,
-        uploaded_by: loggedInUser,
+        uploaded_by: user, date: page.date, opening_balance: page.opening, closing_balance: page.closing,
+        rows: page.rows.filter((row) => !isEmpty(row)),
+        ...(existing ? { existing } : {}),
       });
-      const diaryUuid = res.data?.result?.diary_uuid;
-      navigate(`${ROUTES.DAY_BOOK}/${diaryUuid}`);
+      navigate(`${ROUTES.DAY_BOOK}/${res.data.result.diary_uuid}`);
     } catch (err) {
-      setUploadError(err?.response?.data?.message || 'Upload failed. Please check your CSV.');
+      if (err?.response?.data?.code === 'DAY_EXISTS') setAskDay(err.response.data);
+      else setError(err?.response?.data?.message || 'The entries could not be saved.');
     } finally {
-      setUploading(false);
+      setSaving(false);
     }
   };
 
-  // ── Derived values ─────────────────────────────────────────────────────────
-
-  const activePreview   = tab === 0 ? preview    : ocrPreview;
-  const activeParseErr  = tab === 0 ? parseError : ocrParseError;
-  const canUpload       = !!activePreview && !activeParseErr;
-
-  const cashIn      = activePreview?.entries.filter((e) => e.book === 'cash' && e.direction === 'in')  || [];
-  const cashOut     = activePreview?.entries.filter((e) => e.book === 'cash' && e.direction === 'out') || [];
-  const bankEntries = activePreview?.entries.filter((e) => e.book === 'bank') || [];
+  const check = page ? pageCheck(page) : null;
+  const suspects = check?.difference ? likelyRows(page.rows, check.difference) : [];
+  const suspectIds = new Set(suspects.map((row) => row.id));
+  const openingGap = page && saved?.previous && amountOf(page.opening) !== null ? amountOf(page.opening) - saved.previous.closing_balance : 0;
+  const closed = saved?.existing?.status === 'confirmed';
+  const canSave = page && page.date && check.count > 0 && !check.incomplete && !closed && !saving;
+  const pictures = photos.filter((photo) => photo.url);
 
   return (
-    <Box sx={{ p: { xs: 1, md: 2 }, maxWidth: 1100, mx: 'auto' }}>
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} sx={{ mb: 2, '& .MuiButton-root': { whiteSpace: 'nowrap', flexShrink: 0 } }}>
+    <Box sx={{ p: { xs: 1, md: 2 }, maxWidth: 1400, mx: 'auto' }}>
+      <Stack direction="row" spacing={1.5} justifyContent="space-between" alignItems="flex-start" sx={{ mb: 2 }}>
         <Box>
-          <Typography variant="h5" fontWeight={900}>Diary Upload</Typography>
-          <Typography variant="body2" color="text.secondary">
-            Upload today&apos;s diary — CSV, image, or PDF — to create draft entries
-          </Typography>
+          <Typography variant="h5" fontWeight={900}>Day Book Entry</Typography>
+          <Typography variant="body2" color="text.secondary">Take a photo of the page, check the entries, and save them as a draft.</Typography>
         </Box>
-        <Button variant="outlined" onClick={() => navigate(ROUTES.DAY_BOOK)}>
-          View Day Book
-        </Button>
+        <Button variant="outlined" onClick={() => navigate(ROUTES.DAY_BOOK)} sx={{ whiteSpace: 'nowrap', flexShrink: 0 }}>View Day Book</Button>
       </Stack>
 
-      {/* Mode tabs */}
-      <Paper variant="outlined" sx={{ borderRadius: 3, mb: 2 }}>
-        <Tabs
-          value={tab}
-          onChange={(_, v) => setTab(v)}
-          sx={{ borderBottom: 1, borderColor: 'divider', px: 2, pt: 1 }}
-        >
-          <Tab icon={<UploadFileRoundedIcon fontSize="small" />} iconPosition="start" label="CSV File / Paste" />
-          <Tab icon={<ImageRoundedIcon fontSize="small" />} iconPosition="start" label="Image / PDF (Gemini OCR)" />
-        </Tabs>
-
-        <Box sx={{ p: 2 }}>
-          {/* ── CSV tab ─────────────────────────────────────────────────────── */}
-          {tab === 0 && (
-            <Stack spacing={2}>
-              <Button
-                variant="outlined"
-                component="label"
-                startIcon={<UploadFileRoundedIcon />}
-                sx={{ alignSelf: 'flex-start' }}
-              >
-                Choose CSV File
-                <input type="file" accept=".csv,text/csv" hidden onChange={handleCsvFileChange} />
-              </Button>
-              <Typography variant="caption" color="text.secondary">— or paste CSV text below —</Typography>
-              <TextField
-                multiline
-                minRows={6}
-                maxRows={14}
-                fullWidth
-                placeholder={`date,time,party,amount,direction,book,mode,checked,notes\n2026-04-09,OB,Opening Balance,305,in,cash,cash,no,\n2026-04-09,8,H.M.V.,3000,in,cash,cash,yes,\n2026-04-09,8,Cell,60,out,cash,cash,no,\n2026-04-09,6,Dr Vidya Sagan,18900,in,bank,cheque,yes,\n2026-04-09,CB,Closing Balance,1145,out,cash,cash,no,`}
-                value={csvText}
-                onChange={handleTextChange}
-                size="small"
-                inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
-              />
-            </Stack>
+      <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
+        <Stack direction="row" gap={1} flexWrap="wrap">
+          <Button variant={photos.length ? 'outlined' : 'contained'} component="label" startIcon={<PhotoCameraRoundedIcon />} disabled={reading || photos.length >= PAGES}>
+            {photos.length ? 'Photo of next page' : 'Take photo'}
+            <input type="file" accept="image/*" capture="environment" hidden onChange={addPhotos} aria-label="Take photo" />
+          </Button>
+          <Button variant="outlined" component="label" startIcon={<ImageRoundedIcon />} disabled={reading || photos.length >= PAGES}>
+            Choose photos or PDF
+            <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/heic,.pdf" hidden onChange={addPhotos} aria-label="Choose photos or PDF" />
+          </Button>
+          {!page && (
+            <>
+              <Button startIcon={<EditNoteRoundedIcon />} onClick={() => openPage({ rows: [{}, {}, {}] })}>Type the entries</Button>
+              <Button startIcon={<UploadFileRoundedIcon />} onClick={() => setCsvOpen((now) => !now)}>Use a CSV</Button>
+            </>
           )}
-
-          {/* ── Image/PDF tab ────────────────────────────────────────────────── */}
-          {tab === 1 && (
-            <Stack spacing={2}>
-              <Typography variant="body2" color="text.secondary">
-                Take a photo of your handwritten diary page (JPG/PNG/PDF). Gemini AI reads the text and extracts entries automatically.
-                Review and edit the result before saving.
-              </Typography>
-
-              <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-                <Button
-                  variant="outlined"
-                  component="label"
-                  startIcon={<ImageRoundedIcon />}
-                >
-                  Choose Image / PDF
-                  <input
-                    ref={imageInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,.pdf"
-                    hidden
-                    onChange={handleImageFileChange}
-                  />
-                </Button>
-                {imageFile && (
-                  <Typography variant="body2" color="text.secondary">
-                    {imageFile.name} ({(imageFile.size / 1024).toFixed(0)} KB)
-                  </Typography>
-                )}
-                {imageFile && (
-                  <Button
-                    variant="contained"
-                    onClick={handleOcr}
-                    disabled={ocrLoading}
-                    startIcon={ocrLoading ? <CircularProgress size={16} color="inherit" /> : null}
-                  >
-                    {ocrLoading ? 'Reading with Gemini…' : 'Extract Entries'}
-                  </Button>
-                )}
-              </Stack>
-
-              {/* Image preview */}
-              {imagePreviewUrl && (
-                <Box
-                  component="img"
-                  src={imagePreviewUrl}
-                  alt="diary page"
-                  sx={{ maxHeight: 300, maxWidth: '100%', borderRadius: 2, border: '1px solid', borderColor: 'divider', objectFit: 'contain' }}
-                />
-              )}
-
-              {ocrError && <Alert severity="error" sx={{ borderRadius: 2 }}>{ocrError}</Alert>}
-
-              {/* Editable OCR result */}
-              {ocrCsvText && (
-                <>
-                  <Typography variant="caption" color="text.secondary">
-                    Extracted CSV — review and correct if needed before saving:
-                  </Typography>
-                  <TextField
-                    multiline
-                    minRows={6}
-                    maxRows={16}
-                    fullWidth
-                    value={ocrCsvText}
-                    onChange={handleOcrCsvEdit}
-                    size="small"
-                    inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }}
-                  />
-                </>
-              )}
-            </Stack>
-          )}
-        </Box>
+        </Stack>
+        {!photos.length && !page && (
+          <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 1 }}>
+            Hold the phone straight above the page, with the date, the opening and the closing balance in the photo. Up to {PAGES} pages of one day.
+          </Typography>
+        )}
+        {photos.length > 0 && (
+          <Stack direction="row" gap={1} flexWrap="wrap" alignItems="center" sx={{ mt: 1.5 }}>
+            {photos.map((photo, index) => (
+              <Chip key={photo.url || photo.file.name} label={`Page ${index + 1}`} onDelete={reading ? undefined : () => setPhotos((now) => now.filter((p) => p !== photo))}
+                avatar={photo.url ? <Box component="img" src={photo.url} alt="" sx={{ objectFit: 'cover' }} /> : undefined} />
+            ))}
+            <Button variant="contained" onClick={readPhotos} disabled={reading} startIcon={reading ? <CircularProgress size={16} color="inherit" /> : null}>
+              {reading ? 'Reading…' : page ? 'Read again' : `Read ${photos.length === 1 ? 'the page' : `${photos.length} pages`}`}
+            </Button>
+          </Stack>
+        )}
+        {csvOpen && !page && (
+          <Stack spacing={1} sx={{ mt: 2 }}>
+            <Button variant="outlined" component="label" sx={{ alignSelf: 'flex-start' }}>
+              Choose CSV file
+              <input type="file" accept=".csv,text/csv" hidden onChange={chooseCsv} aria-label="Choose CSV file" />
+            </Button>
+            <TextField label="Or paste the CSV" multiline minRows={5} maxRows={12} fullWidth size="small" placeholder={SAMPLE} value={csvText}
+              onChange={(e) => setCsvText(e.target.value)} InputLabelProps={{ shrink: true }} inputProps={{ style: { fontFamily: 'monospace', fontSize: 12 } }} />
+            <Button variant="contained" disabled={!csvText.trim()} onClick={() => readCsv(csvText)} sx={{ alignSelf: 'flex-start' }}>Check the entries</Button>
+          </Stack>
+        )}
       </Paper>
 
-      {activeParseErr && (
-        <Alert severity="error" sx={{ mb: 2, borderRadius: 3 }}>{activeParseErr}</Alert>
-      )}
+      {error && <Alert severity="error" sx={{ mb: 2, borderRadius: 3 }}>{error}</Alert>}
 
-      {/* Preview */}
-      {activePreview && !activeParseErr && (
-        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, mb: 2 }}>
-          <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
-            <Box>
-              <Typography variant="subtitle1" fontWeight={700}>
-                Preview: {activePreview.date}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                Opening: {money(activePreview.openingBalance)} &nbsp;|&nbsp;
-                Closing: {money(activePreview.closingBalance)} &nbsp;|&nbsp;
-                {activePreview.entries.length} entries ({cashIn.length + cashOut.length} cash, {bankEntries.length} bank)
-              </Typography>
-            </Box>
-            <Chip label={`${activePreview.entries.length} entries found`} color="primary" size="small" />
-          </Stack>
-
-          {/* Cash entries */}
-          {(cashIn.length > 0 || cashOut.length > 0) && (
-            <Box sx={{ mb: 2 }}>
-              <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>
-                Cash Entries
-              </Typography>
-              <Stack direction={{ xs: 'column', md: 'row' }} spacing={1} sx={{ mt: 0.5 }}>
-                <TableContainer component={Paper} variant="outlined" sx={{ flex: 1, borderRadius: 2 }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow sx={{ bgcolor: 'success.50' }}>
-                        <TableCell colSpan={2} sx={{ fontWeight: 700, color: 'success.dark' }}>Cash Receipts (IN)</TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell>Party</TableCell>
-                        <TableCell align="right">Amount</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {cashIn.map((e, i) => (
-                        <TableRow key={i} hover>
-                          <TableCell>
-                            {e.party}
-                            {e.checked === 'yes' && (
-                              <CheckCircleOutlineRoundedIcon sx={{ ml: 0.5, fontSize: 14, color: 'success.main', verticalAlign: 'middle' }} />
-                            )}
-                          </TableCell>
-                          <TableCell align="right">{money(e.amount)}</TableCell>
-                        </TableRow>
-                      ))}
-                      {!cashIn.length && (
-                        <TableRow><TableCell colSpan={2} align="center" sx={{ color: 'text.disabled' }}>None</TableCell></TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-
-                <TableContainer component={Paper} variant="outlined" sx={{ flex: 1, borderRadius: 2 }}>
-                  <Table size="small">
-                    <TableHead>
-                      <TableRow sx={{ bgcolor: 'error.50' }}>
-                        <TableCell colSpan={2} sx={{ fontWeight: 700, color: 'error.dark' }}>Cash Payments (OUT)</TableCell>
-                      </TableRow>
-                      <TableRow>
-                        <TableCell>Party / Purpose</TableCell>
-                        <TableCell align="right">Amount</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {cashOut.map((e, i) => (
-                        <TableRow key={i} hover>
-                          <TableCell>{e.party}</TableCell>
-                          <TableCell align="right">{money(e.amount)}</TableCell>
-                        </TableRow>
-                      ))}
-                      {!cashOut.length && (
-                        <TableRow><TableCell colSpan={2} align="center" sx={{ color: 'text.disabled' }}>None</TableCell></TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </TableContainer>
-              </Stack>
+      {page && (
+        <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">
+          {pictures.length > 0 && (
+            <Box sx={{ width: { xs: '100%', lg: '38%' }, flexShrink: 0, position: { lg: 'sticky' }, top: { lg: 72 }, maxHeight: { xs: 320, lg: '82vh' }, overflow: 'auto', borderRadius: 2, border: '1px solid', borderColor: 'divider' }}>
+              {pictures.map((photo, index) => (
+                <Box key={photo.url} component="a" href={photo.url} target="_blank" rel="noreferrer" sx={{ display: 'block' }}>
+                  <Box component="img" src={photo.url} alt={`Page ${index + 1} of the day book`} sx={{ width: '100%', display: 'block' }} />
+                </Box>
+              ))}
             </Box>
           )}
 
-          {/* Bank entries */}
-          {bankEntries.length > 0 && (
-            <Box>
-              <Typography variant="caption" fontWeight={700} color="text.secondary" sx={{ textTransform: 'uppercase', letterSpacing: 1 }}>
-                Bank Entries
-              </Typography>
-              <TableContainer component={Paper} variant="outlined" sx={{ mt: 0.5, borderRadius: 2 }}>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow sx={{ bgcolor: 'info.50' }}>
-                      <TableCell sx={{ fontWeight: 700, color: 'info.dark' }}>Party</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: 'info.dark' }}>Mode</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: 'info.dark' }}>Direction</TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 700, color: 'info.dark' }}>Amount</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {bankEntries.map((e, i) => (
-                      <TableRow key={i} hover>
-                        <TableCell>
-                          {e.party}
-                          {e.checked === 'yes' && (
-                            <CheckCircleOutlineRoundedIcon sx={{ ml: 0.5, fontSize: 14, color: 'success.main', verticalAlign: 'middle' }} />
-                          )}
-                          {e.notes && <Typography variant="caption" color="text.secondary"> ({e.notes})</Typography>}
-                        </TableCell>
-                        <TableCell><Chip label={e.mode || 'cash'} size="small" variant="outlined" /></TableCell>
-                        <TableCell>
-                          <Chip label={e.direction === 'in' ? 'IN' : 'OUT'} size="small" color={e.direction === 'in' ? 'success' : 'error'} />
-                        </TableCell>
-                        <TableCell align="right">{money(e.amount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Box>
-          )}
-        </Paper>
+          <Box sx={{ flex: 1, minWidth: 0, width: '100%' }}>
+            <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 1.5 }}>
+              <TextField label="Date of the page" type="date" size="small" value={page.date} onChange={set('date')} error={!page.date} InputLabelProps={{ shrink: true }} sx={{ flex: '1 1 150px' }} />
+              <TextField label="Opening cash" size="small" value={page.opening} onChange={set('opening')} inputProps={{ inputMode: 'decimal' }} InputLabelProps={{ shrink: true }} sx={{ flex: '1 1 110px' }} />
+              <TextField label="Closing cash" size="small" value={page.closing} onChange={set('closing')} inputProps={{ inputMode: 'decimal' }} InputLabelProps={{ shrink: true }} sx={{ flex: '1 1 110px' }} />
+            </Stack>
+
+            {closed && <Alert severity="error" sx={{ mb: 1, borderRadius: 2 }}>The day book of {day(page.date)} is already confirmed. Check the date, or reopen that day in Day Book first.</Alert>}
+            {!closed && saved?.existing?.entries > 0 && <Alert severity="info" sx={{ mb: 1, borderRadius: 2 }}>{day(page.date)} already has a draft with {saved.existing.entries} entries. You can add to it when you save.</Alert>}
+            {openingGap !== 0 && !saved?.existing?.entries && (
+              <Alert severity="warning" sx={{ mb: 1, borderRadius: 2 }}>
+                The day book of {day(saved.previous.date)} closed with {money(saved.previous.closing_balance)}, but this page opens with {money(amountOf(page.opening))}. Check the opening cash, or whether a day is missing.
+              </Alert>
+            )}
+            {check.known ? (
+              <Alert severity={check.difference ? 'error' : 'success'} sx={{ mb: 1, borderRadius: 2 }}>
+                {check.difference ? (
+                  <>
+                    <strong>The cash does not agree: {money(Math.abs(check.difference))} {check.difference > 0 ? 'more' : 'less'} is written.</strong>{' '}
+                    By the entries the closing cash is {money(check.expected)}, but {money(amountOf(page.closing))} is written.
+                    {suspects.length > 0 && ` Look first at ${suspects.slice(0, 3).map((row) => row.party).join(', ')}.`}
+                  </>
+                ) : <strong>The cash agrees with the closing balance.</strong>}
+              </Alert>
+            ) : check.count > 0 && (
+              <Alert severity="info" sx={{ mb: 1, borderRadius: 2 }}>
+                Enter the opening and the closing cash, so the entries can be checked.{check.expected !== null && ` By the entries the closing cash is ${money(check.expected)}.`}
+              </Alert>
+            )}
+            {(check.incomplete > 0 || check.unsure > 0) && (
+              <Alert severity={check.incomplete ? 'error' : 'warning'} sx={{ mb: 1, borderRadius: 2 }}>
+                {[check.incomplete && `${check.incomplete} ${check.incomplete === 1 ? 'entry needs' : 'entries need'} a name, an amount, or Received / Paid`,
+                  check.unsure && `${check.unsure} ${check.unsure === 1 ? 'was' : 'were'} hard to read, so compare ${check.unsure === 1 ? 'it' : 'them'} with the page`].filter(Boolean).join('. ')}.
+              </Alert>
+            )}
+
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              {check.count} entries. Cash received {money(check.cashIn)}, paid {money(check.cashOut)}. Bank received {money(check.bankIn)}, paid {money(check.bankOut)}.
+            </Typography>
+            <Stack spacing={1}>
+              {page.rows.map((row, index) => (
+                <EntryRow key={row.id} row={row} number={index + 1} marked={suspectIds.has(row.id)} onChange={(fields) => changeRow(row.id, fields)} onRemove={() => removeRow(row.id)} />
+              ))}
+            </Stack>
+            <Button startIcon={<AddRoundedIcon />} onClick={() => setPage((p) => ({ ...p, rows: [...p.rows, newRow()] }))} sx={{ mt: 1 }}>Add a line</Button>
+
+            <Button variant="contained" size="large" fullWidth color={check.difference ? 'warning' : 'primary'} onClick={() => save()} disabled={!canSave} sx={{ borderRadius: 3, py: 1.5, mt: 2 }}>
+              {saving ? 'Saving…' : `Save ${check.count} entries${check.difference ? ' with the difference' : ''}`}
+            </Button>
+            <Typography variant="caption" color="text.secondary" display="block" align="center" sx={{ mt: 0.5 }}>
+              Saves a draft. The ledger changes only when you confirm it in Day Book.
+            </Typography>
+          </Box>
+        </Stack>
       )}
 
-      {uploadError && (
-        <Alert severity="error" sx={{ mb: 2, borderRadius: 3 }}>{uploadError}</Alert>
-      )}
-
-      {canUpload && (
-        <Button
-          variant="contained"
-          size="large"
-          fullWidth
-          onClick={handleUpload}
-          disabled={uploading}
-          sx={{ borderRadius: 3, py: 1.5 }}
-        >
-          {uploading ? 'Saving Draft…' : `Save Draft — ${activePreview.entries.length} Entries for ${activePreview.date}`}
-        </Button>
-      )}
+      <Dialog open={Boolean(askDay)} onClose={() => setAskDay(null)} maxWidth="xs" fullWidth>
+        <DialogTitle fontWeight={700}>This day is already started</DialogTitle>
+        <DialogContent>
+          <Typography>{askDay?.message} Add these entries to it, or replace them? When you add, lines that are already there are not taken twice.</Typography>
+        </DialogContent>
+        <DialogActions sx={{ flexWrap: 'wrap' }}>
+          <Button onClick={() => setAskDay(null)}>Cancel</Button>
+          <Button color="error" onClick={() => save('replace')}>Replace</Button>
+          <Button variant="contained" onClick={() => save('add')}>Add to it</Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
