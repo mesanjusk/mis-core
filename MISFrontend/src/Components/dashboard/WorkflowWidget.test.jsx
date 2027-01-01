@@ -17,7 +17,6 @@ import { assignOrderToUser, fetchPendingTasksOverview, moveOrderStage } from '..
 import { fetchAssignees } from '../../services/assigneeService';
 import { assignDesignFile, moveDesignFileOrderToPrint, scanDesignFiles } from '../../services/designFileService';
 import { addUsertask } from '../../services/taskService';
-import axios from '../../apiClient';
 
 const TASKS = [
   { orderId: '1', orderNumber: 101, customerName: 'Alice Traders', stage: 'print', task: 'Print', assignedTo: 'Rajesh Kumar' },

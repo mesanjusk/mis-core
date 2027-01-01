@@ -129,72 +129,36 @@ describe('transaction endpoints (receipts and payments) require a session', () =
   });
 });
 
-describe('attendance requires a session or the internal device key', () => {
+describe('marking attendance requires a session', () => {
   const attendanceRouter = require('../../src/routes/Attendance');
   const app = express();
   app.use(express.json());
   app.use('/api/attendance', attendanceRouter);
   app.use(errorHandler);
 
+  const mark = { code: 'any', type: 'In' };
+
   test('marking attendance anonymously is refused', async () => {
-    await expectRejectsAnonymous(app, 'post', '/api/attendance/addAttendance', {
-      User_name: 'someone',
-      Type: 'In',
-      Status: 'Active',
-      Time: '09:30',
-    });
+    await expectRejectsAnonymous(app, 'post', '/api/attendance/qr/mark', mark);
   });
 
-  test('a forged token cannot mark attendance for someone', async () => {
-    // Regression test. The guard used to check only that an Authorization
-    // header *existed* and then call next(), so `Bearer x` was accepted
-    // unverified — anyone reaching the API could mark attendance for any
-    // employee. Attendance feeds salary and the team view, so a forged mark
-    // would be a false record.
-    const res = await request(app)
-      .post('/api/attendance/addAttendance')
-      .set('Authorization', 'Bearer forged')
-      .send({ User_name: 'someone', Type: 'In', Status: 'Active', Time: '09:30' });
+  test('a forged token cannot mark attendance', async () => {
+    // Attendance feeds salary and the team view, so a forged mark would be a
+    // false record.
+    const res = await request(app).post('/api/attendance/qr/mark').set('Authorization', 'Bearer forged').send(mark);
     expect(res.status).toBe(401);
   });
 
-  test('an arbitrary internal key is refused, not trusted for being present', async () => {
-    const res = await request(app)
-      .post('/api/attendance/addAttendance')
-      .set('x-internal-key', 'guessed-value')
-      .send({ User_name: 'someone', Type: 'In', Status: 'Active', Time: '09:30' });
-    expect([401, 503]).toContain(res.status);
-    expect(res.status).not.toBe(200);
-  });
-
-  test('the device key is verified against the configured value', async () => {
+  test('a device key cannot mark attendance, even the right one', async () => {
     const previous = process.env.INTERNAL_API_KEY;
     process.env.INTERNAL_API_KEY = 'the-real-device-key';
     try {
-      const wrong = await request(app)
-        .post('/api/attendance/addAttendance')
-        .set('x-internal-key', 'not-the-real-key')
-        .send({ User_name: 'someone', Type: 'In', Status: 'Active', Time: '09:30' });
-      expect(wrong.status).toBe(401);
-
-      // The correct key gets past authentication; what follows needs a database.
-      const right = await request(app)
-        .post('/api/attendance/addAttendance')
-        .set('x-internal-key', 'the-real-device-key')
-        .send({ User_name: 'someone', Type: 'In', Status: 'Active', Time: '09:30' });
-      expect(right.status).not.toBe(401);
+      const res = await request(app).post('/api/attendance/qr/mark').set('x-internal-key', 'the-real-device-key').send(mark);
+      expect(res.status).toBe(401);
     } finally {
       if (previous === undefined) delete process.env.INTERNAL_API_KEY;
       else process.env.INTERNAL_API_KEY = previous;
     }
-  });
-
-  test('a valid session gets past authentication', async () => {
-    const res = await request(app)
-      .post('/api/attendance/addAttendance')
-      .set('Authorization', `Bearer ${tokenFor()}`)
-      .send({ User_name: 'someone', Type: 'In', Status: 'Active', Time: '09:30' });
-    expect(res.status).not.toBe(401);
   });
 });
 
