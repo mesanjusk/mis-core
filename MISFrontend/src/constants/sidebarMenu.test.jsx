@@ -70,7 +70,8 @@ describe('one entry per page', () => {
 
   it('leaves add forms to their report, and lists to Master Lists', () => {
     for (const path of [ROUTES.ADD_CUSTOMER, ROUTES.ADD_ITEM, ROUTES.ADD_USER]) expect(paths).not.toContain(path);
-    expect(paths.filter((path) => path.startsWith(ROUTES.MASTER_LISTS))).toEqual([ROUTES.MASTER_LISTS]);
+    // Pending Reasons has its own entry, as the office asked.
+    expect(paths.filter((path) => path.startsWith(ROUTES.MASTER_LISTS)).sort()).toEqual([ROUTES.MASTER_LISTS, ROUTES.PENDING_REASONS]);
     expect(paths).toEqual(expect.arrayContaining([ROUTES.REPORTS_CUSTOMERS, ROUTES.REPORTS_ITEMS, ROUTES.REPORTS_USERS]));
   });
 });

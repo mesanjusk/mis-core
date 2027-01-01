@@ -12,6 +12,7 @@ export default function DayTask({ item, reasons, people, busy, error, onAnswer, 
       <DialogTitle sx={{ overflowWrap: 'anywhere' }}>{item.title}</DialogTitle>
       <DialogContent>
         <Stack spacing={1.25}>
+          {item.optional && <Typography variant="body2" color="text.secondary">Nobody has this design yet. Mark it only if you worked on it.</Typography>}
           {item.detail && <Typography variant="body2" color="text.secondary">{item.detail}</Typography>}
           {error && <Alert severity="error">{error}</Alert>}
           {finished && <Alert severity="success">{item.answer.givenTo} has finished this.</Alert>}

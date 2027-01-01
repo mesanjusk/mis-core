@@ -2,7 +2,7 @@ import PropTypes from 'prop-types';
 import { Box, ButtonBase, Chip, Stack, Typography } from '@mui/material';
 import { shortDate } from '../utils/orderNo';
 
-const GROUPS = [['fixed', 'Daily tasks'], ['task', 'Assigned tasks'], ['order', 'Orders']];
+const GROUPS = [['fixed', 'Daily tasks'], ['task', 'Assigned tasks'], ['order', 'Orders'], ['design', 'Design board'], ['free', 'Design board: not assigned to anyone']];
 
 const statusOf = ({ answer }) => {
   if (!answer) return ['To do', 'default'];
@@ -13,7 +13,7 @@ const statusOf = ({ answer }) => {
 /** A person's work in groups. With `onOpen` a row shows its state and opens on a tap. */
 export default function DayWork({ work, onOpen, busy = false, action }) {
   return GROUPS.map(([kind, title]) => {
-    const rows = work.filter((item) => item.kind === kind);
+    const rows = work.filter((item) => (item.optional ? 'free' : item.kind) === kind);
     if (!rows.length) return null;
     return (
       <Box key={kind}>

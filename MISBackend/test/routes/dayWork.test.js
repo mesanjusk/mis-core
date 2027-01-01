@@ -6,7 +6,22 @@ const jwt = require('jsonwebtoken');
 
 jest.mock('../../src/services/unifiedWhatsAppService', () => ({ sendWhatsAppText: jest.fn().mockResolvedValue({}) }));
 
+// The Design Board folders in Google Drive.
+let mockFolders = {};
+jest.mock('../../src/services/googleDriveOAuthService', () => ({
+  ...jest.requireActual('../../src/services/googleDriveOAuthService'),
+  getAuthorizedDriveClient: jest.fn(async () => ({ files: { list: async ({ q }) => {
+    const parent = /'(.+?)' in parents/.exec(q)[1];
+    if (!mockFolders) throw new Error('Drive is down');
+    const files = parent === 'daily' ? Object.keys(mockFolders).map((name) => ({ id: name, name, mimeType: 'application/vnd.google-apps.folder' })) : mockFolders[parent].map(([id, name]) => ({ id, name, mimeType: 'image/cdr' }));
+    return { data: { files } };
+  } } })),
+}));
+
 const Users = require('../../src/repositories/users');
+const Customers = require('../../src/repositories/customer');
+const DesignFileLink = require('../../src/repositories/DesignFileLink');
+const { forgetBoard } = require('../../src/services/designFiles/board');
 const Orders = require('../../src/repositories/order');
 const Usertasks = require('../../src/repositories/usertask');
 const Attendance = require('../../src/repositories/attendance');
@@ -183,4 +198,50 @@ test('the reasons are filled once; a deleted one stays away', async () => {
   await lists.remove('pending-reasons', rows[0].id);
   await lists.prepareMasterLists();
   expect((await lists.read('pending-reasons')).rows).toHaveLength(rows.length - 1);
+});
+
+describe('the Design Board', () => {
+  beforeEach(() => { process.env.DRIVE_DAILY_FOLDER_ID = 'daily'; forgetBoard(); });
+  afterEach(() => { delete process.env.DRIVE_DAILY_FOLDER_ID; forgetBoard(); });
+  const party = (Customer_name, more) => { n += 1; return Customers.create({ Customer_uuid: `p-${n}`, Customer_name, Customer_group: 'Account Payable', Mobile_number: String(9300000000 + n), Status: 'active', ...more }); };
+  const assign = (driveFileId, p) => DesignFileLink.create({ driveFileId, assignedTo: p._id, assignedToType: 'vendor', assignedToName: p.Customer_name });
+
+  test('designs assigned to a person are in their day; free ones are shown but do not hold up the day', async () => {
+    mockFolders = { '1.New Design': [['f-mine', 'Asha card [Ramesh].cdr'], ['f-other', 'Other.cdr'], ['f-free', 'Free.cdr']], '5.Final': [['f-final', 'Final.cdr']] };
+    const ramesh = await person('Ramesh', { scope: 'attendance' });
+    const suresh = await person('Suresh', { scope: 'attendance' });
+    // The same person in the accounts list, by mobile number; Suresh by name, and not a designer.
+    const [me, him] = [await party('Ramesh Kumar', { Mobile_number: ramesh.user.Mobile_number, Capabilities: ['design'] }), await party('suresh')];
+    await assign('f-mine', me);
+    await assign('f-other', him);
+    const viaParty = await order('Ramesh Kumar');
+    const code = await newCode();
+    const post = (who, path, body) => who.call('post', `attendance/qr/${path}`, { code, ...body });
+    const list = (res) => res.body.work.map((w) => [w.id, Boolean(w.optional)]).sort();
+    expect(list(await post(suresh, 'mark', { type: 'In' }))).toEqual([['design:f-other', false]]);
+    const started = await post(ramesh, 'mark', { type: 'In' });
+    expect(list(started)).toEqual([['design:f-free', true], ['design:f-mine', false], [`order:${viaParty._id}`, false]]);
+    expect(started.body.work.find((w) => w.id === 'design:f-mine')).toMatchObject({ title: 'Asha card [Ramesh]', detail: 'New Design' });
+
+    await post(ramesh, 'work', { id: `order:${viaParty._id}`, done: true });
+    expect((await post(ramesh, 'mark', { type: 'Out' })).status).toBe(409);
+    await post(ramesh, 'work', { id: 'design:f-mine', done: true });
+    expect((await DesignFileLink.findOne({ driveFileId: 'f-mine' })).doneBy).toBe('Ramesh');
+    expect((await post(ramesh, 'mark', { type: 'Out' })).status).toBe(200);
+    const { Work } = await Attendance.findOne({ Employee_uuid: ramesh.user.User_uuid }).lean();
+    expect(Work.map((w) => w.Kind).sort()).toEqual(['design', 'order']);
+  });
+
+  test('a free design someone finished is gone for the others; attendance works without Drive', async () => {
+    mockFolders = { '2.Old Design': [['f-free', 'Free.cdr']] };
+    const [ravi, asha] = [await person('Ravi', { scope: 'attendance', User_group: 'Designer' }), await person('Asha', { scope: 'attendance', User_group: 'Designer' })];
+    const code = await newCode();
+    const post = (who, path, body) => who.call('post', `attendance/qr/${path}`, { code, ...body });
+    expect((await post(ravi, 'mark', { type: 'In' })).body.work).toHaveLength(1);
+    await post(ravi, 'work', { id: 'design:f-free', done: true });
+    expect((await post(asha, 'mark', { type: 'In' })).body.work).toEqual([]);
+    mockFolders = null;
+    forgetBoard();
+    expect((await post(asha, 'mark', { type: 'Out' })).status).toBe(200);
+  });
 });

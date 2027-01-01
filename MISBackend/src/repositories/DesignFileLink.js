@@ -124,6 +124,10 @@ const DesignFileLinkSchema = new mongoose.Schema(
       default: null,
     },
 
+    // The person said the design is finished (services/dayWorkService.js).
+    doneAt: { type: Date },
+    doneBy: { type: String },
+
     // ── Activity tracking (when was this file first/last seen, how long in
     // its current stage) — powers the "not yet finalized" aging view.
     firstSeenAt: {

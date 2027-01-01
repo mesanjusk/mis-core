@@ -84,7 +84,7 @@ it('without a login there is no sign-in form; an office PC goes straight in', ()
 it('each task is tapped and marked; the day ends only after all are', async () => {
   signIn('attendance');
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  const work = [{ id: 'fixed:Clean', kind: 'fixed', title: 'Clean' }, { id: 'task:1', kind: 'task', title: 'Call the vendor' }, { id: 'task:2', kind: 'task', title: 'Make the bill' }];
+  const work = [{ id: 'fixed:Clean', kind: 'fixed', title: 'Clean' }, { id: 'task:1', kind: 'task', title: 'Call the vendor' }, { id: 'task:2', kind: 'task', title: 'Make the bill' }, { id: 'design:f1', kind: 'design', title: 'Free card', optional: true }];
   const day = { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }], next: ['Lunch Out', 'Out'], work, reasons: ['Waiting for customer'], people: [{ uuid: 'u2', name: 'Suresh', started: true }] };
   axios.post.mockImplementation(async (url, body) => {
     if (url.endsWith('/mark')) return { data: { ...day, work: undefined, next: [] } };
@@ -101,7 +101,7 @@ it('each task is tapped and marked; the day ends only after all are', async () =
   expect(await screen.findByText('Your tasks today: 1 of 3 marked')).toBeTruthy();
   expect(sent()).toEqual({ code: 'abc', id: 'fixed:Clean', done: true });
 
-  fireEvent.click(screen.getByText('End day'));
+  expect(screen.getByText('End day')).toBeDisabled();
   expect(screen.getByText(/2 left/)).toBeTruthy();
 
   fireEvent.click(screen.getByText('Call the vendor'));
@@ -121,4 +121,14 @@ it('each task is tapped and marked; the day ends only after all are', async () =
   fireEvent.click(screen.getByText('End day'));
   expect(await screen.findByText('Your day is complete.')).toBeTruthy();
   expect(axios.post).toHaveBeenLastCalledWith('/api/attendance/qr/mark', { code: 'abc', type: 'Out' });
+});
+
+it('a page left open shows the new day when it is looked at again', async () => {
+  signIn('attendance');
+  axios.post.mockResolvedValueOnce({ data: { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }, { Type: 'Out', Time: '19:00:00' }], next: [] } })
+    .mockResolvedValue({ data: { name: 'Ramesh', marks: [], next: ['In'] } });
+  open('/scan-attendance?code=abc');
+  expect(await screen.findByText('Your day is complete.')).toBeTruthy();
+  fireEvent(document, new Event('visibilitychange'));
+  expect(await screen.findByText('Start day')).toBeTruthy();
 });
