@@ -37,7 +37,7 @@ async function ensureCollectionFollowup({ order, orderTotal, receivedAmount, cre
       created_by: createdBy,
       history: [{ at: due, by: createdBy, action: 'auto_created', note: 'Delivered order with verified ledger receivable; no reminder sent' }],
     } },
-    { upsert: true, new: true, runValidators: true },
+    { upsert: true, returnDocument: 'after', runValidators: true },
   ).lean();
   return result;
 }

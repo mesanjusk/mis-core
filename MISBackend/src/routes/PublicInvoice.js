@@ -102,7 +102,7 @@ router.post('/', requireAuth, requirePermission('canPostTransactions'), async (r
           ...presentation,
           ...(cloudinaryUrl ? { cloudinaryUrl } : {}),
         },
-        { new: true, upsert: true, setDefaultsOnInsert: true }
+        { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
       );
     } else {
       doc = await PublicInvoice.create({
@@ -209,7 +209,7 @@ router.post('/receipt', requireAuth, requirePermission('canPostTransactions'), a
         extraCharges: [],
         ...profile,
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     ).lean();
 
     res.json({ success: true, result: doc });
@@ -285,7 +285,7 @@ router.post('/statement', requireAuth, async (req, res) => {
         expiresAt: new Date(Date.now() + 90 * 24 * 60 * 60 * 1000),
         ...profile,
       },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     ).lean();
 
     res.json({ success: true, result: doc });

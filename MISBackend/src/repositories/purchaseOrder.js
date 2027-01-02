@@ -41,14 +41,13 @@ const purchaseOrderSchema = new mongoose.Schema(
 purchaseOrderSchema.index({ sourceDriveFolderId: 1 }, { unique: true, sparse: true });
 purchaseOrderSchema.index({ 'Items.itemUuid': 1 });
 
-purchaseOrderSchema.pre('validate', function(next) {
+purchaseOrderSchema.pre('validate', function() {
   if (!this.PO_uuid) this.PO_uuid = uuidv4();
   this.Items = (this.Items || []).map((item) => ({
     ...item,
     amount: Number(item.amount || 0) || (Number(item.qty || 0) * Number(item.rate || 0)),
   }));
   this.totalAmount = (this.Items || []).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-  next();
 });
 
 module.exports = mongoose.model('PurchaseOrder', purchaseOrderSchema);

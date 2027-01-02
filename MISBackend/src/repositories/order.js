@@ -44,11 +44,10 @@ const stepSchema = new mongoose.Schema(
   { _id: true }
 );
 
-stepSchema.pre("validate", function (next) {
+stepSchema.pre("validate", function () {
   if (["done", "posted", "paid"].includes(this.status) && !this.vendorId) {
-    return next(new Error(`Vendor is required when step status is ${this.status}`));
+    throw new Error(`Vendor is required when step status is ${this.status}`);
   }
-  next();
 });
 
 const workflowStepSchema = new mongoose.Schema(
@@ -327,7 +326,7 @@ function recalcTotals(doc) {
   doc.workRowsEstimatedCost = (doc.workRows || []).reduce((s, row) => s + ((+row.estimatedCost || 0) * ((+row.requiredQty || 0) || 1)), 0);
 }
 
-OrdersSchema.pre("validate", function (next) {
+OrdersSchema.pre("validate", function () {
   if (!this.Order_uuid) this.Order_uuid = uuidv4();
   if (!this.stage) this.stage = "enquiry";
   if (!this.orderMode) this.orderMode = Array.isArray(this.Items) && this.Items.length ? "items" : "note";
@@ -335,12 +334,10 @@ OrdersSchema.pre("validate", function (next) {
   if (this.stageHistory.length === 0) {
     this.stageHistory.push({ stage: this.stage || "enquiry", timestamp: new Date() });
   }
-  next();
 });
 
-OrdersSchema.pre("save", function (next) {
+OrdersSchema.pre("save", function () {
   recalcTotals(this);
-  next();
 });
 
 OrdersSchema.post("findOneAndUpdate", async function (doc) {

@@ -49,9 +49,8 @@ const emailHistorySchema = new mongoose.Schema(
 
 emailHistorySchema.index({ source: 1, sentAt: -1, _id: -1 });
 
-emailHistorySchema.pre('validate', function (next) {
+emailHistorySchema.pre('validate', function () {
   if (!this.emailId) this.emailId = uuidv4();
-  next();
 });
 
 module.exports = mongoose.model('EmailHistory', emailHistorySchema);

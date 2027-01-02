@@ -43,7 +43,7 @@ async function useLink(token) {
   const user = await Users.findOneAndUpdate(
     { 'Login_link.hash': hashOf(token), 'Login_link.expires_at': { $gt: new Date() } },
     { $unset: { Login_link: 1 } },
-    { new: false }
+    { returnDocument: 'before' }
   ).select('+Login_link').lean();
 
   // A password or role change after the link was made cancels it too.
@@ -52,7 +52,7 @@ async function useLink(token) {
   }
   if (!user.Office_pc) return user;
   // One browser for each PC: the one signed in before stops working.
-  return Users.findByIdAndUpdate(user._id, { $inc: { Session_version: 1 }, $set: { Office_pc_since: new Date() } }, { new: true }).lean();
+  return Users.findByIdAndUpdate(user._id, { $inc: { Session_version: 1 }, $set: { Office_pc_since: new Date() } }, { returnDocument: 'after' }).lean();
 }
 
 // ---------- Office PCs ----------
@@ -76,7 +76,7 @@ async function addPc(by) {
 async function signOutPc({ userUuid, by }) {
   if (await levelOf(by) !== 'super') throw refuse(403, 'Only the super admin can sign out an office PC.');
   const pc = await Users.findOneAndUpdate({ User_uuid: userUuid, Office_pc: true },
-    { $inc: { Session_version: 1 }, $unset: { Login_link: 1, Office_pc_since: 1 } }, { new: true }).lean();
+    { $inc: { Session_version: 1 }, $unset: { Login_link: 1, Office_pc_since: 1 } }, { returnDocument: 'after' }).lean();
   if (!pc) throw refuse(404, 'Office PC not found.');
   return pc;
 }

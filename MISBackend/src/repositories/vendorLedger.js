@@ -28,9 +28,8 @@ const vendorLedgerSchema = new mongoose.Schema(
   { timestamps: true, collection: 'vendor_ledger' }
 );
 
-vendorLedgerSchema.pre('validate', function(next) {
+vendorLedgerSchema.pre('validate', function() {
   if (!this.entry_uuid) this.entry_uuid = uuidv4();
-  next();
 });
 
 module.exports = mongoose.model('VendorLedger', vendorLedgerSchema);

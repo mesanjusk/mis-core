@@ -93,13 +93,12 @@ const productionJobSchema = new mongoose.Schema(
   { timestamps: true, collection: 'production_jobs' }
 );
 
-productionJobSchema.pre('validate', function(next) {
+productionJobSchema.pre('validate', function() {
   if (!this.job_uuid) this.job_uuid = uuidv4();
   const inputs = Array.isArray(this.inputItems) ? this.inputItems.reduce((sum, item) => sum + Number(item.amount || item.quantity * item.rate || 0), 0) : 0;
   const outputs = Number(this.jobValue || 0);
   this.materialValue = Number(this.materialValue || inputs || 0);
   this.totalCost = Number(this.materialValue || 0) + Number(this.jobValue || 0) + Number(this.otherCharges || 0);
-  next();
 });
 
 productionJobSchema.index({ 'linkedOrders.orderUuid': 1 });

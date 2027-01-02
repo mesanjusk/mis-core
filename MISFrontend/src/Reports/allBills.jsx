@@ -4,7 +4,7 @@ import { fetchBillListPaged, updateBillStatus, updateManualBillStatus } from "..
 import { fetchCustomers } from "../services/customerService";
 import axios from "../apiClient";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 
 import UpdateDelivery from "../Pages/updateDelivery";
@@ -760,7 +760,7 @@ export default function AllBills({ compact = false, headerSearch, onPendingBills
   const exportPDF = () => {
     const doc = new jsPDF();
     doc.text("Bills Report (Loaded Rows)", 14, 15);
-    doc.autoTable({
+    autoTable(doc, {
       head: [
         [
           "Order Number",

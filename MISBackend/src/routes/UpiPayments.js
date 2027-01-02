@@ -251,7 +251,7 @@ router.post(
               confirmedAt: new Date(),
             },
           },
-          { new: true, runValidators: true }
+          { returnDocument: 'after', runValidators: true }
         );
       } catch (error) {
         await UpiPaymentAttempt.deleteOne({ _id: attempt._id }).catch(() => {});
@@ -373,7 +373,7 @@ router.patch(
     if (status === 'cancelled') update.cancelledAt = new Date();
 
     const result = await UpiPaymentAttempt.findByIdAndUpdate(id, update, {
-      new: true,
+      returnDocument: 'after',
       runValidators: true,
     }).lean();
 

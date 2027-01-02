@@ -15,7 +15,7 @@ const validate = (schemas) => (req, _res, next) => {
     return next();
   } catch (err) {
     if (err instanceof z.ZodError) {
-      const messages = err.errors.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ');
+      const messages = err.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', ');
       return next(new AppError(`Validation error: ${messages}`, 400));
     }
     return next(err);

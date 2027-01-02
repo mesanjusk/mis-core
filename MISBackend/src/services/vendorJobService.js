@@ -32,7 +32,7 @@ async function nextProductionJobNumber() {
     await Counter.updateOne({ _id: id }, { $max: { seq: 0 } }, { upsert: true });
   }
   const updated = await Counter.findByIdAndUpdate(
-    id, { $inc: { seq: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true }
+    id, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   ).lean();
   return Number(updated?.seq || 1);
 }
@@ -190,7 +190,7 @@ async function upsertVendorJob(input = {}) {
 
   let job;
   if (existing) {
-    job = await ProductionJob.findByIdAndUpdate(existing._id, { $set: fields }, { new: true }).lean();
+    job = await ProductionJob.findByIdAndUpdate(existing._id, { $set: fields }, { returnDocument: 'after' }).lean();
   } else {
     const jobNumber = await nextProductionJobNumber();
     const created = await ProductionJob.create({ job_uuid: uuid(), job_number: jobNumber, ...fields });
@@ -251,7 +251,7 @@ async function upsertVendorJob(input = {}) {
         },
         $setOnInsert: ledgerFilterBase,
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
   } else {
     await VendorLedger.deleteMany(ledgerFilterBase);
@@ -294,7 +294,7 @@ async function upsertVendorJob(input = {}) {
         },
         $setOnInsert: ledgerAdvanceFilterBase,
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
   } else {
     await VendorLedger.deleteMany(ledgerAdvanceFilterBase);

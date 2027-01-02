@@ -297,7 +297,7 @@ router.put("/:designUuid", async (req, res) => {
     const saved = await ItemDesign.findOneAndUpdate(
       { _id: existing._id, revision: existing.revision },
       { $set: { ...design, updatedBy: userName(req) }, $inc: { revision: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!saved) return fail(res, 409, "Someone else changed this design. Reload to see their changes.");
     return res.json({ success: true, result: view(saved) });

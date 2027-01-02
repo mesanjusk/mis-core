@@ -62,7 +62,7 @@ const CustomersSchema = new mongoose.Schema({
   },
 });
 
-CustomersSchema.pre("validate", function (next) {
+CustomersSchema.pre("validate", function () {
   if (!this.Customer_uuid) this.Customer_uuid = uuidv4();
   // Only new rows are keyed automatically. Existing rows are deliberately not
   // keyed just because they are edited; the migration first checks duplicates.
@@ -83,7 +83,6 @@ CustomersSchema.pre("validate", function (next) {
   if (this.PartyRoles.includes("customer")) lowerTags.add("customer");
   this.Tags = [...lowerTags].filter(Boolean);
 
-  next();
 });
 
 CustomersSchema.index({ Customer_name: 1 });

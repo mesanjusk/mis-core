@@ -54,14 +54,13 @@ const AccountsSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-AccountsSchema.pre('validate', function (next) {
+AccountsSchema.pre('validate', function () {
   // Do not silently key historical rows on ordinary saves: a legacy database
   // may contain duplicate names. The migration backfills only proven-unique
   // historical names. New accounts are protected immediately.
   if (this.isNew || this.Account_name_key) {
     this.Account_name_key = normalizeAccountNameKey(this.Account_name);
   }
-  next();
 });
 
 AccountsSchema.index({ Account_uuid: 1 },    { unique: true });

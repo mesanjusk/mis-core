@@ -149,7 +149,7 @@ async function nextCounterValue(id, seed = 0) {
     await Counter.updateOne({ _id: id }, { $max: { seq: seed } }, { upsert: true });
   }
   const updated = await Counter.findByIdAndUpdate(
-    id, { $inc: { seq: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true }
+    id, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   ).lean();
   return Number(updated?.seq || 1);
 }

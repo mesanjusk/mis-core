@@ -211,7 +211,7 @@ router.put("/:optionUuid", async (req, res) => {
     const saved = await ItemOption.findOneAndUpdate(
       { _id: existing._id, revision: existing.revision },
       { $set: { ...option, updatedBy: userName(req) }, $inc: { revision: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!saved) return fail(res, 409, "Someone else changed this option. Reload to see their changes.");
     return res.json({ success: true, result: view(saved) });

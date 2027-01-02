@@ -284,7 +284,7 @@ router.put("/updateUser/:id", requireAuth, requireAdminOrOwner, async (req, res)
     const user = await Users.findByIdAndUpdate(
       id,
       revokeSessions ? { ...updatePayload, $inc: { Session_version: 1 } } : updatePayload,
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-Password');
 
     if (!user) {
@@ -320,7 +320,7 @@ router.put('/updateUserPermissions/:id', requireAuth, requireAdminOrOwner, async
     const user = await Users.findByIdAndUpdate(
       id,
       { $set: { permissions } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-Password');
 
     res.json({ success: true, result: user });
@@ -385,7 +385,7 @@ router.put('/update/:id', requireAuth, requireAdminOrOwner, async (req, res) => 
     const updatedUser = await Users.findOneAndUpdate(
       { _id: id },
       roleChanged ? { ...updatePayload, $inc: { Session_version: 1 } } : updatePayload,
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-Password');
 
     if (!updatedUser) {
@@ -431,7 +431,7 @@ router.patch('/link-account/:userUuid', requireAuth, requireAdminOrOwner, valida
     const updatedUser = await Users.findByIdAndUpdate(
       existing._id,
       { $set: { AccountID: cleanAccountId } },
-      { new: true }
+      { returnDocument: 'after' }
     ).select('-Password');
 
     return res.json({

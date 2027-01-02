@@ -65,7 +65,7 @@ async function saveTokensFromCode(code, addedBy = '', { printSent = false } = {}
         $set: { printSentToken: encrypt(tokens.refresh_token), printSentEnabled: true, printSentError: '', printSentLease: null },
         $setOnInsert: { email, accountId: randomUUID(), addedBy, isActive: false, isConnected: false },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
     return { email: account.email, accountId: account.accountId };
   }
@@ -83,7 +83,7 @@ async function saveTokensFromCode(code, addedBy = '', { printSent = false } = {}
         addedBy,
       },
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
   );
 
   return { email: account.email, accountId: account.accountId };

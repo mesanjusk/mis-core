@@ -268,7 +268,7 @@ const upsertContactFromIncomingMessage = async (payload) => {
         conversation,
       },
     },
-    { upsert: true, new: false }
+    { upsert: true, returnDocument: 'before' }
   );
 };
 
@@ -593,7 +593,7 @@ const processIncomingMediaMessage = async ({ messageRecordId, mediaId }) => {
           body: uploaded.mediaUrl,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (updated) {
@@ -1188,7 +1188,7 @@ const processIncomingWhatsAppPayload = async (payload, { propagateErrors = false
                   body: payload.mediaUrl,
                 },
               },
-              { new: true }
+              { returnDocument: 'after' }
             ).lean();
             if (updated) emitNewMessage(updated);
           }

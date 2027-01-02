@@ -326,7 +326,7 @@ router.put("/:itemUuid", async (req, res) => {
       saved = await ItemWebProfile.findOneAndUpdate(
         { _id: existing._id, revision: existing.revision },
         { $set: fields, $inc: { revision: 1 } },
-        { new: true }
+        { returnDocument: 'after' }
       ).lean();
       if (!saved) return fail(res, 409, "Someone else changed this item. Reload to see their changes.");
     } else {

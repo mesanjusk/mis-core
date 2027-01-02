@@ -389,7 +389,7 @@ router.delete('/accounts/:accountId', requireAdmin, async (req, res) => {
     const updated = await GmailAccount.findOneAndUpdate(
       { accountId: req.params.accountId },
       { $set: { isActive: false, isConnected: false } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) return res.status(404).json({ success: false, message: 'Account not found' });
     res.json({ success: true, message: 'Account disconnected' });

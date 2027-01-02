@@ -90,7 +90,7 @@ async function nextReceiptNumber(now = new Date()) {
   const counter = await Counter.findByIdAndUpdate(
     `provisional_receipt:${ymd}`,
     { $inc: { seq: 1 } },
-    { new: true, upsert: true }
+    { returnDocument: 'after', upsert: true }
   );
   const seq = String(counter.seq).padStart(4, '0');
   return `PR-${ymd}-${seq}`;

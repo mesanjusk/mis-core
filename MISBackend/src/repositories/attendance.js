@@ -28,14 +28,13 @@ const AttendanceSchema = new mongoose.Schema({
     },
 });
 
-AttendanceSchema.pre('validate', function (next) {
+AttendanceSchema.pre('validate', function () {
     if (!this.Attendance_uuid) this.Attendance_uuid = uuidv4();
     // New rows are keyed immediately. Existing rows are not silently keyed by
     // unrelated edits; the migration handles them after checking duplicates.
     if (this.isNew || this.Business_day) {
         this.Business_day = businessDateString(this.Date);
     }
-    next();
 });
 
 // Indexes to speed up lookups and sorting

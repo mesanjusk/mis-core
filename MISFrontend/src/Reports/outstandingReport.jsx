@@ -5,7 +5,7 @@ import axios from '../apiClient.js';
 import { FaWhatsapp, FaSortUp, FaSortDown } from 'react-icons/fa';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
-import 'jspdf-autotable';
+import autoTable from 'jspdf-autotable';
 import {
   Autocomplete,
   Box,
@@ -254,7 +254,7 @@ const OutstandingReport = () => {
   const exportToPDF = () => {
     const doc = new jsPDF();
     doc.text(`Outstanding Report (${rangeLabel})`, 14, 10);
-    doc.autoTable({
+    autoTable(doc, {
       head: [['Customer', 'Group', 'Mobile', 'Amount', 'Type']],
       body: sortedReport.map((item) => [
         item.name,

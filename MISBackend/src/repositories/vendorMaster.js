@@ -31,9 +31,8 @@ const vendorMasterSchema = new mongoose.Schema(
 vendorMasterSchema.index({ Active: 1 });
 vendorMasterSchema.index({ Vendor_type: 1, Active: 1 });
 
-vendorMasterSchema.pre('validate', function(next) {
+vendorMasterSchema.pre('validate', function() {
   if (!this.Vendor_uuid) this.Vendor_uuid = uuidv4();
-  next();
 });
 
 module.exports = mongoose.model('VendorMaster', vendorMasterSchema);

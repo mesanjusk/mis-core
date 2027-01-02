@@ -123,7 +123,7 @@ router.put("/:id", async (req, res) => {
     const updated = await RateCard.findOneAndUpdate(
       { rateCard_uuid: req.params.id },
       { $set: payload },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!updated) return res.status(404).json({ success: false, message: "Rate card not found" });
     const { weddingCardVariants: _privateVariants, ...safeResult } = updated;

@@ -228,7 +228,7 @@ async function setPcPeople(pcUuid, userUuids) {
   const wanted = [...new Set(userUuids)];
   const known = await Users.countDocuments({ User_uuid: { $in: wanted }, Office_pc: { $ne: true } });
   if (known !== wanted.length) throw refuse(400, 'One of these users was not found. Please open the page again.');
-  const pc = await Users.findOneAndUpdate({ User_uuid: pcUuid, Office_pc: true }, { $set: { Pc_users: wanted } }, { new: true }).lean();
+  const pc = await Users.findOneAndUpdate({ User_uuid: pcUuid, Office_pc: true }, { $set: { Pc_users: wanted } }, { returnDocument: 'after' }).lean();
   if (!pc) throw refuse(404, 'Office PC not found.');
   return pc;
 }
@@ -238,7 +238,7 @@ async function setFixedTasks(userUuid, tasks) {
   const wanted = [...new Set(tasks)];
   const known = await ListEntry.countDocuments({ list: 'fixed-tasks', name: { $in: wanted } });
   if (known !== wanted.length) throw refuse(400, 'One of these tasks is not in the list any more. Please open the page again.');
-  const user = await Users.findOneAndUpdate({ User_uuid: userUuid, Office_pc: { $ne: true } }, { $set: { Fixed_tasks: wanted } }, { new: true }).lean();
+  const user = await Users.findOneAndUpdate({ User_uuid: userUuid, Office_pc: { $ne: true } }, { $set: { Fixed_tasks: wanted } }, { returnDocument: 'after' }).lean();
   if (!user) throw refuse(404, 'User not found.');
   return user;
 }

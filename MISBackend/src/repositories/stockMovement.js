@@ -30,10 +30,9 @@ const stockMovementSchema = new mongoose.Schema(
   { timestamps: true, collection: 'stock_movements' }
 );
 
-stockMovementSchema.pre('validate', function(next) {
+stockMovementSchema.pre('validate', function() {
   if (!this.movement_uuid) this.movement_uuid = uuidv4();
   if (!this.value) this.value = Number((this.qty_in || this.qty_out || 0) * (this.rate || 0));
-  next();
 });
 
 module.exports = mongoose.model('StockMovement', stockMovementSchema);

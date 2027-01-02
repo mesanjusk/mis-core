@@ -80,7 +80,7 @@ async function nextPoNumber() {
   const counter = await Counter.findByIdAndUpdate(
     'purchase_order_number',
     { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   ).lean();
   return Number(counter?.seq || 1);
 }
@@ -183,7 +183,7 @@ async function syncVendorLedgerEntry(po, { total, postedAt, transactionUuid = ''
       },
       $setOnInsert: { reference_type: 'purchase_order', reference_id: String(po.PO_uuid) },
     },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
 }
 

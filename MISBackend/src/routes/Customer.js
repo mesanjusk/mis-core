@@ -322,7 +322,7 @@ router.patch("/:uuid/email", async (req, res) => {
     const updated = await Customers.findOneAndUpdate(
       { Customer_uuid: req.params.uuid },
       { $set: { Email: S(req.body.email || '') } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!updated) return res.status(404).json({ success: false, message: 'Customer not found' });
     return res.json({ success: true });
@@ -378,7 +378,7 @@ router.put("/update/:id", validate({ body: schemas.customer }), async (req, res)
     }
 
     Object.assign(updateFields, ledgers.details(req.body));
-    const save = () => Customers.findByIdAndUpdate(id, updateFields, { new: true });
+    const save = () => Customers.findByIdAndUpdate(id, updateFields, { returnDocument: 'after' });
     // Its ledger group, only when it was sent. No group can go away meanwhile.
     const updated = req.body.Ledger_group_uuid === undefined ? await save() : await withHierarchyLock(await knownCompany(), async (tree) => {
       const before = await Customers.findById(id).select("Ledger_group_uuid Customer_uuid Customer_group").lean();

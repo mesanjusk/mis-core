@@ -43,7 +43,7 @@ function createSequenceAllocator({ counterId, model, field }) {
     const counter = await Counter.findByIdAndUpdate(
       counterId,
       { $inc: { seq: 1 } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     ).lean();
     return Number(counter?.seq || 1);
   }

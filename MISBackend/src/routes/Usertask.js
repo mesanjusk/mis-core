@@ -166,7 +166,7 @@ router.put("/update/:id", async (req, res) => {
         Remark,
         Status
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!user) {

@@ -134,7 +134,7 @@ async function nextOrderNumber() {
   const updated = await Counter.findByIdAndUpdate(
     'order_number',
     { $inc: { seq: 1 } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   ).lean();
   return Number(updated?.seq || 1);
 }

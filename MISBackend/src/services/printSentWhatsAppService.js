@@ -39,11 +39,11 @@ async function saveVendor(phone, name) {
   const updates = { $set: { 'value.name': name }, $setOnInsert: { description: 'Print Sent WhatsApp vendor' } };
   // The scheduler updates the cursor independently of the editable name.
   try {
-    const vendor = await AppSetting.findOneAndUpdate({ key }, updates, { upsert: true, new: true, setDefaultsOnInsert: false }).lean();
+    const vendor = await AppSetting.findOneAndUpdate({ key }, updates, { upsert: true, returnDocument: 'after', setDefaultsOnInsert: false }).lean();
     return publicVendor(vendor);
   } catch (error) {
     if (error.code !== 11000) throw error;
-    const vendor = await AppSetting.findOneAndUpdate({ key }, updates, { new: true }).lean();
+    const vendor = await AppSetting.findOneAndUpdate({ key }, updates, { returnDocument: 'after' }).lean();
     if (!vendor) throw error;
     return publicVendor(vendor);
   }
@@ -74,7 +74,7 @@ async function syncVendor(id, now = new Date()) {
   const vendor = await AppSetting.findOneAndUpdate({ _id: id, ...vendorFilter, $or: [
     { 'value.leaseUntil': null }, { 'value.leaseUntil': { $lt: now } },
   ] }, { $set: { 'value.lease': lease, 'value.leaseUntil': new Date(now.getTime() + 2 * MINUTE), 'value.lastAttemptAt': now } },
-  { new: true }).lean();
+  { returnDocument: 'after' }).lean();
   if (!vendor) return;
   const active = { _id: id, 'value.lease': lease };
   try {
