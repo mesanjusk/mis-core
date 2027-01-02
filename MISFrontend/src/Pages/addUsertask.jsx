@@ -100,7 +100,7 @@ export default function AddUsertask() {
 
     const finalDeadline = isDeadlineChecked && Deadline ? Deadline : new Date().toLocaleDateString('en-CA');
     try {
-      await axios.post('/api/usertasks/addUsertask', { Usertask_name, User, Deadline: finalDeadline, Remark, LinkedOrder, TaskStatus });
+      await axios.post('/api/usertasks/addUsertask', { Usertask_name, User, Deadline: finalDeadline, Remark, LinkedOrder, TaskStatus }, { offlineSave: `Task for ${User}: ${Usertask_name}` });
 
       const phoneNumber = extractPhoneNumber(selectedUser);
       setMobileToSend(phoneNumber);
@@ -114,6 +114,7 @@ export default function AddUsertask() {
 
       setShowInvoiceModal(true);
     } catch (error) {
+      if (error.savedOffline) { setUsertask_Name(''); navigate('/home'); return; }
       if (error.response?.status === 409) {
         toast.error('Task already exists');
       } else {

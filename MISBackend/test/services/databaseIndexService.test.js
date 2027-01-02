@@ -39,7 +39,7 @@ test('builds every declared index beside the integrity ones, then has nothing le
   expect(first.failed).toEqual([]);
   expect(first.notInCode).toEqual([]);
   expect(first.created.length).toBeGreaterThan(100);
-  expect(await ensureDeclaredIndexes()).toEqual({ created: [], failed: [], notInCode: [] });
+  expect(await ensureDeclaredIndexes()).toEqual({ created: [], failed: [], dropped: [], notInCode: [] });
 });
 
 test('duplicate records are reported without their values, and lookups still get an index', async () => {
@@ -52,13 +52,28 @@ test('duplicate records are reported without their values, and lookups still get
   expect(await Orders.collection.countDocuments()).toBe(2);
 });
 
-test('adds the unique rule beside an older plain index and never drops an index', async () => {
+test('adds the unique rule beside an older plain index and leaves an index nothing else covers', async () => {
   await Message.collection.createIndex({ messageId: 1 }, { sparse: true });
   await Message.collection.createIndex({ filename: 1 });
   const report = await ensureDeclaredIndexes([Message]);
   expect(report.failed).toEqual([]);
   expect(report.notInCode).toEqual(['messages.filename_1']);
   expect(await names(Message)).toEqual(expect.arrayContaining(['messageId_1', 'messageId_unique', 'filename_1']));
+});
+
+test('drops an old index only when a longer one in the code does its work', async () => {
+  const c = Orders.collection;
+  await c.createIndex({ Customer_uuid: 1 });
+  await c.createIndex({ Order_Number: 1 }, { name: 'rule', sparse: true });
+  await c.createIndex({ Amount: 1 });
+  await Transaction.collection.createIndex({ Transaction_date: 1 });
+  const report = await ensureDeclaredIndexes([Orders, Transaction]);
+  expect(report.failed).toEqual([]);
+  expect(report.dropped).toEqual(['orders.Customer_uuid_1', 'transactions.Transaction_date_1']);
+  expect(report.notInCode).toEqual(['orders.Amount_1']);
+  const left = await names(Orders);
+  expect(left).toEqual(expect.arrayContaining(['Customer_uuid_1_createdAt_-1', 'Amount_1', 'rule']));
+  expect(left).not.toContain('Customer_uuid_1');
 });
 
 test('messages without an id are not treated as duplicates of each other', async () => {

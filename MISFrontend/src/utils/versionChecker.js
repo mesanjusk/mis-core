@@ -2,6 +2,7 @@
 
 export function initVersionChecker(interval = 5 * 60 * 1000) {
   const check = async () => {
+    if (!navigator.onLine) return;
     try {
       const res = await fetch(
         `${import.meta.env.BASE_URL}version.json?ts=${Date.now()}`,

@@ -1,4 +1,4 @@
-const { google } = require('googleapis');
+const { google } = require('../utils/googleApis');
 const GmailAccount = require('../repositories/GmailAccount');
 const { encrypt, decrypt } = require('../utils/crypto');
 const logger = require('../utils/logger');

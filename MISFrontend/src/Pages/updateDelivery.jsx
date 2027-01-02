@@ -336,7 +336,7 @@ export default function UpdateDelivery({
           // instead of posting a second sale.
           let existingInvoice = invoiceTxn || null;
           if (!existingInvoice && orderUuid) {
-            const existing = await axios.get(`/api/transaction`, { params: { orderUuid, limit: 5 } });
+            const existing = await axios.get(`/api/transaction`, { params: { orderUuid, limit: 5 }, cache: false, offline: false });
             existingInvoice = (existing?.data?.result || []).find(
               (t) => t.Source === "invoice" || isSalesInvoiceTransaction(t)
             ) || null;

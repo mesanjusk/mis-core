@@ -2,9 +2,13 @@
  * Builds the indexes the models declare, in production too.
  *
  * Mongoose's autoIndex is off in production, so an index written in a model
- * was never created there and its queries read the whole collection. This only
- * adds what is missing: it never drops or changes an index, and one that
- * cannot be built is reported without stopping the server.
+ * was never created there and its queries read the whole collection. This adds
+ * what is missing, and one that cannot be built is reported without stopping
+ * the server.
+ *
+ * An index is dropped only when it is no longer in the code AND a longer one of
+ * the same model starts with the same fields: it answers nothing the longer one
+ * does not, yet slows down every save. Any other index is only reported.
  */
 const fs = require('fs');
 const path = require('path');
@@ -32,6 +36,20 @@ async function existingIndexes(collection) {
     if (err.codeName === 'NamespaceNotFound' || err.code === 26) return [];
     throw err;
   }
+}
+
+const RULES = ['unique', 'sparse', 'partialFilterExpression', 'expireAfterSeconds', 'collation'];
+const isPlain = (index) => !RULES.some((rule) => index[rule] !== undefined && index[rule] !== false)
+  && Object.values(index.key).every((order) => order === 1 || order === -1);
+
+/** Whether `longer` can do everything the plain index `index` does. */
+function covers(longer, index) {
+  const fields = Object.entries(index.key);
+  const other = Object.entries(longer.key);
+  if (longer === index || other.length <= fields.length || !isPlain(longer)) return false;
+  // An index is read in both directions, so all orders may be the other way round.
+  const turn = other[0][1] * fields[0][1];
+  return fields.every(([field, order], i) => other[i][0] === field && other[i][1] === order * turn);
 }
 
 async function ensureModelIndexes(model, report) {
@@ -62,15 +80,23 @@ async function ensureModelIndexes(model, report) {
     }
   }
 
-  for (const index of present) {
-    if (index.name && index.name !== '_id_' && !declared.some(([key]) => sameKey(index.key, key))) {
-      report.notInCode.push(`${collection.collectionName}.${index.name}`);
+  // As the database has them now: one that failed to build covers nothing.
+  const inCode = (index) => declared.some(([key]) => sameKey(index.key, key));
+  const now = await existingIndexes(collection);
+  for (const index of now) {
+    if (index.name === '_id_' || inCode(index)) continue;
+    const label = `${collection.collectionName}.${index.name}`;
+    if (isPlain(index) && now.some((longer) => inCode(longer) && covers(longer, index))) {
+      await collection.dropIndex(index.name);
+      report.dropped.push(label);
+    } else {
+      report.notInCode.push(label);
     }
   }
 }
 
 async function ensureDeclaredIndexes(models = loadModels()) {
-  const report = { created: [], failed: [], notInCode: [] };
+  const report = { created: [], failed: [], dropped: [], notInCode: [] };
   // One at a time, so a small database server stays free for people.
   for (const model of models) {
     try {
@@ -80,7 +106,7 @@ async function ensureDeclaredIndexes(models = loadModels()) {
     }
   }
   if (report.failed.length) logger.error({ failed: report.failed }, 'Some database indexes could not be created');
-  logger.info({ created: report.created, notInCode: report.notInCode }, 'Database indexes checked');
+  logger.info({ created: report.created, dropped: report.dropped, notInCode: report.notInCode }, 'Database indexes checked');
   return report;
 }
 

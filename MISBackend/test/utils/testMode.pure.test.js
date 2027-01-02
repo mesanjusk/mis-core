@@ -24,7 +24,7 @@ test('fetch is refused', async () => {
 test('Google Drive and Gmail changes are refused', () => {
   const script = `
     require('./src/utils/testMode').installOutboundGuard();
-    const { google } = require('googleapis');
+    const { google } = require('./src/utils/googleApis');
     const auth = new google.auth.OAuth2();
     auth.setCredentials({ access_token: 'x', expiry_date: Date.now() + 3600000 });
     const report = (call) => call.then(() => console.log('SENT'), (err) => console.log(err.message));

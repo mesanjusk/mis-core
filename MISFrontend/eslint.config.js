@@ -10,7 +10,7 @@ export default [
   // without this, `eslint .` lints the production bundles in dist/ and reports
   // roughly 1300 problems in minified vendor code that nobody can act on.
   {
-    ignores: ['dist/**', 'build/**', 'coverage/**', 'public/sw.js'],
+    ignores: ['dist/**', 'build/**', 'coverage/**', 'sw.template.js'],
   },
   {
     files: ['**/*.{js,jsx}'],

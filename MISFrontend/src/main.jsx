@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
 import './index.css';
 import { toast } from './Components';
-import { initOfflineQueue } from './utils/offlineQueue.js';
+import { startOffline } from './offline/start.js';
 import './apiClient.js';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { AppThemeProvider } from './context/ThemeConfigContext.jsx';
@@ -29,7 +29,7 @@ window.alert = (msg) => {
   nativeAlert(msg);
 };
 
-initOfflineQueue();
+startOffline();
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -41,7 +41,7 @@ createRoot(document.getElementById('root')).render(
   </StrictMode>,
 );
 
-if ('serviceWorker' in navigator) {
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
       // Service worker registration is best-effort; don't crash the app

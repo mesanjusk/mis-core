@@ -46,6 +46,18 @@ CI runs the same checks. Backend tests download a temporary MongoDB the first ti
 **Accounting rule:** post through `accountingPostingService.js`. Writes that must
 succeed or fail together go inside `atomically()` (`src/utils/atomically.js`).
 
+## Without internet
+
+MIS opens and works without internet on a device where it was opened before.
+
+- `MISFrontend/sw.template.js` keeps the app files; `src/offline/copies.js` keeps the last
+  answer of every page in IndexedDB. Signing out removes these copies.
+- New orders, enquiries, receipts, payments and tasks are kept in an outbox
+  (`src/offline/outbox.js`) and sent when the server answers again. To allow it for
+  another **new** entry: pass `offlineSave: 'what it is'` to axios, handle
+  `error.savedOffline`, and put `saveOnce` on its route, so that it is saved once.
+- Changing or deleting something needs the internet, so nobody's newer work is undone.
+
 ## Operations
 
 - `GET /` — the process is up. `GET /ready` — the database answers too (200 or 503).
