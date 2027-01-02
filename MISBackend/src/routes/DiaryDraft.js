@@ -1,6 +1,5 @@
 const express = require('express');
 const router = express.Router();
-const multer = require('multer');
 const { requireAuth } = require('../middleware/auth');
 const { v4: uuid } = require('uuid');
 const { requireAdminOrOwner } = require('../middleware/authorize');
@@ -14,22 +13,12 @@ const {
   upsertBalancedTransaction,
   reverseAndDeleteTransaction,
 } = require('../services/accountingPostingService');
-const { readDiaryPages } = require('../services/geminiOcrService');
-const { rowsFromCsv, readPages, checkRows, cashCheck, leaveOutSame, officeToday } = require('../services/diaryRows');
+const { readDay, saveDay, dayRange, suggestAccountsForEntries } = require('../services/diaryDayService');
+const upload = require('../middleware/diaryPhotos');
+const { rowsFromCsv, cashCheck } = require('../services/diaryRows');
 const { missingLedgers, missingMessage } = require('../services/ledgerNames');
-const { matchParty } = require('../utils/partyNames');
 const { parseAmount: toAmt } = require('../utils/money');
 const { customerGroupsFor } = require('../utils/listMeanings');
-
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 20 * 1024 * 1024 }, // 20 MB
-  fileFilter: (_req, file, cb) => {
-    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf'];
-    if (allowed.includes(file.mimetype)) return cb(null, true);
-    cb(new Error('Only JPG, PNG, WEBP, HEIC, or PDF files are allowed'));
-  },
-});
 
 router.use(requireAuth);
 
@@ -89,71 +78,6 @@ async function findExistingDiaryPosting(draft, entry, ledgerUuid, accountUuid, r
 
 // --------------- account suggestion engine ---------------
 
-async function suggestAccountsForEntries(entries) {
-  if (!entries.length) return entries;
-
-  const ledgerNames = (await Customer.find({ Customer_name: { $nin: ['', null] } }, { Customer_name: 1 }).lean())
-    .map((doc) => doc.Customer_name);
-
-  const results = await DiaryDraft.aggregate([
-    { $match: { status: 'confirmed' } },
-    { $unwind: '$entries' },
-    {
-      $match: {
-        'entries.entry_status':     'confirmed',
-        'entries.account_assigned': { $ne: '' },
-        'entries.party': {
-          $in: entries.map((e) => new RegExp(`^${e.party.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i')),
-        },
-      },
-    },
-    {
-      $group: {
-        _id: {
-          party:     { $toLower: '$entries.party' },
-          direction: '$entries.direction',
-          book:      '$entries.book',
-          account:   '$entries.account_assigned',
-        },
-        count:    { $sum: 1 },
-        lastUsed: { $max: '$diary_date' },
-      },
-    },
-    { $sort: { count: -1, lastUsed: -1 } },
-  ]);
-
-  const bestAccount = {};
-  for (const r of results) {
-    const key = `${r._id.party}|${r._id.direction}|${r._id.book}`;
-    if (!bestAccount[key]) {
-      bestAccount[key] = { account: r._id.account, count: r.count };
-    }
-  }
-
-  return entries.map((e) => {
-    const key = `${e.party.toLowerCase()}|${e.direction}|${e.book}`;
-    const historyMatch = bestAccount[key];
-    if (historyMatch) {
-      return {
-        ...e,
-        account_assigned:  historyMatch.account,
-        auto_suggested:    true,
-        suggestion_source: `used ${historyMatch.count}x in past`,
-      };
-    }
-    const nameMatch = matchParty(e.party, ledgerNames);
-    if (nameMatch) {
-      return {
-        ...e,
-        account_assigned:  nameMatch.name,
-        auto_suggested:    true,
-        suggestion_source: nameMatch.exact ? 'party name matches account' : 'party name is close to this account',
-      };
-    }
-    return e;
-  });
-}
-
 // --------------- routes ---------------
 
 // POST /api/diary/upload-image — reads the photos of one day. Saves nothing: the
@@ -161,13 +85,9 @@ async function suggestAccountsForEntries(entries) {
 router.post('/upload-image', upload.array('file', 6), async (req, res) => {
   try {
     if (!req.files?.length) return res.status(400).json({ success: false, message: 'No file uploaded' });
-    const today = officeToday();
-    const page = readPages(await readDiaryPages(req.files, { today }), today);
-    if (!page.rows.length) {
-      return res.status(422).json({ success: false, message: 'No entries could be read. Take the photo again in good light, with the whole page in it.' });
-    }
-    return res.json({ success: true, result: page });
+    return res.json({ success: true, result: await readDay(req.files) });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message });
     logger.error({ err }, 'POST /diary/upload-image');
     const message = err.message?.includes('GEMINI_API_KEY')
       ? 'Gemini API key not configured on server'
@@ -175,13 +95,6 @@ router.post('/upload-image', upload.array('file', 6), async (req, res) => {
     return res.status(500).json({ success: false, message });
   }
 });
-
-const dayRange = (day) => {
-  const start = new Date(`${day}T00:00:00.000Z`);
-  const end = new Date(start);
-  end.setUTCDate(end.getUTCDate() + 1);
-  return { $gte: start, $lt: end };
-};
 
 // GET /api/diary/day?date=YYYY-MM-DD — what is already saved for the day, and the
 // closing balance of the day book before it, which must be this day's opening.
@@ -218,51 +131,10 @@ router.post('/upload-csv', async (req, res) => {
       return res.status(400).json({ success: false, message: 'uploaded_by and the entries are required' });
     }
 
-    const page = csv_text ? rowsFromCsv(csv_text) : req.body;
-    const { day, entries: clean, opening, closing, problems } = checkRows(page, officeToday());
-    if (problems.length) {
-      return res.status(400).json({ success: false, message: `Nothing was saved. ${problems.slice(0, 5).join(' ')}`, problems });
-    }
-
-    const saved = await DiaryDraft.findOne({ diary_date: dayRange(day) });
-    if (saved?.status === 'confirmed') {
-      return res.status(409).json({ success: false, message: 'Diary for this date is already confirmed and cannot be re-uploaded.' });
-    }
-    if (saved?.entries?.length && choice !== 'add' && choice !== 'replace') {
-      return res.status(409).json({ success: false, code: 'DAY_EXISTS',
-        message: `This day already has a draft with ${saved.entries.length} entries.`, result: { diary_uuid: saved.diary_uuid, entries: saved.entries.length } });
-    }
-
-    const adding = Boolean(saved?.entries?.length) && choice === 'add';
-    const { fresh, left_out } = adding ? leaveOutSame(clean, saved.entries) : { fresh: clean, left_out: 0 };
-    const entries = await suggestAccountsForEntries(fresh.map((entry) => ({
-      ...entry, entry_uuid: uuid(), account_assigned: '', entry_status: 'draft', transaction_uuid: null,
-    })));
-
-    const draft = saved || new DiaryDraft({ diary_uuid: uuid(), diary_date: new Date(`${day}T00:00:00.000Z`) });
-    draft.diary_date_key = day;
-    draft.status = 'draft';
-    draft.uploaded_by = uploaded_by;
-    draft.entries = adding ? [...draft.entries, ...entries] : entries;
-    // Adding a page keeps the balances already known, unless the page has its own.
-    // The first page holds the opening, and the last page the closing.
-    if (!adding || (opening !== null && !draft.opening_balance_known)) {
-      draft.opening_balance = opening ?? 0;
-      draft.opening_balance_known = opening !== null;
-    }
-    if (!adding || closing !== null) {
-      draft.closing_balance = closing ?? 0;
-      draft.closing_balance_known = closing !== null;
-    }
-    await draft.save();
-    return res.status(saved ? 200 : 201).json({
-      success: true,
-      message: `${entries.length} entries saved${left_out ? `; ${left_out} were there already and were left out` : ''}.`,
-      left_out,
-      check: cashCheck(draft),
-      result: draft,
-    });
+    const { isNew, ...saved } = await saveDay({ page: csv_text ? rowsFromCsv(csv_text) : req.body, uploadedBy: uploaded_by, choice });
+    return res.status(isNew ? 201 : 200).json({ success: true, ...saved });
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ success: false, message: err.message, ...err.more });
     if (err.code === 11000) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
     logger.error({ err }, 'POST /diary/upload-csv');
     return res.status(500).json({ success: false, message: 'Internal server error' });

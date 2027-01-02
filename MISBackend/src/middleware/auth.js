@@ -7,7 +7,7 @@ const { ATTENDANCE_ONLY, OFFICE_PC } = require('../utils/sessionToken');
 const { tierFor } = require('../utils/roleHierarchy');
 
 // All that a login for attendance only may do.
-const ATTENDANCE_PATHS = ['/api/attendance/qr/today', '/api/attendance/qr/mark', '/api/attendance/qr/work'];
+const ATTENDANCE_PATHS = ['/api/attendance/qr/today', '/api/attendance/qr/mark', '/api/attendance/qr/work', '/api/attendance/qr/daybook/read', '/api/attendance/qr/daybook/save'];
 
 /** The bare JWT from an `Authorization: Bearer <token>` header. */
 const token = (authHeader) => authHeader.split(' ')[1];

@@ -29,7 +29,7 @@ function dayOfPage(value, today) {
 
 /** What the photo reader said, as rows for the checking screen. */
 function readPages(page, today) {
-  return {
+  const read = {
     date: dayOfPage(page.date, today),
     opening_balance: amountOf(page.opening_balance),
     closing_balance: amountOf(page.closing_balance),
@@ -44,6 +44,13 @@ function readPages(page, today) {
       };
     }),
   };
+  // A pen mark read as a dot: "15.15" is 1515 when the entries add up to exactly that.
+  const whole = amountOf(String(page.closing_balance ?? '').replace('.', ''));
+  if (whole !== null && whole !== read.closing_balance) {
+    const { known, difference } = cashCheck({ ...read, closing_balance: whole, entries: read.rows });
+    if (known && read.opening_balance !== null && !difference) read.closing_balance = whole;
+  }
+  return read;
 }
 
 function rowsFromCsv(text) {

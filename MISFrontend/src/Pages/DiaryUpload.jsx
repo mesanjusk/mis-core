@@ -1,64 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Paper, Stack,
-  TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, TextField, Typography,
 } from '@mui/material';
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
 import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import EntryRow from '../Components/accounts/DayBookRow';
 import axios from '../apiClient';
 import { ROUTES } from '../constants/routes';
-import { amountOf, isComplete, isEmpty, likelyRows, newRow, pageCheck, pageFromCsv, smallerPhoto } from '../utils/diaryRows';
+import { amountOf, isEmpty, likelyRows, newRow, pageCheck, pageFromCsv, smallerPhoto } from '../utils/diaryRows';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const day = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const wait = { timeout: 180000 };
 const PAGES = 6;
 const SAMPLE = 'date,time,party,amount,direction,book,mode,checked,notes\n2027-01-01,OB,,305,in,cash,cash,no,\n2027-01-01,8,Asha Patil,"3,000",in,cash,cash,yes,\n2027-01-01,8,Tea,60,out,cash,cash,no,\n2027-01-01,CB,,3245,out,cash,cash,no,';
-
-function EntryRow({ row, number, marked, onChange, onRemove }) {
-  const set = (field) => (event) => onChange({ [field]: event.target.value });
-  const incomplete = !isEmpty(row) && !isComplete(row);
-  return (
-    <Box
-      role="group"
-      aria-label={`Entry ${number}`}
-      sx={{
-        display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, p: 1, borderRadius: 2, border: '1px solid',
-        borderColor: incomplete ? 'error.main' : row.unsure || marked ? 'warning.main' : 'divider',
-        bgcolor: incomplete ? 'error.50' : row.unsure || marked ? 'warning.50' : 'background.paper',
-      }}
-    >
-      <TextField label="Name or purpose" size="small" value={row.party} onChange={set('party')} error={incomplete && !String(row.party).trim()} sx={{ flex: '2 1 170px' }} />
-      <TextField
-        label="Amount" size="small" value={row.amount} onChange={set('amount')} inputProps={{ inputMode: 'decimal' }}
-        error={Boolean(String(row.amount).trim()) && amountOf(row.amount) === null} sx={{ flex: '1 1 95px', maxWidth: 150 }}
-      />
-      <ToggleButtonGroup exclusive size="small" value={row.direction || null} onChange={(_, value) => value && onChange({ direction: value })} aria-label="Received or paid">
-        <ToggleButton value="in" color="success" sx={{ textTransform: 'none', px: 1.25 }}>Received</ToggleButton>
-        <ToggleButton value="out" color="error" sx={{ textTransform: 'none', px: 1.25 }}>Paid</ToggleButton>
-      </ToggleButtonGroup>
-      <ToggleButtonGroup
-        exclusive size="small" value={row.book} aria-label="Cash or bank"
-        onChange={(_, value) => value && onChange({ book: value, mode: value === 'cash' ? 'cash' : row.mode === 'cash' ? 'upi' : row.mode })}
-      >
-        <ToggleButton value="cash" sx={{ textTransform: 'none', px: 1.25 }}>Cash</ToggleButton>
-        <ToggleButton value="bank" color="info" sx={{ textTransform: 'none', px: 1.25 }}>Bank</ToggleButton>
-      </ToggleButtonGroup>
-      <TextField label="Note" size="small" value={row.notes} onChange={set('notes')} sx={{ flex: '1 1 110px' }} />
-      {row.unsure && !incomplete && (
-        <Button size="small" color="warning" onClick={() => onChange({ unsure: false })} sx={{ textTransform: 'none' }}>Hard to read. Correct?</Button>
-      )}
-      <Tooltip title="Remove this line">
-        <IconButton size="small" onClick={onRemove} aria-label={`Remove entry ${number}`}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>
-      </Tooltip>
-    </Box>
-  );
-}
 
 export default function DiaryUpload() {
   const navigate = useNavigate();

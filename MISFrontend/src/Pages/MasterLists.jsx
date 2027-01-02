@@ -190,7 +190,10 @@ function EntryForm({ kind, list, row, onClose, onDone }) {
             <TextField size="small" autoFocus required label="Name" value={values.name} disabled={Boolean(row?.locked.name)} inputProps={{ maxLength: 80 }} onChange={(e) => set('name', e.target.value)}
               helperText={row?.locked.name || (row?.used ? `${row.usedText} will show the new name.` : undefined)} />
             {list.fields.map((f) => {
-              if (f.type === 'check') return <FormControlLabel key={f.key} label={f.label} control={<Checkbox checked={Boolean(values[f.key])} onChange={(e) => set(f.key, e.target.checked)} />} />;
+              if (f.type === 'check') return (
+                <FormControlLabel key={f.key} control={<Checkbox checked={Boolean(values[f.key])} onChange={(e) => set(f.key, e.target.checked)} />}
+                  label={<>{f.label}{f.help && <Typography variant="caption" component="p" color="text.secondary">{f.help}</Typography>}</>} />
+              );
               if (f.type === 'people') return (
                 <Autocomplete key={f.key} multiple size="small" disableCloseOnSelect options={f.options} getOptionLabel={([, name]) => name} isOptionEqualToValue={([a], [b]) => a === b}
                   value={f.options.filter(([v]) => values[f.key].includes(v))} onChange={(_, chosen) => set(f.key, chosen.map(([v]) => v))}
