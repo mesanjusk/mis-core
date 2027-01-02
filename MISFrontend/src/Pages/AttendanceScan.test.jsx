@@ -132,3 +132,38 @@ it('a page left open shows the new day when it is looked at again', async () => 
   fireEvent(document, new Event('visibilitychange'));
   expect(await screen.findByText('Start day')).toBeTruthy();
 });
+
+it('says the server is starting and opens by itself when it answers', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    signIn('attendance');
+    axios.post.mockRejectedValueOnce(new Error('Network Error'))
+      .mockRejectedValueOnce({ response: { status: 429, data: '<html>' } })
+      .mockImplementation(api);
+    open('/scan-attendance?code=abc');
+    expect(await screen.findByText(/server is starting/)).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(screen.getByText(/server is starting/)).toBeTruthy();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await screen.findByText('Start day')).toBeTruthy();
+    expect(screen.queryByText(/server is starting/)).toBeNull();
+  } finally { vi.useRealTimers(); }
+});
+
+it('stops trying after a while, and says when the phone has no internet', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  try {
+    signIn('attendance');
+    axios.post.mockRejectedValue(new Error('Network Error'));
+    open('/scan-attendance?code=abc');
+    await vi.advanceTimersByTimeAsync(160000);
+    expect(screen.getByText(/not answering/)).toBeTruthy();
+    const tries = axios.post.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(axios.post.mock.calls.length).toBe(tries);
+    online.mockReturnValue(false);
+    fireEvent.click(screen.getByText('Check again'));
+    expect(await screen.findByText(/No internet on this phone/)).toBeTruthy();
+  } finally { online.mockRestore(); vi.useRealTimers(); }
+});

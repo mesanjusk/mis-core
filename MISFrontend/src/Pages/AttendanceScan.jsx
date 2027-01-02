@@ -22,6 +22,10 @@ const clock = (time) => {
 // takes away any fuller login this browser had.
 const keepSignedIn = (data) => { if (data.token) setStoredToken(data.token); };
 
+// The server sleeps when nobody uses it, and takes a minute or two to start.
+const RETRY_MS = 5_000;
+const GIVE_UP_MS = 150_000;
+
 /** Opened on a phone by scanning the QR printed in the office. */
 export default function AttendanceScan() {
   const [params] = useSearchParams();
@@ -33,18 +37,35 @@ export default function AttendanceScan() {
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [task, setTask] = useState(null);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     if (!signedIn || !code) return undefined;
     let active = true;
+    let timer;
+    const began = Date.now();
     setError('');
-    fetchQrToday(code)
-      .then(({ data }) => { keepSignedIn(data); if (active) setDay(data) })
-      .catch((err) => {
-        if (err?.response?.status === 401) return; // signed out: the page opens again
-        if (active) setError(err?.response?.data?.message || 'No connection to the MIS. Please check your internet.');
-      });
-    return () => { active = false; };
+    setStarting(false);
+    const load = async () => {
+      try {
+        const { data } = await fetchQrToday(code);
+        keepSignedIn(data);
+        if (!active) return;
+        setStarting(false);
+        setDay(data);
+      } catch (err) {
+        if (!active || err?.response?.status === 401) return; // 401, signed out: the page opens again
+        const message = err?.response?.data?.message;
+        // Only the MIS itself sends a message. Without one it has not answered yet.
+        const waiting = !message && navigator.onLine && Date.now() - began < GIVE_UP_MS;
+        setStarting(waiting);
+        if (waiting) timer = setTimeout(load, RETRY_MS);
+        else if (message) setError(message);
+        else setError(navigator.onLine ? 'The MIS server is not answering. Please tell the admin.' : 'No internet on this phone. Please turn it on and check again.');
+      }
+    };
+    load();
+    return () => { active = false; clearTimeout(timer); };
   }, [code, signedIn, attempt]);
 
   // The page often stays open: when it is looked at again, show the day as it is
@@ -118,6 +139,7 @@ export default function AttendanceScan() {
           </Box>
 
           {saved && <Alert severity="success">{saved}. Attendance saved.</Alert>}
+          {starting && <Alert severity="info">The MIS server is starting. This can take 1–2 minutes. Please keep this page open; it tries again by itself.</Alert>}
           {error && (
             <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => setAttempt((n) => n + 1)}>Check again</Button>}>
               {error}
