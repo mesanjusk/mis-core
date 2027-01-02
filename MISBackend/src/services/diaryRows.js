@@ -12,6 +12,9 @@ function amountOf(value) {
   return /^\d+(?:\.\d{1,2})?$/.test(text) ? Number(text) : null;
 }
 
+/** Which bank a bank entry is of, 1 or 2. For a few days the bottom part was kept as the note "Part 3". */
+const bankNoOf = (row) => (Number(row.bank_no) === 2 || (!row.bank_no && /^part 3$/i.test(row.notes || '')) ? 2 : 1);
+
 const directionOf = (value) => {
   const text = String(value || '').trim().toLowerCase();
   return text === 'in' || text === 'out' ? text : '';
@@ -36,10 +39,14 @@ function readPages(page, today) {
     rows: (page.entries || []).filter((row) => row.party || row.amount).map((row) => {
       const amount = amountOf(row.amount);
       const direction = directionOf(row.direction);
-      const mode = MODES.includes(row.mode.toLowerCase()) ? row.mode.toLowerCase() : 'cash';
+      // The page has three parts: the cash, and below it one part for each bank.
+      const part = Number(row.part) || 1;
+      const book = part > 1 || row.book.toLowerCase() === 'bank' ? 'bank' : 'cash';
+      const written = MODES.includes(row.mode.toLowerCase()) ? row.mode.toLowerCase() : 'cash';
+      const mode = book === 'bank' && written === 'cash' ? 'bank' : written;
       return {
         time: row.time, party: row.party, amount: amount === null ? row.amount : String(amount), direction,
-        book: row.book.toLowerCase() === 'bank' ? 'bank' : 'cash', mode, notes: row.notes, checked: row.checked,
+        book, ...(book === 'bank' ? { bank_no: part > 2 ? 2 : 1 } : {}), mode, notes: row.notes, checked: row.checked,
         unsure: Boolean(row.unsure || !amount || !direction || !row.party),
       };
     }),
@@ -107,7 +114,7 @@ function checkRows(page, today) {
     if (wrong.length) { problems.push(`Entry ${index + 1}${party ? ` (${party})` : ''} needs ${wrong.join(' and ')}.`); continue; }
     const mode = String(row.mode || '').trim().toLowerCase();
     entries.push({
-      time_slot: String(row.time || ''), party, amount, direction, book,
+      time_slot: String(row.time || ''), party, amount, direction, book, ...(book === 'bank' ? { bank_no: bankNoOf(row) } : {}),
       mode: book === 'cash' ? 'cash' : MODES.includes(mode) && mode !== 'cash' ? mode : 'bank',
       checked: row.checked === true, notes: String(row.notes || '').trim(),
     });
@@ -131,7 +138,7 @@ function cashCheck(diary) {
 // Used when a page is added to a day: the same line is not taken twice. Two equal
 // lines on the page count as two.
 function leaveOutSame(rows, saved) {
-  const key = (row) => [row.party.toLowerCase().replace(/\s+/g, ' ').trim(), paise(row.amount), row.direction, row.book].join('|');
+  const key = (row) => [row.party.toLowerCase().replace(/\s+/g, ' ').trim(), paise(row.amount), row.direction, row.book, row.book === 'bank' ? bankNoOf(row) : ''].join('|');
   const held = new Map();
   for (const row of saved) held.set(key(row), (held.get(key(row)) || 0) + 1);
   const fresh = rows.filter((row) => {
@@ -142,4 +149,4 @@ function leaveOutSame(rows, saved) {
   return { fresh, left_out: rows.length - fresh.length };
 }
 
-module.exports = { amountOf, readPages, rowsFromCsv, checkRows, cashCheck, leaveOutSame, officeToday, dayOfPage };
+module.exports = { amountOf, bankNoOf, readPages, rowsFromCsv, checkRows, cashCheck, leaveOutSame, officeToday, dayOfPage };

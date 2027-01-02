@@ -14,6 +14,9 @@ export function amountOf(value) {
   return /^\d+(?:\.\d{1,2})?$/.test(text) ? Number(text) : null;
 }
 
+/** Which bank a bank line is of: 1 is the middle part of the page, 2 the bottom part. As on the server. */
+export const bankNoOf = (row) => (Number(row.bank_no) === 2 || (!row.bank_no && /^part 3$/i.test(row.notes || '')) ? 2 : 1);
+
 export const isEmpty = (row) => !String(row.party).trim() && !String(row.amount).trim();
 export const isComplete = (row) => Boolean(String(row.party).trim() && amountOf(row.amount) && row.direction);
 

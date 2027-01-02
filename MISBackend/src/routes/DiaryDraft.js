@@ -13,9 +13,9 @@ const {
   upsertBalancedTransaction,
   reverseAndDeleteTransaction,
 } = require('../services/accountingPostingService');
-const { readDay, saveDay, dayRange, suggestAccountsForEntries } = require('../services/diaryDayService');
+const { dayBookBanks, keepBanks, readDay, saveDay, dayRange, suggestAccountsForEntries } = require('../services/diaryDayService');
 const upload = require('../middleware/diaryPhotos');
-const { rowsFromCsv, cashCheck } = require('../services/diaryRows');
+const { rowsFromCsv, cashCheck, bankNoOf } = require('../services/diaryRows');
 const { missingLedgers, missingMessage } = require('../services/ledgerNames');
 const { parseAmount: toAmt } = require('../utils/money');
 const { customerGroupsFor } = require('../utils/listMeanings');
@@ -137,6 +137,16 @@ router.post('/upload-csv', async (req, res) => {
     if (err.status) return res.status(err.status).json({ success: false, message: err.message, ...err.more });
     if (err.code === 11000) return res.status(409).json({ success: false, message: 'Diary already exists for this date' });
     logger.error({ err }, 'POST /diary/upload-csv');
+    return res.status(500).json({ success: false, message: 'Internal server error' });
+  }
+});
+
+// GET /api/diary/banks — the accounts last used for bank 1 and bank 2 of a page
+router.get('/banks', async (_req, res) => {
+  try {
+    return res.json({ success: true, result: await dayBookBanks() });
+  } catch (err) {
+    logger.error({ err }, 'GET /diary/banks');
     return res.status(500).json({ success: false, message: 'Internal server error' });
   }
 });
@@ -279,7 +289,7 @@ router.get('/:uuid', async (req, res) => {
 // PUT /api/diary/:uuid/entry/:entryUuid
 router.put('/:uuid/entry/:entryUuid', async (req, res) => {
   try {
-    const { account_assigned, entry_status, notes, amount, direction } = req.body;
+    const { account_assigned, entry_status, notes, amount, direction, bank_no } = req.body;
     const draft = await DiaryDraft.findOne({ diary_uuid: req.params.uuid });
     if (!draft) return res.status(404).json({ success: false, message: 'Diary not found' });
     if (draft.status === 'confirmed') {
@@ -302,6 +312,7 @@ router.put('/:uuid/entry/:entryUuid', async (req, res) => {
       setFields['entries.$[e].suggestion_source'] = '';
     }
     if (direction === 'in' || direction === 'out') setFields['entries.$[e].direction'] = direction;
+    if (bank_no === 1 || bank_no === 2) setFields['entries.$[e].bank_no'] = bank_no;
     if (entry_status !== undefined) setFields['entries.$[e].entry_status'] = entry_status;
     if (notes        !== undefined) setFields['entries.$[e].notes']        = notes;
     if (amount       !== undefined) {
@@ -335,7 +346,7 @@ router.post('/:uuid/entry', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Diary is confirmed. Reopen it first to add entries.' });
     }
 
-    const { party, amount, direction, book, mode, notes } = req.body;
+    const { party, amount, direction, book, bank_no, mode, notes } = req.body;
     if (!party || !amount) return res.status(400).json({ success: false, message: 'party and amount are required' });
 
     const newEntry = {
@@ -345,6 +356,7 @@ router.post('/:uuid/entry', async (req, res) => {
       amount:           toAmt(amount),
       direction:        direction === 'out' ? 'out' : 'in',
       book:             book === 'bank' ? 'bank' : 'cash',
+      ...(book === 'bank' ? { bank_no: Number(bank_no) === 2 ? 2 : 1 } : {}),
       mode:             (mode || 'cash').toLowerCase(),
       checked:          false,
       notes:            notes || '',
@@ -449,7 +461,7 @@ router.post('/:uuid/reopen', async (req, res) => {
 // POST /api/diary/:uuid/confirm
 router.post('/:uuid/confirm', async (req, res) => {
   try {
-    const { confirmed_by, accept_difference, bank_account_uuid } = req.body;
+    const { confirmed_by, accept_difference, bank_account_uuid, banks } = req.body;
     const draft = await DiaryDraft.findOne({ diary_uuid: req.params.uuid });
     if (!draft) return res.status(404).json({ success: false, message: 'Diary not found' });
     if (draft.status === 'confirmed') {
@@ -473,13 +485,22 @@ router.post('/:uuid/confirm', async (req, res) => {
 
     const { cashAccounts, cashNames, bankAccounts } = await getCashBankAccounts();
     const cashUuid = cashAccounts[Math.max(0, cashNames.findIndex((name) => /^\s*cash\s*$/i.test(name)))] || 'Cash';
-    if (bank_account_uuid && !bankAccounts.includes(bank_account_uuid)) {
+    // A page has two banks. Each one used that day needs its own account.
+    const used = [1, 2].filter((no) => open.some((entry) => entry.book === 'bank' && bankNoOf(entry) === no));
+    const chosen = Object.fromEntries(used.map((no) => [no, banks?.[no] || (no === 1 && bank_account_uuid) || '']));
+    if (used.some((no) => chosen[no] && !bankAccounts.includes(chosen[no]))) {
       return res.status(400).json({ success: false, message: 'Choose a bank from the list.' });
     }
-    if (!bank_account_uuid && bankAccounts.length > 1 && open.some((entry) => entry.book === 'bank')) {
+    if (used.includes(2) && bankAccounts.length < 2) {
+      return res.status(409).json({ success: false, code: 'ONE_BANK', message: 'This day has entries of Bank 2, but there is only one bank account. First add the other bank as a ledger in the group of our bank accounts.' });
+    }
+    if (bankAccounts.length > 1 && used.some((no) => !chosen[no])) {
       return res.status(409).json({ success: false, code: 'CHOOSE_BANK', message: 'Choose which bank the bank entries of this day belong to.' });
     }
-    const bankUuid = bank_account_uuid || bankAccounts[0] || 'Bank';
+    if (used.length > 1 && chosen[1] === chosen[2]) {
+      return res.status(400).json({ success: false, code: 'SAME_BANK', message: 'Bank 1 and Bank 2 are two different accounts. Choose another bank for one of them.' });
+    }
+    const bankOf = (entry) => chosen[bankNoOf(entry)] || bankAccounts[0] || 'Bank';
 
     let created = 0;
     let linked = 0;
@@ -490,7 +511,7 @@ router.post('/:uuid/confirm', async (req, res) => {
       if (entry.entry_status === 'rejected') continue;
       if (!entry.account_assigned) continue;
 
-      const ledgerAccountUuid = entry.book === 'bank' ? bankUuid : cashUuid;
+      const ledgerAccountUuid = entry.book === 'bank' ? bankOf(entry) : cashUuid;
       const assignedAcct = await resolveLedgerEntity(entry.account_assigned, { preferCustomer: true });
       if (assignedAcct.name === assignedAcct.uuid) {
         return res.status(400).json({ success: false, message: missingMessage([entry.account_assigned]) });
@@ -548,6 +569,7 @@ router.post('/:uuid/confirm', async (req, res) => {
     draft.accepted_difference = check.difference || null;
     draft.markModified('entries');
     await draft.save();
+    if (used.some((no) => chosen[no])) await keepBanks(chosen).catch((err) => logger.warn({ err }, 'The banks of the day book were not remembered'));
     return res.json({ success: true, message: `${created} transaction(s) created/updated; ${linked} existing ledger transaction(s) linked without duplicate posting`, result: draft });
   } catch (err) {
     logger.error({ err }, 'POST /diary/:uuid/confirm');

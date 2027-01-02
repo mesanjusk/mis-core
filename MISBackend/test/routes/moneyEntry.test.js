@@ -17,7 +17,7 @@ const { readStatementText } = require('../../src/services/bankStatement/statemen
 const { payerOf } = require('../../src/services/bankStatement/accountMemory');
 const { matchParty } = require('../../src/utils/partyNames');
 const { diarySchema } = require('../../src/services/geminiOcrService');
-const { dayOfPage, amountOf, rowsFromCsv, checkRows } = require('../../src/services/diaryRows');
+const { dayOfPage, amountOf, bankNoOf, rowsFromCsv, checkRows } = require('../../src/services/diaryRows');
 
 const app = express();
 app.use(express.json());
@@ -183,6 +183,45 @@ describe('the day book', () => {
     expect((await confirm({ bank_account_uuid: 'x' })).status).toBe(400);
     await confirm({ bank_account_uuid: second }).expect(200);
     expect((await Transaction.findOne().lean()).Journal_entry.some((l) => l.Account_id === second)).toBe(true);
+  });
+});
+
+describe('a page with two banks', () => {
+  const entries = [row({ party: 'Asha Patil', amount: '600', bank_no: 1, book: 'bank', mode: 'bank' }), row({ party: 'Asha Patil', amount: '600', bank_no: 2, book: 'bank', mode: 'bank' })];
+
+  test('each part of the page is read as its own bank', async () => {
+    const line = (party, part, book = 'bank') => ({ party, amount: '600', direction: 'in', book, part, mode: book });
+    mockRead.mockResolvedValue({ value: diarySchema.parse({ date: '2026-12-30', opening_balance: '100', closing_balance: '700', entries: [line('HMV', '1', 'cash'), line('Pritam', '2'), line('Rahul', 3, 'cash')] }) });
+    const { body } = await request(app).post('/diary/upload-image').attach('file', Buffer.from('a'), { filename: '1.jpg', contentType: 'image/jpeg' });
+    expect(body.result.rows.map((r) => [r.party, r.book, r.bank_no, r.mode])).toEqual([['HMV', 'cash', undefined, 'cash'], ['Pritam', 'bank', 1, 'bank'], ['Rahul', 'bank', 2, 'bank']]);
+  });
+
+  test('each bank is posted to its own account, and both are remembered', async () => {
+    await party('Asha Patil');
+    const first = await party('Main Bank', 'Bank and Account');
+    let { result: draft } = (await save({ closing_balance: 100, rows: entries })).body;
+    const confirm = (body) => request(app).post(`/diary/${draft.diary_uuid}/confirm`).send(body);
+    expect((await confirm({ banks: { 1: first } })).body.code).toBe('ONE_BANK');
+    const second = await party('Second Bank', 'Bank and Account');
+    expect((await confirm({ banks: { 1: first } })).body.code).toBe('CHOOSE_BANK');
+    expect((await confirm({ bank_account_uuid: first })).body.code).toBe('CHOOSE_BANK'); // a page opened before this change
+    expect((await confirm({ banks: { 1: first, 2: first } })).body.code).toBe('SAME_BANK');
+    expect(await Transaction.countDocuments()).toBe(0);
+    await confirm({ banks: { 1: first, 2: second } }).expect(200);
+    const debits = (await Transaction.find().lean()).map((t) => t.Journal_entry.find((l) => l.Type === 'Debit').Account_id);
+    expect(debits.sort()).toEqual([first, second].sort());
+    expect((await request(app).get('/diary/banks')).body.result).toEqual({ 1: { uuid: first, name: 'Main Bank' }, 2: { uuid: second, name: 'Second Bank' } });
+  });
+
+  test('a line can be moved to the other bank, and the same page again adds nothing', async () => {
+    const { result } = (await save({ closing_balance: 100, rows: entries })).body;
+    expect((await save({ closing_balance: 100, rows: entries, existing: 'add' })).body).toMatchObject({ left_out: 2 });
+    const moved = await request(app).put(`/diary/${result.diary_uuid}/entry/${result.entries[0].entry_uuid}`).send({ bank_no: 2 });
+    expect(moved.body.result.entries.map((e) => e.bank_no)).toEqual([2, 2]);
+  });
+
+  test('pages saved before, with the part in the note, keep their bank', () => {
+    expect([{ notes: 'Part 2' }, { notes: 'Part 3' }, { notes: 'Part 3', bank_no: 1 }, {}].map(bankNoOf)).toEqual([1, 2, 1, 1]);
   });
 });
 

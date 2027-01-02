@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import { Alert, Box, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded';
+import BankParts from './accounts/BankParts';
 import EntryRow from './accounts/DayBookRow';
 import { readDayBook, saveDayBook } from '../services/attendanceService';
 import { amountOf, isEmpty, likelyRows, newRow, pageCheck, smallerPhoto } from '../utils/diaryRows';
@@ -31,8 +32,8 @@ export default function DayBookPhoto({ code, id, again, onSaved, onBusy }) {
     setPage(null);
     run('read', async () => {
       const { data } = await readDayBook(code, id, await smallerPhoto(file));
-      const { date, opening_balance, closing_balance, rows } = data.result;
-      setPage({ date: date || '', opening: opening_balance ?? '', closing: closing_balance ?? '', rows: rows.map((row) => newRow(row)) });
+      const { date, opening_balance, closing_balance, rows, banks } = data.result;
+      setPage({ banks, date: date || '', opening: opening_balance ?? '', closing: closing_balance ?? '', rows: rows.map((row) => newRow(row)) });
     }, 'The photo could not be read. Please take it again.');
   };
   const save = () => run('save', async () => {
@@ -58,6 +59,7 @@ export default function DayBookPhoto({ code, id, again, onSaved, onBusy }) {
       {page && (
         <>
           <Typography fontWeight={700}>Compare each line with the page</Typography>
+          <BankParts banks={page.banks} />
           <TextField label="Date of the page" type="date" size="small" value={page.date} onChange={set('date')} error={!page.date} InputLabelProps={{ shrink: true }} />
           <Stack direction="row" gap={1}>
             <TextField label="Opening cash" size="small" value={page.opening} onChange={set('opening')} inputProps={{ inputMode: 'decimal' }} InputLabelProps={{ shrink: true }} sx={{ flex: 1 }} />

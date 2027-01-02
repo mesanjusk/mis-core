@@ -44,9 +44,7 @@ import { ROUTES } from '../constants/routes';
 import DeliveryDateSidebar from '../Components/reports/DeliveryDateSidebar';
 import AddCustomer from './addCustomer';
 import { accountsAsParties } from '../services/ledgerService';
-import { pageCheck } from '../utils/diaryRows';
-
-const LAST_BANK = 'day-book-bank';
+import { bankNoOf, pageCheck } from '../utils/diaryRows';
 
 const money = (v) => `₹${Number(v || 0).toLocaleString('en-IN')}`;
 const fmtDate = (d) => d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
@@ -307,6 +305,11 @@ function EntryRow({ entry, diaryStatus, onUpdate, ledgerAccounts = [], onCustome
                 <SwapHorizRoundedIcon fontSize="small" />
               </IconButton>
             </Tooltip>
+          )}
+          {isDraft && entry.book === 'bank' && entry.entry_status !== 'rejected' && (
+            <Button size="small" sx={{ minWidth: 0, px: 0.75, fontSize: 11, whiteSpace: 'nowrap', textTransform: 'none' }} onClick={() => onUpdate(entry.entry_uuid, { bank_no: bankNoOf(entry) === 1 ? 2 : 1 })}>
+              To Bank {bankNoOf(entry) === 1 ? 2 : 1}
+            </Button>
           )}
           {isDraft && (
             <Tooltip title={entry.entry_status === 'rejected' ? 'Restore entry' : 'Reject entry'}>
@@ -755,7 +758,7 @@ export default function DayBook() {
   const [confirmDialog, setConfirmDialog] = useState(false);
   const [acceptDifference, setAcceptDifference] = useState(false);
   const [banks, setBanks]                 = useState([]);
-  const [bankUuid, setBankUuid]           = useState('');
+  const [chosenBanks, setChosenBanks]     = useState({}); // { 1: uuid, 2: uuid }
   const [error, setError]                 = useState('');
   const [successMsg, setSuccessMsg]       = useState('');
   const [ledgerAccounts, setLedgerAccounts] = useState([]);
@@ -870,12 +873,12 @@ export default function DayBook() {
   }, []);
 
   useEffect(() => {
-    axios.get('/api/bank-statement/ledger-accounts')
-      .then((res) => {
+    Promise.all([axios.get('/api/bank-statement/ledger-accounts'), axios.get('/api/diary/banks', { cache: false }).catch(() => null)])
+      .then(([res, last]) => {
         const list = Array.isArray(res.data?.result) ? res.data.result : [];
         setBanks(list);
-        const last = localStorage.getItem(LAST_BANK);
-        setBankUuid(list.length === 1 ? list[0].uuid : list.some((bank) => bank.uuid === last) ? last : '');
+        const known = (no) => list.find((bank) => bank.uuid === last?.data?.result?.[no]?.uuid)?.uuid || '';
+        setChosenBanks({ 1: known(1) || (list.length === 1 ? list[0].uuid : ''), 2: known(2) });
       })
       .catch(() => {});
   }, []);
@@ -982,9 +985,8 @@ export default function DayBook() {
       const res = await axios.post(`/api/diary/${diary.diary_uuid}/confirm`, {
         confirmed_by: loggedInUser,
         accept_difference: acceptDifference,
-        ...(bankEntries.length && bankUuid ? { bank_account_uuid: bankUuid } : {}),
+        banks: Object.fromEntries(bankParts.map(({ no }) => [no, chosenBanks[no]])),
       });
-      if (bankEntries.length && bankUuid) localStorage.setItem(LAST_BANK, bankUuid);
       setDiary(res.data?.result || diary);
       setSuccessMsg(res.data?.message || 'Confirmed successfully');
       loadList();
@@ -1064,13 +1066,12 @@ export default function DayBook() {
   const cashIn      = entries.filter((e) => e.book === 'cash' && e.direction === 'in');
   const cashOut     = entries.filter((e) => e.book === 'cash' && e.direction === 'out');
   const bankEntries = entries.filter((e) => e.book === 'bank');
-  const bankIn      = bankEntries.filter((e) => e.direction === 'in');
-  const bankOut     = bankEntries.filter((e) => e.direction === 'out');
+  const bankParts   = [1, 2].map((no) => ({
+    no, rows: bankEntries.filter((e) => bankNoOf(e) === no), name: banks.find((bank) => bank.uuid === chosenBanks[no])?.name || '',
+  })).filter((part) => part.rows.length);
 
   const totalIn     = cashIn.filter((e)  => e.entry_status !== 'rejected').reduce((s, e) => s + e.amount, 0);
   const totalOut    = cashOut.filter((e) => e.entry_status !== 'rejected').reduce((s, e) => s + e.amount, 0);
-  const bankInTotal = bankIn.filter((e)  => e.entry_status !== 'rejected').reduce((s, e) => s + e.amount, 0);
-  const bankOutTotal= bankOut.filter((e) => e.entry_status !== 'rejected').reduce((s, e) => s + e.amount, 0);
 
   const suggestedCount = entries.filter((e) => e.auto_suggested && e.account_assigned && e.entry_status !== 'rejected').length;
   const unassigned     = entries.filter((e) => e.entry_status !== 'rejected' && !e.account_assigned).length;
@@ -1079,7 +1080,11 @@ export default function DayBook() {
   // Drafts made before the balances were asked for have 0 in both.
   const balancesKnown  = diary && diary.opening_balance_known !== false && diary.closing_balance_known !== false && Boolean(diary.opening_balance || diary.closing_balance);
   const cash           = balancesKnown ? pageCheck({ rows: openEntries, opening: diary.opening_balance, closing: diary.closing_balance }) : null;
-  const needsBank      = openEntries.some((e) => e.book === 'bank') && banks.length > 1 && !bankUuid;
+  // Each bank used that day needs its own account.
+  const usedBanks      = bankParts.filter((part) => part.rows.some((e) => e.entry_status !== 'rejected')).map((part) => part.no);
+  const oneBankOnly    = usedBanks.includes(2) && banks.length < 2;
+  const sameBank       = usedBanks.length > 1 && Boolean(chosenBanks[1]) && chosenBanks[1] === chosenBanks[2];
+  const needsBank      = oneBankOnly || sameBank || (banks.length > 1 && usedBanks.some((no) => !chosenBanks[no]));
 
   const toDateKey = (value) => {
     if (!value) return '';
@@ -1365,53 +1370,36 @@ export default function DayBook() {
               </Box>
             </Stack>
 
-            {/* Bank entries split into IN/OUT */}
-            {bankEntries.length > 0 && (
-              <Paper variant="outlined" sx={{ p: 1.25, borderRadius: 2.5, borderColor: 'info.main', mb: 2 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-                  <Box>
-                    <Typography variant="subtitle2" fontWeight={700} color="info.dark">
-                      Bank Entries — UPI Sanju SK
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      Assign the customer or expense account. These post to the bank you choose when confirming.
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    {isDraft && (
-                      <Chip label="PENDING bank confirmation" size="small" color="warning" variant="outlined" />
-                    )}
-                    <Typography variant="caption" fontWeight={700} color="info.dark">
-                      IN: {money(bankInTotal)} | OUT: {money(bankOutTotal)}
-                    </Typography>
+            {/* Bank entries: a part for each bank, split into IN/OUT */}
+            {bankParts.map(({ no, rows, name }) => {
+              const side = (direction) => rows.filter((e) => e.direction === direction);
+              const total = (direction) => side(direction).filter((e) => e.entry_status !== 'rejected').reduce((sum, e) => sum + e.amount, 0);
+              const section = (direction, title, color) => (
+                <Box sx={{ flex: 1 }}>
+                  <EntrySection title={title} entries={side(direction)} color={color} diaryStatus={diary.status}
+                    onUpdate={handleUpdateEntry} ledgerAccounts={ledgerAccounts} onCustomerAdded={handleCustomerAdded} />
+                </Box>
+              );
+              return (
+                <Paper key={no} role="region" aria-label={`Bank ${no}`} variant="outlined" sx={{ p: 1.25, borderRadius: 2.5, borderColor: no === 1 ? 'info.main' : 'secondary.main', mb: 2 }}>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={700} color={no === 1 ? 'info.dark' : 'secondary.dark'}>
+                        Bank {no}{name ? `: ${name}` : ''}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {no === 1 ? 'Middle' : 'Bottom'} part of the page. Assign the customer or expense account.{isDraft && ' You choose the bank when confirming.'}
+                      </Typography>
+                    </Box>
+                    <Typography variant="caption" fontWeight={700} color="info.dark">IN: {money(total('in'))} | OUT: {money(total('out'))}</Typography>
                   </Stack>
-                </Stack>
-                <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2}>
-                  <Box sx={{ flex: 1 }}>
-                    <EntrySection
-                      title="Bank Receipts (IN)"
-                      entries={bankIn}
-                      color="info.dark"
-                      diaryStatus={diary.status}
-                      onUpdate={handleUpdateEntry}
-                      ledgerAccounts={ledgerAccounts}
-                      onCustomerAdded={handleCustomerAdded}
-                    />
-                  </Box>
-                  <Box sx={{ flex: 1 }}>
-                    <EntrySection
-                      title="Bank Receipts (OUT)"
-                      entries={bankOut}
-                      color="warning.dark"
-                      diaryStatus={diary.status}
-                      onUpdate={handleUpdateEntry}
-                      ledgerAccounts={ledgerAccounts}
-                      onCustomerAdded={handleCustomerAdded}
-                    />
-                  </Box>
-                </Stack>
-              </Paper>
-            )}
+                  <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2}>
+                    {section('in', 'Received in bank', 'info.dark')}
+                    {section('out', 'Paid from bank', 'warning.dark')}
+                  </Stack>
+                </Paper>
+              );
+            })}
 
             {/* Bank statement entries not in diary */}
             <BankStmtSection
@@ -1436,14 +1424,19 @@ export default function DayBook() {
             This will create <strong>{entries.filter((e) => e.account_assigned && e.entry_status !== 'rejected').length}</strong> transactions
             in the ledger{diary?.diary_date ? ` for ${fmtDate(diary.diary_date)}` : ''}.
           </Typography>
-          {openEntries.some((e) => e.book === 'bank') && banks.length > 1 && (
-            <FormControl size="small" fullWidth sx={{ mt: 2 }}>
-              <InputLabel id="day-book-bank">Bank of the bank entries</InputLabel>
-              <Select labelId="day-book-bank" label="Bank of the bank entries" value={bankUuid} onChange={(e) => setBankUuid(e.target.value)}>
-                {banks.map((bank) => <MenuItem key={bank.uuid} value={bank.uuid}>{bank.name}</MenuItem>)}
-              </Select>
-            </FormControl>
-          )}
+          {banks.length > 1 && usedBanks.map((no) => {
+            const label = `Account of Bank ${no} (${no === 1 ? 'middle' : 'bottom'} part)`;
+            return (
+              <FormControl key={no} size="small" fullWidth sx={{ mt: 2 }} error={sameBank}>
+                <InputLabel id={`day-book-bank-${no}`}>{label}</InputLabel>
+                <Select labelId={`day-book-bank-${no}`} label={label} value={chosenBanks[no] || ''} onChange={(e) => setChosenBanks((old) => ({ ...old, [no]: e.target.value }))}>
+                  {banks.map((bank) => <MenuItem key={bank.uuid} value={bank.uuid}>{bank.name}</MenuItem>)}
+                </Select>
+              </FormControl>
+            );
+          })}
+          {sameBank && <Alert severity="error" sx={{ mt: 1 }}>Bank 1 and Bank 2 are two different accounts. Choose another bank for one of them.</Alert>}
+          {oneBankOnly && <Alert severity="error" sx={{ mt: 2 }}>This day has entries of Bank 2, but there is only one bank account. First add the other bank as a ledger in the group of our bank accounts.</Alert>}
           {cash?.difference ? (
             <Alert severity="error" sx={{ mt: 2 }}>
               The cash does not agree by {money(Math.abs(cash.difference))}.
@@ -1574,11 +1567,12 @@ export default function DayBook() {
                 <InputLabel>Book</InputLabel>
                 <Select
                   label="Book"
-                  value={newEntry.book}
-                  onChange={(e) => setNewEntry((p) => ({ ...p, book: e.target.value }))}
+                  value={newEntry.book === 'bank' ? `bank${newEntry.bank_no || 1}` : 'cash'}
+                  onChange={(e) => setNewEntry((p) => ({ ...p, ...(e.target.value === 'cash' ? { book: 'cash' } : { book: 'bank', bank_no: e.target.value === 'bank2' ? 2 : 1 }) }))}
                 >
                   <MenuItem value="cash">Cash</MenuItem>
-                  <MenuItem value="bank">Bank</MenuItem>
+                  <MenuItem value="bank1">Bank 1 (middle part)</MenuItem>
+                  <MenuItem value="bank2">Bank 2 (bottom part)</MenuItem>
                 </Select>
               </FormControl>
             </Stack>
