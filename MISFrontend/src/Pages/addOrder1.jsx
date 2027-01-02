@@ -812,6 +812,46 @@ export default function AddOrder1({ closeModal }) {
     }
   };
 
+  /** The advance taken with the order. False when its amount is wrong. */
+  const saveAdvance = async (customer) => {
+    if (!isAdvanceChecked || !Amount || !group) return true;
+    const amt = Number(Amount || 0);
+
+    if (Number.isNaN(amt) || amt <= 0) {
+      toast.error('Enter a valid advance amount');
+      return false;
+    }
+
+    const payModeCustomer = sortedPaymentModeOptions.find((opt) => opt.Customer_uuid === group);
+    const journal = [
+      { Account_id: group, Type: 'Debit', Amount: amt },
+      { Account_id: customer.Customer_uuid, Type: 'Credit', Amount: amt },
+    ];
+
+    try {
+      const txnRes = await axios.post('/api/transaction/addTransaction', {
+        Description: Remark || 'Advance received',
+        Transaction_date:
+          isAdminUser && isDateChecked
+            ? saveDate || new Date().toISOString().split('T')[0]
+            : new Date().toISOString().split('T')[0],
+        Total_Credit: amt,
+        Total_Debit: amt,
+        Payment_mode: payModeCustomer?.Customer_uuid || 'Advance',
+        Journal_entry: journal,
+      }, { offlineSave: `Advance ₹${amt} from ${customer.Customer_name}` });
+
+      if (txnRes.data?.success) {
+        toast.success('Advance payment recorded');
+      } else {
+        toast.error('Transaction failed');
+      }
+    } catch (error) {
+      if (!error.savedOffline) toast.error('Transaction failed');
+    }
+    return true;
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -876,9 +916,20 @@ export default function AddOrder1({ closeModal }) {
         ...drivePayload,
       };
 
-      const orderRes = editOrderId
-        ? await axios.put(`/api/orders/updateOrder/${editOrderId}`, orderPayload)
-        : await axios.post('/api/orders/addOrder', orderPayload);
+      let orderRes;
+      try {
+        orderRes = editOrderId
+          ? await axios.put(`/api/orders/updateOrder/${editOrderId}`, orderPayload)
+          : await axios.post('/api/orders/addOrder', orderPayload, {
+            offlineSave: `${isEnquiryOnly ? 'Enquiry' : 'Order'} of ${customer.Customer_name || Customer_name}`,
+          });
+      } catch (error) {
+        if (!error.savedOffline) throw error;
+        // It has no number yet, so nothing can be sent to the customer or assigned.
+        if (!isEnquiryOnly) await saveAdvance(customer);
+        finishAndClose();
+        return;
+      }
 
       if (!orderRes.data?.success) {
         toast.error(editOrderId ? 'Failed to update order' : 'Failed to add order');
@@ -916,42 +967,7 @@ export default function AddOrder1({ closeModal }) {
         await sendWhatsApp(phoneNumber, customer);
       }
 
-      if (isAdvanceChecked && Amount && group) {
-        const amt = Number(Amount || 0);
-
-        if (Number.isNaN(amt) || amt <= 0) {
-          toast.error('Enter a valid advance amount');
-          return;
-        }
-
-        const payModeCustomer = sortedPaymentModeOptions.find((opt) => opt.Customer_uuid === group);
-        const journal = [
-          { Account_id: group, Type: 'Debit', Amount: amt },
-          { Account_id: customer.Customer_uuid, Type: 'Credit', Amount: amt },
-        ];
-
-        try {
-          const txnRes = await axios.post('/api/transaction/addTransaction', {
-            Description: Remark || 'Advance received',
-            Transaction_date:
-              isAdminUser && isDateChecked
-                ? saveDate || new Date().toISOString().split('T')[0]
-                : new Date().toISOString().split('T')[0],
-            Total_Credit: amt,
-            Total_Debit: amt,
-            Payment_mode: payModeCustomer?.Customer_uuid || 'Advance',
-            Journal_entry: journal,
-          });
-
-          if (txnRes.data?.success) {
-            toast.success('Advance payment recorded');
-          } else {
-            toast.error('Transaction failed');
-          }
-        } catch {
-          toast.error('Transaction failed');
-        }
-      }
+      if (await saveAdvance(customer) === false) return;
 
       completeAfterSave(savedId);
     } catch (error) {

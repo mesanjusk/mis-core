@@ -4,12 +4,13 @@ const router = express.Router();
 const logger = require("../../utils/logger");
 const { requirePermission } = require("../../middleware/requirePermission");
 const { validate } = require("../../middleware/validate");
+const { saveOnce } = require("../../middleware/saveOnce");
 const schemas = require("../../validation/writeSchemas");
 const { isPriceAdmin, LinePriceError } = require("../../services/linePriceCheck");
 const { createOrder } = require("../../services/orderCreateService");
 
 /* ----------------------- CREATE NEW ORDER ----------------------- */
-router.post("/addOrder", requirePermission("canCreateOrders"), validate({ body: schemas.order }), async (req, res) => {
+router.post("/addOrder", requirePermission("canCreateOrders"), validate({ body: schemas.order }), saveOnce, async (req, res) => {
   try {
     const { status, data } = await createOrder(req.body || {}, {
       admin: isPriceAdmin(req),

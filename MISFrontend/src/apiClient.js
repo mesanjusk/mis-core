@@ -3,6 +3,9 @@ import toast from "react-hot-toast";
 import { getStoredToken, clearStoredToken } from "./utils/authStorage";
 import { DATA_CHANGED } from "./utils/dataChanged";
 import { IS_LOCALHOST, SERVER_URL } from "./utils/serverAddress";
+import { forgetCopies, keepCopy, mayKeepCopy, readCopy } from "./offline/copies";
+import { addToOutbox } from "./offline/outbox";
+import { copyShown, offlineState, setOfflineState } from "./offline/status";
 
 let redirectingToLogin = false;
 
@@ -98,6 +101,55 @@ export const clearApiCache = () => {
   responseCache.clear();
 };
 
+const isChange = (config) => /^(put|patch|delete)$/i.test(config?.method || "");
+
+// What is on screen came from this device and can be days old. Saving a change
+// made from it would undo what others did since.
+const oldPage = (config) => {
+  const message = offlineState().online
+    ? "This page shows older data. Press Reload on top, then make the change."
+    : "Changing something that exists needs the internet. New entries can be made without it.";
+  const error = new Error(message);
+  error.config = config;
+  // Pages show the message of a response.
+  error.response = { status: 409, data: { success: false, message }, headers: {}, config };
+  error.notSent = true;
+  return error;
+};
+
+const isOurs = (config) => String(config?.url || "").startsWith("/");
+
+/** No answer at all: a saved copy for a page, or a new entry kept on this device. */
+async function withoutServer(error) {
+  const { config } = error;
+
+  if (mayKeepCopy(config)) {
+    // A moment without signal is not worth showing old data for.
+    if (navigator.onLine && offlineState().online && !config.__misRetried) {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      return client({ ...config, adapter: undefined, __misRetried: true });
+    }
+    setOfflineState({ online: false });
+    const copy = await readCopy(config);
+    if (!copy) throw error;
+    copyShown(copy.savedAt);
+    return { data: copy.data, status: 200, statusText: "OK", headers: {}, config, request: { __misOffline: true } };
+  }
+
+  setOfflineState({ online: false });
+  if (config.offlineSave) {
+    try {
+      await addToOutbox(config);
+    } catch {
+      throw error; // not kept, so the page must say that it failed
+    }
+    error.savedOffline = true;
+    error.message = "No internet. Saved on this device; it is sent by itself when the internet is back.";
+    toast(error.message, { icon: "📥", duration: 6000 });
+  }
+  throw error;
+}
+
 client.interceptors.request.use(
   (config) => {
     const token = getStoredToken();
@@ -107,6 +159,12 @@ client.interceptors.request.use(
         Authorization: `Bearer ${token}`,
       };
     }
+
+    // `offlineSave: 'Receipt ...'` marks a new entry that may wait on this device.
+    // The key makes the server save it once, also when it is sent again.
+    if (config.offlineSave) config.params = { saveKey: crypto.randomUUID(), ...config.params };
+
+    if (isChange(config) && offlineState().showingSince) return Promise.reject(oldPage(config));
 
     if (shouldCacheGet(config)) {
       const key = cacheKeyFor(config);
@@ -151,6 +209,10 @@ client.interceptors.response.use(
 
     const config = response?.config || {};
     const method = String(config.method || "get").toLowerCase();
+    if (isOurs(config) && !config.__misFromMemoryCache) {
+      setOfflineState({ online: true });
+      if (response.status === 200 && mayKeepCopy(config)) keepCopy(config, response.data);
+    }
 
     if (method === "get" && shouldCacheGet(config) && !config.__misFromMemoryCache) {
       putCachedResponse(config.__misCacheKey || cacheKeyFor(config), response);
@@ -174,6 +236,7 @@ client.interceptors.response.use(
       if (!redirectingToLogin) {
         redirectingToLogin = true;
         clearApiCache();
+        forgetCopies();
         clearStoredToken();
         // The scan page says itself what a signed-out phone must do.
         if (window.location.pathname === '/scan-attendance') window.location.reload();
@@ -193,6 +256,9 @@ client.interceptors.response.use(
         `Could not reach the API at ${SERVER_URL}. Start the local backend, or point VITE_API_LOCAL at the environment you mean to use.`
       );
     }
+
+    if (isNetworkFailure && !axios.isCancel(error) && isOurs(error.config)) return withoutServer(error);
+    if (error?.response && !error.notSent && isOurs(error.config)) setOfflineState({ online: true });
 
     return Promise.reject(error);
   }

@@ -1,6 +1,6 @@
 // The connected Drive account's email is filled in from Drive when it was never saved.
 const mockAbout = jest.fn();
-jest.mock('googleapis', () => ({
+jest.mock('../../src/utils/googleApis', () => ({
   google: {
     auth: {
       OAuth2: jest.fn().mockImplementation(() => ({

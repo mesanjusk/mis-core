@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { resolveReleaseInfo } from './src/utils/releaseMetadata.js'
 
@@ -45,6 +46,26 @@ export default defineConfig({
           fileName: 'version.json',
           source: JSON.stringify({ version: release.version, pr: release.pr, sha: release.sha }, null, 2),
         })
+      },
+    },
+    {
+      // The service worker with the list of files that MIS needs without internet.
+      name: 'emit-service-worker',
+      apply: 'build',
+      generateBundle: {
+        order: 'post',
+        handler(_options, bundle) {
+          const icons = ['/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/pwa-192x192.png', '/pwa-512x512.png']
+          const files = Object.keys(bundle).filter((name) => name.startsWith('assets/')).map((name) => `/${name}`).sort()
+          // Changes with any file, so a browser never keeps an old list.
+          const version = createHash('sha256').update(JSON.stringify([release.sha, files])).digest('hex').slice(0, 12)
+          const template = readFileSync(new URL('./sw.template.js', import.meta.url), 'utf-8')
+          this.emitFile({
+            type: 'asset',
+            fileName: 'sw.js',
+            source: template.replace('__VERSION__', version).replace('__FILES__', JSON.stringify([...icons, ...files])),
+          })
+        },
       },
     },
   ],

@@ -3,7 +3,7 @@
 const mockAbout = jest.fn();
 const mockGetToken = jest.fn();
 const mockGenerateAuthUrl = jest.fn(() => 'https://accounts.example/auth');
-jest.mock('googleapis', () => ({
+jest.mock('../../src/utils/googleApis', () => ({
   google: {
     auth: {
       OAuth2: jest.fn().mockImplementation(() => ({

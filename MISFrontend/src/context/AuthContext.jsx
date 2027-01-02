@@ -7,6 +7,7 @@ import {
   persistAuthState,
   pickFirst,
 } from "../utils/authStorage";
+import { forgetCopies } from "../offline/copies";
 
 const initialAuthState = () => ({
   userName: pickFirst([STORAGE_KEYS.userName]),
@@ -31,6 +32,7 @@ export function AuthProvider({ children }) {
   const clearAuth = useCallback(() => {
     setAuthState({ userName: "", userGroup: "", mobileNumber: "" });
     clearStoredSession();
+    forgetCopies();
   }, []);
 
   const normalizedRole = useMemo(() => normalizeRole(authState.userGroup), [authState.userGroup]);

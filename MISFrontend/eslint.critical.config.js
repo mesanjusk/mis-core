@@ -17,7 +17,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default [
   {
-    ignores: ['dist/**', 'build/**', 'coverage/**', 'public/sw.js'],
+    ignores: ['dist/**', 'build/**', 'coverage/**', 'sw.template.js'],
   },
   {
     files: ['**/*.{js,jsx}'],

@@ -133,7 +133,10 @@ export default function AddTransaction1({ onClose }) {
 
     try {
       setLoading(true);
-      const res = await addTransaction(formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      const res = await addTransaction(formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+        offlineSave: `Payment ₹${Amount} to ${creditCustomer.Customer_name}`,
+      });
       if (!res.data.success) return toast.error('Failed to save transaction');
 
       const phoneNumber = extractPhoneNumber(creditCustomer);
@@ -148,8 +151,9 @@ export default function AddTransaction1({ onClose }) {
       setShowInvoiceModal(true);
       toast.success('Payment saved.');
       if (isEmbeddedFlow) closeModal();
-    } catch {
-      toast.error('Submission error');
+    } catch (error) {
+      if (error.savedOffline) { setAmount(''); closeModal(); return; }
+      toast.error(error.response?.data?.message || 'Submission error');
     } finally {
       setLoading(false);
     }

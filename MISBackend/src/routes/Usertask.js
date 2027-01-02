@@ -1,4 +1,5 @@
 const { requireAuth } = require('../middleware/auth');
+const { saveOnce } = require('../middleware/saveOnce');
 const express = require("express");
 const router = express.Router();
 const Usertasks = require("../repositories/usertask");
@@ -13,7 +14,7 @@ const logger = require('../utils/logger');
 // Add new user task and optionally send WhatsApp message to user
 router.use(requireAuth);
 
-router.post("/addUsertask", async (req, res) => {
+router.post("/addUsertask", saveOnce, async (req, res) => {
   const { Usertask_name, User, Deadline, Remark } = req.body;
   const assignedBy = req.user?.userName || req.user?.User_name || 'Admin';
 

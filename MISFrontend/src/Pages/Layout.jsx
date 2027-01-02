@@ -27,6 +27,8 @@ import TopNavbar from '../Components/TopNavbar';
 import { NAVBAR_HEIGHT } from '../Components/navStyles';
 import FloatingButtons from '../Components/FloatingButtons';
 import CustomizeDialog from '../Components/CustomizeDialog';
+import OfflineBar, { OFFLINE_BAR_HEIGHT, barText } from '../offline/OfflineBar';
+import { offlineState, useOfflineState } from '../offline/status';
 import axios from '../apiClient';
 import { startGoogleDriveConnect } from '../utils/googleDriveConnect';
 import { ROUTES } from '../constants/routes';
@@ -67,6 +69,7 @@ export default function Layout() {
   const closeCustomize = useCallback(() => setCustomizeOpen(false), []);
 
   const homeTabs = useHomeTabsBar();
+  const offlineBar = Boolean(barText(useOfflineState()));
   const team = useTeamFollowup();
 
   const [mini, setMini] = useState(initialMini);
@@ -84,6 +87,8 @@ export default function Layout() {
   };
 
   const handleNewOrderClick = useCallback(async () => {
+    // The server makes the Drive file when the order is sent.
+    if (!offlineState().online) { navigate(ROUTES.ORDERS_NEW); return; }
     try {
       setDriveChecking(true);
       const response = await axios.get('/api/google-drive/status', { params: { check: 1 } });
@@ -100,6 +105,7 @@ export default function Layout() {
 
       navigate(ROUTES.ORDERS_NEW);
     } catch (error) {
+      if (!error.response) { navigate(ROUTES.ORDERS_NEW); return; }
       setDriveStatus({
         connected: false,
         reconnectRequired: true,
@@ -170,7 +176,7 @@ export default function Layout() {
           // Height of the phone's home tabs row; pages sized from the viewport subtract it.
           '--home-tabs-height': { xs: homeTabs.isHome ? `${HOME_TABS_HEIGHT}px` : '0px', md: homeTabs.isHome && !homeTabs.inSidebar ? `${HOME_TABS_HEIGHT}px` : '0px' },
           '--sidebar-width': { md: `${mini ? SIDEBAR_MINI_WIDTH : SIDEBAR_WIDTH}px` },
-          '--topbar-height': { md: `${NAVBAR_HEIGHT}px` },
+          '--topbar-height': { md: `${NAVBAR_HEIGHT + (offlineBar ? OFFLINE_BAR_HEIGHT : 0)}px` },
           height: '100dvh',
           bgcolor: 'background.default',
           display: 'flex',
@@ -197,6 +203,7 @@ export default function Layout() {
             overflow: 'hidden',
           }}
         >
+          <OfflineBar />
           <TopNavbar onOpenMenu={() => setMenuOpen(true)} searchOpen={searchOpen} onSearchChange={setSearchOpen} />
 
           {/* Scrollable main content */}

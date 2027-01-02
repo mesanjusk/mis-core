@@ -14,6 +14,7 @@ const { refreshOrderPaymentStatus }    = require('../services/businessWorkflowSe
 const { validateBalancedJournal }      = require('../services/accountingPostingService');
 const { resolve: resolveAccount, isUuid, applyBalanceMovement } = require('../services/accountRegistry');
 const { validate } = require('../middleware/validate');
+const { saveOnce } = require('../middleware/saveOnce');
 const schemas = require('../validation/writeSchemas');
 const { atomically } = require('../utils/atomically');
 const { v4: uuid, validate: isUuidFormat } = require('uuid');
@@ -224,7 +225,7 @@ const canEditInvoice = (req, transaction) => {
     || tierFor(req.user?.userGroup || req.user?.User_group) >= 4;
 };
 
-router.post('/addTransaction', requirePermission('canPostTransactions'), boundRequest, upload.single('image'), validate({ body: schemas.transaction }), async (req, res) => {
+router.post('/addTransaction', requirePermission('canPostTransactions'), boundRequest, upload.single('image'), validate({ body: schemas.transaction }), saveOnce, async (req, res) => {
   const requestId = String(req.body?.Bill_receipt_request_id || '').trim();
   const actor = actingUser(req);
   const orderUuid = String(req.body?.Order_uuid || '').trim();

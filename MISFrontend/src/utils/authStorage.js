@@ -78,20 +78,24 @@ export function setStoredToken(token) {
 
 // What this browser's login may open (MISBackend/src/utils/sessionToken.js). The
 // server enforces it; this only picks the right screen.
-function sessionScope() {
+function sessionField(field) {
   try {
     const body = getStoredToken().split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(body)).scope || "";
+    return JSON.parse(atob(body))[field] || "";
   } catch {
     return "";
   }
 }
 
+/** Who is signed in. What is kept on this device for offline use belongs to them. */
+export const sessionUserId = () => String(sessionField("id"));
+
+
 /** A person's phone: it may only mark attendance. */
-export const isAttendanceOnly = () => sessionScope() === "attendance";
+export const isAttendanceOnly = () => sessionField("scope") === "attendance";
 
 /** An office PC, signed in by its link. Nobody there could sign it in again. */
-export const isOfficePc = () => sessionScope() === "office_pc";
+export const isOfficePc = () => sessionField("scope") === "office_pc";
 
 export function clearStoredToken() {
   localStorage.removeItem(TOKEN_KEY);

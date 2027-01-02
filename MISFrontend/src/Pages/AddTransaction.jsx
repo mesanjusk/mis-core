@@ -163,6 +163,7 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
       setLoading(true);
       const res = await axios.post('/api/transaction/addTransaction', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
+        ...(editMode ? {} : { offlineSave: `Receipt ₹${Amount} from ${customer.Customer_name}` }),
       });
 
       if (!res.data.success) return toast.error('Failed to save transaction');
@@ -179,6 +180,7 @@ export default function AddTransaction({ editMode, existingData, onClose, onSucc
       onSuccess?.();
       closeModal();
     } catch (error) {
+      if (error.savedOffline) { setAmount(''); closeModal(); return; }
       toast.error(error.response?.data?.message || 'Submission error');
     } finally {
       setLoading(false);
