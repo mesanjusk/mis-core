@@ -184,7 +184,7 @@ router.put('/update/:id', async (req, res) => {
         !/^wedding cards?$/i.test(String(safeBody.Item_name).trim())) {
       return res.status(409).json({ success: false, message: 'Wedding Card parent name cannot change while designs exist' });
     }
-    const item = await Items.findByIdAndUpdate(id, payload, { new: true });
+    const item = await Items.findByIdAndUpdate(id, payload, { returnDocument: 'after' });
     if (!item) {
       return res.status(404).json({ success: false, message: 'Item not found' });
     }

@@ -85,7 +85,7 @@ async function syncStepAccounting(order, step, { createdBy = "system", txnDate =
           reference_id: String(step._id),
         },
       },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
     );
 
     step.posting = { isPosted: true, txnId: txn._id, postedAt: new Date() };

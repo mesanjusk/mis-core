@@ -151,7 +151,7 @@ const UsersSchema = new mongoose.Schema({
   },
 });
 
-UsersSchema.pre('validate', function (next) {
+UsersSchema.pre('validate', function () {
   if (!this.User_uuid) this.User_uuid = uuidv4();
   if (this.isNew || this.User_identity_key) {
     this.User_identity_key = String(this.User_uuid || '').trim();
@@ -163,7 +163,6 @@ UsersSchema.pre('validate', function (next) {
   if (!this.Ledger_account_uuid && UUID_RE.test(legacyAccountId)) {
     this.Ledger_account_uuid = legacyAccountId;
   }
-  next();
 });
 
 UsersSchema.index({ User_name: 1 });

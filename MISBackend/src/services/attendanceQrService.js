@@ -84,7 +84,7 @@ async function mark({ code, employeeUuid, type, checkWork, now = new Date() }) {
       $push: { User: { Type: type, Time: time, SourceCommand: 'qr', CreatedAt: now } },
       ...(type === 'Out' ? { $set: { Status: 'Completed', ...(work ? { Work: work } : {}) } } : {}),
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!saved) throw refuse(409, 'Your attendance was just marked. Please scan again to see it.');
   return view(saved);

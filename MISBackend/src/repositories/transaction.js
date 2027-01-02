@@ -52,17 +52,17 @@ const TransactionSchema = new mongoose.Schema(
 // Protect all new/edited accounting postings while leaving unrelated updates to
 // historical rows possible. Old malformed rows are reported by the audit script;
 // they are not rewritten or deleted automatically.
-TransactionSchema.pre('validate', function (next) {
+TransactionSchema.pre('validate', function () {
   const accountingChanged = this.isNew
     || this.isModified('Journal_entry')
     || this.isModified('Total_Debit')
     || this.isModified('Total_Credit');
 
-  if (!accountingChanged) return next();
+  if (!accountingChanged) return;
 
   const lines = Array.isArray(this.Journal_entry) ? this.Journal_entry : [];
   if (lines.length < 2) {
-    return next(new Error('Transaction requires at least one debit and one credit journal line'));
+    throw new Error('Transaction requires at least one debit and one credit journal line');
   }
 
   let debit = 0;
@@ -71,10 +71,10 @@ TransactionSchema.pre('validate', function (next) {
     const type = String(line?.Type || '').trim().toLowerCase();
     const amount = Number(line?.Amount);
     if (type !== 'debit' && type !== 'credit') {
-      return next(new Error(`Journal_entry[${index}].Type must be Debit or Credit`));
+      throw new Error(`Journal_entry[${index}].Type must be Debit or Credit`);
     }
     if (!Number.isFinite(amount) || amount <= 0) {
-      return next(new Error(`Journal_entry[${index}].Amount must be greater than zero`));
+      throw new Error(`Journal_entry[${index}].Amount must be greater than zero`);
     }
     if (type === 'debit') debit += amount;
     else credit += amount;
@@ -87,16 +87,14 @@ TransactionSchema.pre('validate', function (next) {
   const totalCredit = round2(this.Total_Credit);
 
   if (debit !== credit) {
-    return next(new Error(`Journal is not balanced: debit ${debit} != credit ${credit}`));
+    throw new Error(`Journal is not balanced: debit ${debit} != credit ${credit}`);
   }
   if (totalDebit !== totalCredit) {
-    return next(new Error(`Transaction totals are not balanced: debit ${totalDebit} != credit ${totalCredit}`));
+    throw new Error(`Transaction totals are not balanced: debit ${totalDebit} != credit ${totalCredit}`);
   }
   if (totalDebit !== debit || totalCredit !== credit) {
-    return next(new Error('Transaction totals must equal the journal debit/credit totals'));
+    throw new Error('Transaction totals must equal the journal debit/credit totals');
   }
-
-  next();
 });
 
 TransactionSchema.index({ Transaction_uuid: 1 }, { unique: true, sparse: true });

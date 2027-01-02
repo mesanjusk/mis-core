@@ -40,11 +40,10 @@ const LedgerGroupSchema = new mongoose.Schema(
   { timestamps: { createdAt: "created_at", updatedAt: "updated_at" }, collection: "ledger_groups" }
 );
 
-LedgerGroupSchema.pre("validate", function (next) {
+LedgerGroupSchema.pre("validate", function () {
   this.group_name = String(this.group_name || "").trim().replace(/\s+/g, " ");
   this.group_name_key = nameKey(this.group_name);
-  if (this.parent_group_uuid && this.parent_group_uuid === this.group_uuid) return next(new Error("A group cannot be under itself."));
-  return next();
+  if (this.parent_group_uuid && this.parent_group_uuid === this.group_uuid) throw new Error("A group cannot be under itself.");
 });
 
 LedgerGroupSchema.index({ group_uuid: 1 }, { unique: true });

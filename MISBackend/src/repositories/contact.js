@@ -53,7 +53,7 @@ const contactSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-contactSchema.pre('save', function normalizeContact(next) {
+contactSchema.pre('save', function normalizeContact() {
   this.phone = String(this.phone || '').replace(/\D/g, '');
 
   this.tags = [
@@ -72,7 +72,6 @@ contactSchema.pre('save', function normalizeContact(next) {
     this.customFields = {};
   }
 
-  next();
 });
 
 // Keep only non-duplicate indexes here

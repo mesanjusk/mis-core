@@ -740,7 +740,7 @@ router.put('/masters/:vendorUuid', async (req, res) => {
           ...(req.body.in_house === undefined ? {} : { In_house: Boolean(req.body.in_house) }),
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) return res.status(404).json({ success: false, message: 'Vendor not found' });
     res.json({ success: true, result: updated });
@@ -877,7 +877,7 @@ router.post('/ledger', async (req, res) => {
       ? await VendorLedger.findOneAndUpdate(
           { vendor_uuid: vendor.Vendor_uuid, reference_type: referenceType, reference_id: referenceId },
           { $set: ledgerDoc },
-          { new: true, upsert: true, setDefaultsOnInsert: true }
+          { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
         )
       : await VendorLedger.create(ledgerDoc);
 
@@ -916,7 +916,7 @@ router.put('/production-jobs/:jobUuid/status', async (req, res) => {
     const updated = await ProductionJob.findOneAndUpdate(
       { job_uuid: req.params.jobUuid },
       { $set: { status } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     if (!updated) return res.status(404).json({ success: false, message: 'Job not found' });
     res.json({ success: true, result: updated });

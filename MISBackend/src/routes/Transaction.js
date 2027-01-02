@@ -495,7 +495,7 @@ router.patch('/:uuid/description', requirePermission('canEditTransactions'), asy
     const updated = await Transaction.findOneAndUpdate(
       { Transaction_uuid: key },
       { $set: { Description: description.trim() } },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!updated) return res.status(404).json({ success: false, message: 'Transaction not found' });
     await recordAudit(req, { action: 'edit', transaction: updated, before, after: updated });
@@ -618,7 +618,7 @@ router.put('/:uuid', requirePermission('canEditTransactions'), boundRequest, upl
       updated = previous && await Transaction.findOneAndUpdate(
         { Transaction_uuid: transactionUuid },
         updateData,
-        { new: true }
+        { returnDocument: 'after' }
       );
       if (!updated) return;
 

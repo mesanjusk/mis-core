@@ -56,7 +56,7 @@ async function nextCounterValue(id, seed = 0) {
   if (!current?.seq) {
     await Counter.updateOne({ _id: id }, { $max: { seq: seed } }, { upsert: true });
   }
-  const updated = await Counter.findByIdAndUpdate(id, { $inc: { seq: 1 } }, { new: true, upsert: true }).lean();
+  const updated = await Counter.findByIdAndUpdate(id, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true }).lean();
   return Number(updated?.seq || 1);
 }
 
@@ -186,7 +186,7 @@ async function appendOrderStatus({ order, taskName = 'Design', assignedTo = 'Non
       { $ifNull: ['$Status', []] },
       [{ ...baseEntry, Status_number: { $add: [{ $size: { $ifNull: ['$Status', []] } }, 1] } }],
     ] } } }],
-    { runValidators: false }
+    { runValidators: false, updatePipeline: true }
   );
 }
 

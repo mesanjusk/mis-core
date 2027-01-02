@@ -38,9 +38,8 @@ const gmailAccountSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-gmailAccountSchema.pre('validate', function (next) {
+gmailAccountSchema.pre('validate', function () {
   if (!this.accountId) this.accountId = uuidv4();
-  next();
 });
 
 module.exports = mongoose.model('GmailAccount', gmailAccountSchema);

@@ -44,7 +44,7 @@ const messageSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-messageSchema.pre('save', function syncLegacyFields(next) {
+messageSchema.pre('save', function syncLegacyFields() {
   if (typeof this.fromMe === 'undefined') {
     this.fromMe = this.direction === 'outgoing';
   }
@@ -85,7 +85,6 @@ messageSchema.pre('save', function syncLegacyFields(next) {
     this.time = this.timestamp;
   }
 
-  next();
 });
 
 messageSchema.index({ from: 1 });

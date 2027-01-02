@@ -63,7 +63,7 @@ async function reserveNumber(files = []) {
   await Counter.updateOne({ _id: 'order_number' }, { $max: { seq: Number(last?.Order_Number || 0) } }, { upsert: true });
   const occupied = occupiedNumbers(files);
   for (let i = 0; i <= occupied.size; i++) {
-    const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { new: true }).lean();
+    const counter = await Counter.findByIdAndUpdate('order_number', { $inc: { seq: 1 } }, { returnDocument: 'after' }).lean();
     const number = Number(counter.seq);
     if (!occupied.has(number)) return number;
   }
@@ -75,7 +75,7 @@ async function audit(route, actor = null, outcome = 'success') {
 async function placeholderCustomer() {
   const existing = await Customers.findOne({ Customer_uuid: TEMP }).lean();
   if (existing) return existing;
-  return Customers.findOneAndUpdate({ Customer_uuid: TEMP }, { $setOnInsert: { Customer_uuid: TEMP, Customer_name: 'Temp – Design File', Customer_group: 'Temp', Mobile_number: '0000000000', Status: 'Active' } }, { upsert: true, new: true }).lean();
+  return Customers.findOneAndUpdate({ Customer_uuid: TEMP }, { $setOnInsert: { Customer_uuid: TEMP, Customer_name: 'Temp – Design File', Customer_group: 'Temp', Mobile_number: '0000000000', Status: 'Active' } }, { upsert: true, returnDocument: 'after' }).lean();
 }
 const DESIGN_STAGES = { 1: ['new_design', 'New Design'], 2: ['old_design', 'Old Design'], 3: ['hold', 'Hold'], 4: ['ready_to_print', 'Ready2Print'], 7: ['approval', 'Approval'] };
 const RECOVERY_GRACE_MS = 90000;
@@ -328,7 +328,7 @@ async function tick() {
   let locked = false;
   try {
     await state();
-    const claimed = await AppSetting.findOneAndUpdate({ key: KEY, 'value.enabled': true, $or: [{ 'value.leaseUntil': null }, { 'value.leaseUntil': { $lt: new Date() } }] }, { $set: { 'value.lease': lease, 'value.leaseUntil': new Date(Date.now() + 10 * 60000) } }, { new: true }).lean();
+    const claimed = await AppSetting.findOneAndUpdate({ key: KEY, 'value.enabled': true, $or: [{ 'value.leaseUntil': null }, { 'value.leaseUntil': { $lt: new Date() } }] }, { $set: { 'value.lease': lease, 'value.leaseUntil': new Date(Date.now() + 10 * 60000) } }, { returnDocument: 'after' }).lean();
     const slot = claimed?.value;
     if (!slot) return;
     locked = true;
@@ -460,7 +460,7 @@ async function tick() {
 }
 async function applyPendingRename(orderId, drive, actor) {
   const token = randomUUID();
-  const order = await Orders.findOneAndUpdate({ _id: orderId, isTemporary: true, autoDesignPendingCustomer: { $type: 'string', $ne: '' }, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { autoDesignRenameToken: token, autoDesignRenameLease: new Date(Date.now() + 120000) } }, { new: true });
+  const order = await Orders.findOneAndUpdate({ _id: orderId, isTemporary: true, autoDesignPendingCustomer: { $type: 'string', $ne: '' }, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { autoDesignRenameToken: token, autoDesignRenameLease: new Date(Date.now() + 120000) } }, { returnDocument: 'after' });
   if (!order) return null;
   try {
     const fileId = order.driveFile.fileId;
@@ -485,7 +485,7 @@ async function applyPendingRename(orderId, drive, actor) {
 async function mapCustomer(fileId, customerUuid, actor) {
   const customer = await Customers.findOne({ Customer_uuid: customerUuid }).lean();
   if (!customer || customerUuid === TEMP) throw Object.assign(Error('Select an existing actual customer.'), { statusCode: 400 });
-  const order = await Orders.findOneAndUpdate({ autoDesignIntake: true, isTemporary: true, 'driveFile.fileId': fileId, stage: { $in: ['new_design','old_design','approval','hold','customer','ready_to_print'] }, $and: [{ $or: [{ autoDesignPendingCustomer: null }, { autoDesignPendingCustomer: customerUuid }] }, { $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }] }, { $set: { autoDesignPendingCustomer: customerUuid } }, { new: true });
+  const order = await Orders.findOneAndUpdate({ autoDesignIntake: true, isTemporary: true, 'driveFile.fileId': fileId, stage: { $in: ['new_design','old_design','approval','hold','customer','ready_to_print'] }, $and: [{ $or: [{ autoDesignPendingCustomer: null }, { autoDesignPendingCustomer: customerUuid }] }, { $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }] }, { $set: { autoDesignPendingCustomer: customerUuid } }, { returnDocument: 'after' });
   if (!order) throw Object.assign(Error('Design order unavailable or another customer rename is pending.'), { statusCode: 409 });
   const drive = await getAuthorizedDriveClient();
   const result = await applyPendingRename(order._id, drive, actor);

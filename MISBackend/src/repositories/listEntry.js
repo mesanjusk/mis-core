@@ -16,9 +16,8 @@ const ListEntrySchema = new mongoose.Schema(
   { timestamps: true, collection: "list_entries" }
 );
 
-ListEntrySchema.pre("validate", function (next) {
+ListEntrySchema.pre("validate", function () {
   this.nameKey = String(this.name || "").trim().toLowerCase();
-  next();
 });
 ListEntrySchema.index({ list: 1, nameKey: 1 }, { unique: true });
 

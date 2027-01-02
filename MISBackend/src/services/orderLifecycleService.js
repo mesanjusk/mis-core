@@ -225,7 +225,7 @@ const updateOrderStage = async ({ orderId, stage, statusEntry = null, user = '',
     ] };
   }
 
-  await Orders.findOneAndUpdate({ _id: order._id }, [{ $set: setPayload }], { runValidators: false });
+  await Orders.findOneAndUpdate({ _id: order._id }, [{ $set: setPayload }], { runValidators: false, updatePipeline: true });
 
   const updatedOrder = await Orders.findById(order._id);
   const mergedOrder = { ...order, ...(updatedOrder.toObject?.() || {}) };

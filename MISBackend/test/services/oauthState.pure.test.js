@@ -79,7 +79,7 @@ describe('consumeState', () => {
         OAuth_states: { $elemMatch: { nonce: 'n', purpose: 'google_drive' } },
       },
       { $pull: { OAuth_states: { nonce: 'n', purpose: 'google_drive' } } },
-      { new: false, projection: { OAuth_states: 1 } }
+      { returnDocument: 'before', projection: { OAuth_states: 1 } }
     );
   });
 

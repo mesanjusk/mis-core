@@ -187,7 +187,7 @@ router.patch('/:id', requireAdminOrOwner, async (req, res) => {
     const updated = await PaymentFollowup.findOneAndUpdate({ _id: req.params.id, archived_at: null }, {
       $set: update,
       $push: { history: { $each: [historyEvent(req, 'updated', 'Updated follow-up details')], $slice: -60 } },
-    }, { new: true, runValidators: true }).lean();
+    }, { returnDocument: 'after', runValidators: true }).lean();
     if (!updated) return res.status(404).json({ success: false, message: 'Follow-up not found' });
     return res.json({ success: true, result: updated });
   } catch (error) {
@@ -209,7 +209,7 @@ router.patch('/:id/status', async (req, res) => {
       },
       $push: { history: { $each: [historyEvent(req, status === 'done' ? 'completed' : 'reopened',
         norm(req.body.note))], $slice: -60 } },
-    }, { new: true, runValidators: true }).lean();
+    }, { returnDocument: 'after', runValidators: true }).lean();
     if (!updated) return res.status(404).json({ success: false, message: 'Follow-up not found' });
     return res.json({ success: true, result: updated });
   } catch (error) {
@@ -223,7 +223,7 @@ router.post('/:id/call', async (req, res) => {
   try {
     const updated = await PaymentFollowup.findOneAndUpdate({ _id: req.params.id, archived_at: null }, {
       $push: { history: { $each: [historyEvent(req, 'call_logged', req.body?.note)], $slice: -60 } },
-    }, { new: true }).lean();
+    }, { returnDocument: 'after' }).lean();
     if (!updated) return res.status(404).json({ success: false, message: 'Follow-up not found' });
     return res.json({ success: true, result: updated });
   } catch (error) {
@@ -238,7 +238,7 @@ router.delete('/:id', requireAdminOrOwner, async (req, res) => {
     const updated = await PaymentFollowup.findOneAndUpdate({ _id: req.params.id, archived_at: null }, {
       $set: { archived_at: new Date() },
       $push: { history: { $each: [historyEvent(req, 'archived')], $slice: -60 } },
-    }, { new: true }).lean();
+    }, { returnDocument: 'after' }).lean();
     return res.json({ success: true, result: Boolean(updated) });
   } catch (error) {
     logger.error({ err: error.message }, 'Archive payment follow-up failed');
@@ -270,7 +270,7 @@ async function dispatchReminder(id, actor) {
       { $or: [{ last_reminder: null }, { last_reminder: { $lte: cutoff } }] },
       { $or: [{ Last_Reminder: null }, { Last_Reminder: { $lte: cutoff } }] },
     ],
-  }, { $set: { reminder_lock_until: new Date(now.getTime() + REMINDER_COOLDOWN_MS) } }, { new: true });
+  }, { $set: { reminder_lock_until: new Date(now.getTime() + REMINDER_COOLDOWN_MS) } }, { returnDocument: 'after' });
   if (!claim) return { status: 429, message: 'Reminder already sent or currently being processed' };
 
   const dateKey = indiaDay(row.followup_date);

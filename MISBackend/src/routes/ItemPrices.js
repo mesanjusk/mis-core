@@ -138,7 +138,7 @@ router.put("/for-item/:itemUuid", requireAdmin, async (req, res) => {
     const saved = await ItemPriceTable.findOneAndUpdate(
       { _id: existing._id, revision: existing.revision },
       { $set: { ...table, itemName: item.Item_name, updatedBy: userName(req) }, $inc: { revision: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (!saved) return fail(res, 409, "Someone else changed these prices. Reload to see their changes.");
     return res.json({ success: true, result: publicTable(saved, { withCost: true }) });

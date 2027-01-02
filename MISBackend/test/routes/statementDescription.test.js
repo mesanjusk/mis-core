@@ -71,7 +71,7 @@ describe('statement item lookup / description-only transaction edit', () => {
     expect(Transaction.findOneAndUpdate).toHaveBeenCalledWith(
       { Transaction_uuid: 'txn-123' },
       { $set: { Description: '100 Wedding Cards' } },
-      { new: true, runValidators: true },
+      { returnDocument: 'after', runValidators: true },
     );
     expect(TransactionAudit.create).toHaveBeenCalledWith(expect.objectContaining({
       action: 'edit',

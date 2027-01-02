@@ -20,12 +20,12 @@ async function findInHouseVendor() {
 async function ensureInHouseVendor() {
   const found = await findInHouseVendor();
   if (found?.In_house) return found;
-  if (found) return VendorMaster.findOneAndUpdate({ _id: found._id }, { $set: { In_house: true } }, { new: true }).lean();
+  if (found) return VendorMaster.findOneAndUpdate({ _id: found._id }, { $set: { In_house: true } }, { returnDocument: 'after' }).lean();
   try {
     return await VendorMaster.findOneAndUpdate(
       { Vendor_uuid: IN_HOUSE_UUID },
       { $set: { Active: true, In_house: true }, $setOnInsert: { Vendor_name: IN_HOUSE_NAME, Vendor_type: "jobwork", Jobwork_capable: true, Notes: "Work done in our own shop, including design" } },
-      { new: true, upsert: true, setDefaultsOnInsert: true }
+      { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
     ).lean();
   } catch (err) {
     if (err?.code !== 11000) throw err;

@@ -18,7 +18,7 @@ appSettingSchema.statics.upsertSetting = async function ({ key, value, descripti
   const updated = await this.findOneAndUpdate(
     { key },
     { $set: { value, description } },
-    { new: true, upsert: true, setDefaultsOnInsert: true }
+    { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }
   );
   return updated;
 };

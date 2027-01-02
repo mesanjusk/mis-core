@@ -66,7 +66,7 @@ router.put(
     const group = await Usergroup.findOneAndUpdate(
       filter,
       { $set: { modulePermissions } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!group) {

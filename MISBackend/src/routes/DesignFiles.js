@@ -1203,7 +1203,7 @@ router.post('/confirm-final', canManageDesignFiles, async (req, res) => {
     }
     if (intakeOrder) {
       // Promote the same order atomically; a concurrent confirmation must not duplicate it.
-      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, Customer_uuid: intakeOrder.Customer_uuid, autoDesignPendingCustomer: null, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { new: true, runValidators: true });
+      const updated = await Orders.findOneAndUpdate({ _id: intakeOrder._id, isTemporary: true, Customer_uuid: intakeOrder.Customer_uuid, autoDesignPendingCustomer: null, $or: [{ autoDesignRenameLease: null }, { autoDesignRenameLease: { $lt: new Date() } }] }, { $set: { ...orderDoc, isTemporary: false, autoDesignName: customer.Customer_name } }, { returnDocument: 'after', runValidators: true });
       if (!updated) return res.status(409).json({ success: false, message: 'Order already confirmed; refresh.' });
     } else {
       const order = new Orders(orderDoc);

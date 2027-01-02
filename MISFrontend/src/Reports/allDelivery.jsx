@@ -7,7 +7,7 @@ import { fetchCustomers } from "../services/customerService";
 import axios from "../apiClient.js";
 import ExportGuard from "../Components/ExportGuard";
 import jsPDF from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 
 import UpdateDelivery from "../Pages/updateDelivery";
@@ -568,7 +568,7 @@ export default function AllDelivery() {
       14,
       27
     );
-    doc.autoTable({
+    autoTable(doc, {
       head: [["#", "Customer", "Remark", "Vendor", "Cost", "Amount", "Net", "Date"]],
       body: dateOrders.map((o) => {
         const v = vendorLinksFor(o);
@@ -591,7 +591,7 @@ export default function AllDelivery() {
       doc.addPage();
       doc.setFontSize(14);
       doc.text("Purchase Orders", 14, 15);
-      doc.autoTable({
+      autoTable(doc, {
         head: [["PO #", "Vendor", "Order", "Items", "Total", "Date"]],
         body: filteredPOs.map((po) => {
           const linked = po.Order_uuid ? dateOrders.find((o) => o.Order_uuid === po.Order_uuid) : null;
@@ -681,7 +681,7 @@ export default function AllDelivery() {
     doc.text("₹99 Bills Report", 14, 15);
     doc.setFontSize(10);
     doc.text(`Date: ${selectedDate ? fmtDate(selectedDate) : "All Dates"} · ${orders99.length} bills`, 14, 22);
-    doc.autoTable({
+    autoTable(doc, {
       head: [["#", "Customer", "Remark", "Amount", "Date"]],
       body: orders99.map((o) => [
         o.Order_Number || "",

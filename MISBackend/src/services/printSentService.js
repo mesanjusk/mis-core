@@ -125,7 +125,7 @@ async function syncPrintSentAccount(accountId) {
   const account = await GmailAccount.findOneAndUpdate({
     _id: accountId, ...SYNCABLE_ACCOUNTS,
     $or: [{ printSentLease: null }, { printSentLease: { $lt: now } }],
-  }, { $set: { printSentLease: lease } }, { new: true }).select('+printSentToken').lean();
+  }, { $set: { printSentLease: lease } }, { returnDocument: 'after' }).select('+printSentToken').lean();
   if (!account) return false;
   const activeLease = { _id: account._id, printSentLease: lease };
   let importingHistory = false;

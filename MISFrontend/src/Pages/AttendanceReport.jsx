@@ -22,7 +22,7 @@ import PictureAsPdfRoundedIcon from "@mui/icons-material/PictureAsPdfRounded";
 import { useNavigate } from "react-router-dom";
 import * as XLSX from "xlsx";
 import { jsPDF } from "jspdf";
-import "jspdf-autotable";
+import autoTable from "jspdf-autotable";
 import ExportGuard from "../Components/ExportGuard";
 import {
   fetchUserNames,
@@ -217,7 +217,7 @@ export default function AttendanceReport() {
       18
     );
 
-    doc.autoTable({
+    autoTable(doc, {
       head: [["Member", "Group", "Working Days", "Present", "Absent", "Attendance %"]],
       body: summaryRows.map((row) => [
         row.name,
@@ -234,7 +234,7 @@ export default function AttendanceReport() {
     const nextY = (doc.lastAutoTable?.finalY || 24) + 8;
     doc.setFontSize(11);
     doc.text("Daily Attendance Detail", 14, nextY);
-    doc.autoTable({
+    autoTable(doc, {
       head: [["Date", "Member", "In", "Break", "Start", "Out", "Hours", "Source"]],
       body: detailRows.map((row) => [
         fmtDate(row.DateISO),

@@ -144,7 +144,7 @@ router.patch('/:phone', async (req, res) => {
       return res.status(400).json({ success: false, error: 'No valid fields to update' });
     }
 
-    const contact = await Contact.findOneAndUpdate({ phone }, update, { new: true }).lean();
+    const contact = await Contact.findOneAndUpdate({ phone }, update, { returnDocument: 'after' }).lean();
     if (!contact) {
       return res.status(404).json({ success: false, error: 'Contact not found' });
     }

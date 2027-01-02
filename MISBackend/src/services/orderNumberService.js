@@ -11,7 +11,7 @@ async function nextOf(counterId, field) {
     const last = await Orders.findOne({ [field]: { $gt: 0 } }, { [field]: 1 }).sort({ [field]: -1 }).lean();
     await Counter.updateOne({ _id: counterId }, { $max: { seq: Number(last?.[field] || 0) } }, { upsert: true });
   }
-  const counter = await Counter.findByIdAndUpdate(counterId, { $inc: { seq: 1 } }, { new: true, upsert: true, setDefaultsOnInsert: true }).lean();
+  const counter = await Counter.findByIdAndUpdate(counterId, { $inc: { seq: 1 } }, { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true }).lean();
   return Number(counter?.seq || 1);
 }
 

@@ -86,7 +86,7 @@ async function consumeUserState(stateToken, purpose) {
       $pull: { OAuth_states: { nonce, purpose } },
     },
     {
-      new: false,
+      returnDocument: 'before',
       projection: { OAuth_states: 1 },
     }
   ).lean();
