@@ -9,7 +9,7 @@ const diarySchema = z.object({
   opening_balance: text,
   closing_balance: text,
   entries: z.array(z.object({
-    time: text, party: text, amount: text, direction: text, book: text, mode: text, notes: text,
+    time: text, party: text, amount: text, direction: text, book: text, part: text, mode: text, notes: text,
     checked: z.boolean().nullish().transform(Boolean),
     unsure: z.boolean().nullish().transform(Boolean),
   })),
@@ -18,7 +18,7 @@ const diarySchema = z.object({
 const diaryPrompt = (pages, today) => `You are a careful bookkeeping assistant. Read the day book of an Indian office from the attached ${pages > 1 ? `${pages} pictures. They are pages of the SAME day, in order` : 'picture'}.
 
 Return ONLY one JSON object:
-{"date":"YYYY-MM-DD","opening_balance":"","closing_balance":"","entries":[{"time":"","party":"","amount":"","direction":"","book":"","mode":"","notes":"","checked":false,"unsure":false}]}
+{"date":"YYYY-MM-DD","opening_balance":"","closing_balance":"","entries":[{"time":"","party":"","amount":"","direction":"","book":"","part":"1","mode":"","notes":"","checked":false,"unsure":false}]}
 
 Rules:
 - date: the date written on the page. Dates are written day first (1/2/27 is 1 February 2027). Today is ${today}. If the year is not written, use the year that makes the date today or the nearest day before today. Empty text if no date is written.
@@ -28,7 +28,8 @@ Rules:
 - amount: the digits exactly as written, without the currency sign. Read each digit; do not change an amount to make the totals agree.
 - direction: "in" for money received, "out" for money paid. Use the column, heading or sign on the page. On a page with two columns and no heading, the left column (with the opening balance) is received and the right column (with the closing balance) is paid.
 - book: "bank" for cheque, UPI, GPay, PhonePe, NEFT or a bank transfer, otherwise "cash".
-- Parts of a page: lines drawn across the whole page can divide it. The part with the opening and closing balance is the cash. Entries in the parts below it are not cash: unless a heading says otherwise, give them book "bank", mode "bank", and notes "Part 2" for the second part, "Part 3" for the third. The thin printed lines and hours of the diary do not divide it, and the hours are not entries.
+- Parts of a page: lines drawn across the whole page can divide it. The part with the opening and closing balance is the cash. Below it is one part for each of two bank accounts.
+- part: "1" for an entry in the cash part, "2" for the part below it (the first bank), "3" for the lowest part (the second bank). A part can be empty: then the lowest part is still "3". Entries in parts 2 and 3 have book "bank" and mode "bank". The thin printed lines and hours of the diary do not divide the page, and the hours are not entries.
 - mode: cash, cheque, upi, neft or bank.
 - notes: anything else written on the line (cheque number, remark).
 - checked: true only when the line has a tick mark.

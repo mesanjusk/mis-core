@@ -8,6 +8,8 @@ const diaryEntrySchema = new mongoose.Schema({
   amount:           { type: Number, required: true },
   direction:        { type: String, enum: ['in', 'out'], required: true },
   book:             { type: String, enum: ['cash', 'bank'], required: true },
+  // Which of the two banks a bank entry is of: 1 is the middle part of the page, 2 the bottom part.
+  bank_no:          { type: Number, enum: [1, 2] },
   mode:             { type: String, default: 'cash' },
   checked:          { type: Boolean, default: false },
   notes:            { type: String, default: '' },

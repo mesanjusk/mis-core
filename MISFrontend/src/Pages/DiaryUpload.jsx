@@ -8,6 +8,7 @@ import ImageRoundedIcon from '@mui/icons-material/ImageRounded';
 import EditNoteRoundedIcon from '@mui/icons-material/EditNoteRounded';
 import UploadFileRoundedIcon from '@mui/icons-material/UploadFileRounded';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
+import BankParts from '../Components/accounts/BankParts';
 import EntryRow from '../Components/accounts/DayBookRow';
 import axios from '../apiClient';
 import { ROUTES } from '../constants/routes';
@@ -50,7 +51,7 @@ export default function DiaryUpload() {
   const openPage = (read) => {
     setError('');
     setPage({
-      date: read.date || '', opening: read.opening_balance ?? '', closing: read.closing_balance ?? '',
+      banks: read.banks, date: read.date || '', opening: read.opening_balance ?? '', closing: read.closing_balance ?? '',
       rows: (read.rows || []).map((row) => newRow(row)),
     });
   };
@@ -231,7 +232,8 @@ export default function DiaryUpload() {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
               {check.count} entries. Cash received {money(check.cashIn)}, paid {money(check.cashOut)}. Bank received {money(check.bankIn)}, paid {money(check.bankOut)}.
             </Typography>
-            <Stack spacing={1}>
+            {check.count > 0 && <BankParts banks={page.banks} />}
+            <Stack spacing={1} sx={{ mt: 1 }}>
               {page.rows.map((row, index) => (
                 <EntryRow key={row.id} row={row} number={index + 1} marked={suspectIds.has(row.id)} onChange={(fields) => changeRow(row.id, fields)} onRemove={() => removeRow(row.id)} />
               ))}

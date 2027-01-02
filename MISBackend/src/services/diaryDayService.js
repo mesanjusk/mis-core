@@ -3,6 +3,7 @@
 const { v4: uuid } = require('uuid');
 const DiaryDraft = require('../repositories/diaryDraft');
 const Customer = require('../repositories/customer');
+const { AppSetting } = require('../repositories/appSetting');
 const { readDiaryPages } = require('./geminiOcrService');
 const { readPages, checkRows, cashCheck, leaveOutSame, officeToday } = require('./diaryRows');
 const { matchParty } = require('../utils/partyNames');
@@ -82,12 +83,24 @@ async function suggestAccountsForEntries(entries) {
   });
 }
 
+// The account of bank 1 and bank 2, as chosen when a day was last confirmed.
+const BANKS = 'day-book-banks';
+async function dayBookBanks() {
+  const saved = (await AppSetting.getSetting(BANKS, {})) || {};
+  const docs = await Customer.find({ Customer_uuid: { $in: [saved[1], saved[2]].filter(Boolean) } }).select('Customer_uuid Customer_name').lean();
+  return Object.fromEntries([1, 2].map((no) => [no, docs.find((d) => d.Customer_uuid === saved[no])])
+    .filter(([, doc]) => doc).map(([no, doc]) => [no, { uuid: doc.Customer_uuid, name: doc.Customer_name }]));
+}
+const keepBanks = async (chosen) => AppSetting.upsertSetting({
+  key: BANKS, value: { ...(await AppSetting.getSetting(BANKS, {})), ...chosen }, description: 'The accounts of the two banks on a Day Book page',
+});
+
 /** The entries on the photos of one day, for a person to check. Saves nothing. */
 async function readDay(files) {
   const today = officeToday();
   const page = readPages(await readDiaryPages(files, { today }), today);
   if (!page.rows.length) throw refuse(422, 'No entries could be read. Take the photo again in good light, with the whole page in it.');
-  return page;
+  return { ...page, banks: await dayBookBanks() };
 }
 
 /** Saves a checked page as the draft of its day. When the day has a draft, `choice` is 'add' or 'replace'. */
@@ -132,4 +145,4 @@ async function saveDay({ page, uploadedBy, choice }) {
   };
 }
 
-module.exports = { readDay, saveDay, dayRange, suggestAccountsForEntries };
+module.exports = { dayBookBanks, keepBanks, readDay, saveDay, dayRange, suggestAccountsForEntries };
