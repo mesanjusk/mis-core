@@ -37,6 +37,7 @@ export default function AttendanceScan() {
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [task, setTask] = useState(null);
+  const [note, setNote] = useState('');
   const [starting, setStarting] = useState(false);
 
   useEffect(() => {
@@ -139,6 +140,7 @@ export default function AttendanceScan() {
           </Box>
 
           {saved && <Alert severity="success">{saved}. Attendance saved.</Alert>}
+          {note && <Alert severity="success" onClose={() => setNote('')}>{note}</Alert>}
           {starting && <Alert severity="info">The MIS server is starting. This can take 1–2 minutes. Please keep this page open; it tries again by itself.</Alert>}
           {error && (
             <Alert severity="error" action={<Button color="inherit" size="small" onClick={() => setAttempt((n) => n + 1)}>Check again</Button>}>
@@ -178,7 +180,8 @@ export default function AttendanceScan() {
           {day && !day.next.length && <Typography textAlign="center" color="text.secondary">Your day is complete.</Typography>}
         </Stack>
       </Paper>
-      {task && <DayTask item={task} reasons={day.reasons || []} people={day.people || []} busy={busy} error={error} onAnswer={answer} onClose={() => { setError(''); setTask(null); }} />}
+      {task && <DayTask item={task} reasons={day.reasons || []} people={day.people || []} busy={busy} error={error} code={code} onAnswer={answer} onBusy={setBusy}
+        onPhotoSaved={(data) => { keepSignedIn(data); setDay(data); setNote(`Day Book: ${data.message}`); setTask(null); }} onClose={() => { setError(''); setTask(null); }} />}
     </Box>
   );
 }

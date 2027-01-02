@@ -71,10 +71,11 @@ async function openWork(user) {
     getOpenOrdersOf([user.User_name, ...parties.map((p) => p.Customer_name)]),
     Usertasks.find({ User: { $in: namesOf(user) }, Status: { $not: FINISHED } }).sort({ Deadline: 1 }).lean(),
   ]);
+  const photos = new Set(user.Fixed_tasks?.length ? await ListEntry.distinct('name', { list: 'fixed-tasks', dayBook: true }) : []);
   const designs = await designsOf(user, parties, orders);
   const now = Date.now();
   return [
-    ...(user.Fixed_tasks || []).map((name) => ({ id: `fixed:${name}`, kind: 'fixed', title: name, detail: '', due: null, late: false })),
+    ...(user.Fixed_tasks || []).map((name) => ({ id: `fixed:${name}`, kind: 'fixed', title: name, detail: '', due: null, late: false, ...(photos.has(name) ? { photo: true } : {}) })),
     ...tasks.filter((t) => t.Usertask_name).map((t) => ({
       id: `task:${t._id}`, kind: 'task', title: t.Usertask_name, detail: t.Remark || '', due: t.Deadline || null,
       late: Boolean(t.Deadline) && businessDayKey(t.Deadline) < businessDayKey(new Date(now)),
@@ -166,8 +167,16 @@ async function carryOver(user, row, now = new Date()) {
   else await Orders.updateOne({ ...same, [`${at}.Done_by`]: user.User_name }, { $unset: { [`${at}.Done_at`]: 1, [`${at}.Done_by`]: 1 } });
 }
 
-/** Saves one answer: done, pending with a reason, or given to a colleague for today. */
-async function answerWork(user, { id, done, reason, to } = {}) {
+/** Refuses a Day Book photo unless it is a task of this person today. */
+async function checkPhotoTask(user, id) {
+  const [[day], items] = await Promise.all([today({ Employee_uuid: user.User_uuid }), dayWork(user)]);
+  if (!day || hasEnded(day)) throw refuse(409, day ? 'Your day has ended.' : 'Start your day first.');
+  const item = items.find((w) => w.id === id);
+  if (!item?.photo || item.answer?.givenTo) throw refuse(409, 'The Day Book photo is not in your list any more.');
+}
+
+/** Saves one answer: done, pending with a reason, or given to a colleague for today. `photoSaved`: the Day Book has the page. */
+async function answerWork(user, { id, done, reason, to } = {}, { photoSaved = false } = {}) {
   const [[day], items, reasons] = await Promise.all([today({ Employee_uuid: user.User_uuid }), dayWork(user), pendingReasons()]);
   if (!day || hasEnded(day)) throw refuse(409, day ? 'Your day has ended.' : 'Start your day first.');
   const item = items.find((w) => w.id === id);
@@ -181,7 +190,8 @@ async function answerWork(user, { id, done, reason, to } = {}) {
     const person = (await colleagues(user)).find((p) => p.uuid === to);
     if (!person) throw refuse(409, 'This person cannot take work today. Please choose another.');
     Object.assign(row, { Given_to: person.uuid, Given_name: person.name });
-  } else if (done === true) row.Done = true;
+  } else if (done === true && item.photo && !photoSaved && !was?.done) throw refuse(400, 'Take the photo of the Day Book page first.');
+  else if (done === true) row.Done = true;
   else if (done === false && reasons.includes(reason)) row.Reason = reason;
   else throw refuse(400, 'Choose complete, or pending with a reason.');
 
@@ -241,4 +251,4 @@ function workMessage(user, work) {
   return `Hello ${name}, here are your pending assigned tasks:\n${work.map(line).join('\n')}`;
 }
 
-module.exports = { openWork, dayWork, toDo, colleagues, answerWork, pendingReasons, checkWork, workOfPc, setPcPeople, setFixedTasks, workMessage };
+module.exports = { openWork, dayWork, toDo, colleagues, checkPhotoTask, answerWork, pendingReasons, checkWork, workOfPc, setPcPeople, setFixedTasks, workMessage };

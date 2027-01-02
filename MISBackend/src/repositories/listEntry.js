@@ -7,6 +7,8 @@ const ListEntrySchema = new mongoose.Schema(
     list: { type: String, required: true, trim: true },
     name: { type: String, required: true, trim: true, maxlength: 80 },
     nameKey: { type: String, required: true },
+    // A fixed daily task that is finished by a photo of the Day Book page.
+    dayBook: { type: Boolean },
     // The name it was first saved with, so code that suggests "Designing" still
     // finds it after staff call it something else.
     was: { type: String, default: "", trim: true },

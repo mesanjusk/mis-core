@@ -26,8 +26,9 @@ Rules:
 - entries: every line with an amount, one entry for each line, from top to bottom. Never skip a line, never join two lines, never repeat one. Totals and balances are not entries.
 - party: the name or purpose exactly as written. Do not translate, correct or complete it.
 - amount: the digits exactly as written, without the currency sign. Read each digit; do not change an amount to make the totals agree.
-- direction: "in" for money received, "out" for money paid. Use the column, heading or sign on the page.
+- direction: "in" for money received, "out" for money paid. Use the column, heading or sign on the page. On a page with two columns and no heading, the left column (with the opening balance) is received and the right column (with the closing balance) is paid.
 - book: "bank" for cheque, UPI, GPay, PhonePe, NEFT or a bank transfer, otherwise "cash".
+- Parts of a page: lines drawn across the whole page can divide it. The part with the opening and closing balance is the cash. Entries in the parts below it are not cash: unless a heading says otherwise, give them book "bank", mode "bank", and notes "Part 2" for the second part, "Part 3" for the third. The thin printed lines and hours of the diary do not divide it, and the hours are not entries.
 - mode: cash, cheque, upi, neft or bank.
 - notes: anything else written on the line (cheque number, remark).
 - checked: true only when the line has a tick mark.

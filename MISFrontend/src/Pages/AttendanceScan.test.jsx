@@ -167,3 +167,30 @@ it('stops trying after a while, and says when the phone has no internet', async 
     expect(await screen.findByText(/No internet on this phone/)).toBeTruthy();
   } finally { online.mockRestore(); vi.useRealTimers(); }
 });
+
+it('a Day Book task opens the camera, and is complete when the checked page is saved', async () => {
+  URL.createObjectURL = vi.fn(() => 'blob:page');
+  URL.revokeObjectURL = vi.fn();
+  signIn('attendance');
+  const task = { id: 'fixed:Day Book', kind: 'fixed', title: 'Day Book', photo: true };
+  const now = (work) => ({ data: { name: 'Ramesh', marks: [{ Type: 'In', Time: '09:35:06' }], next: ['Out'], work, reasons: [], people: [], message: '2 entries saved.' } });
+  const rows = [{ party: 'HMV', amount: '2000', direction: 'in', book: 'cash', mode: 'cash' }, { party: 'Tea', amount: '?', direction: 'out', book: 'cash', mode: 'cash', unsure: true }];
+  axios.post.mockImplementation((url) => Promise.resolve(url.endsWith('/read') ? { data: { result: { date: '2027-01-02', opening_balance: 745, closing_balance: 2700, rows } } }
+    : now([url.endsWith('/save') ? { ...task, answer: { done: true } } : task])));
+  open('/scan-attendance?code=abc');
+  fireEvent.click(await screen.findByText('Day Book'));
+  expect(screen.queryByRole('button', { name: 'Complete' })).toBeNull();
+  const camera = screen.getByLabelText('Take photo of the Day Book');
+  expect(camera.getAttribute('capture')).toBe('environment');
+  fireEvent.change(camera, { target: { files: [new File(['x'], 'p.jpg', { type: 'image/jpeg' })] } });
+  const save = await screen.findByRole('button', { name: /^Save 2 lines/ });
+  expect(save).toBeDisabled();
+  fireEvent.change(screen.getAllByLabelText('Amount')[1], { target: { value: '45' } });
+  expect(screen.getByText('The cash agrees with the closing balance.')).toBeTruthy();
+  fireEvent.click(save);
+  expect(await screen.findByText('Day Book: 2 entries saved.')).toBeTruthy();
+  const [url, sent] = axios.post.mock.calls.at(-1);
+  expect(url).toBe('/api/attendance/qr/daybook/save');
+  expect(sent).toMatchObject({ code: 'abc', id: 'fixed:Day Book', date: '2027-01-02', rows: [{ party: 'HMV' }, { amount: '45' }] });
+  expect(screen.getByText('End day')).not.toBeDisabled();
+});
